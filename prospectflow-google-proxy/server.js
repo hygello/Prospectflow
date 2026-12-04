@@ -1,0 +1,117 @@
+import http from "node:http";
+
+const PORT = Number(process.env.PORT || 10000);
+const ALLOWED_ORIGIN = "https://prospectflow-solutions.onrender.com";
+const cache = new Map();
+const hits = new Map();
+const WINDOW_MS = 60_000;
+const MAX_PER_WINDOW = 20;
+
+function send(res, status, body) {
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "access-control-allow-origin": ALLOWED_ORIGIN,
+    "access-control-allow-methods": "GET, OPTIONS",
+    "access-control-allow-headers": "content-type",
+    "cache-control": "no-store"
+  });
+  res.end(JSON.stringify(body));
+}
+function decode(s) {
+  return String(s || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
+}
+function textOnly(s) {
+  return decode(String(s || "").replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
+}
+function safeResultUrl(raw) {
+  try {
+    const u = new URL(decode(raw));
+    if (!["http:", "https:"].includes(u.protocol)) return null;
+    if (/(^|\.)google\.(com|ng)$/i.test(u.hostname)) {
+      const redirect = u.searchParams.get("q") || u.searchParams.get("url");
+      if (redirect) return safeResultUrl(redirect);
+      return null;
+    }
+    return u.toString();
+  } catch { return null; }
+}
+function parseGoogle(html) {
+  const out = [];
+  // Google result cards can change attribute order; only accept outbound HTTP(S) links with an H3.
+  const re = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>[\s\S]*?<h3\b[^>]*>([\s\S]*?)<\/h3>[\s\S]*?<\/a>/gi;
+  let m;
+  while ((m = re.exec(html)) && out.length < 10) {
+    const link = safeResultUrl(m[1]);
+    const title = textOnly(m[2]);
+    if (!link || !title) continue;
+    const chunk = html.slice(m.index, Math.min(html.length, m.index + 3000));
+    const snippets = [...chunk.matchAll(/<(?:div|span)\b[^>]*>([\s\S]{45,650}?)<\/(?:div|span)>/gi)]
+      .map(x => textOnly(x[1])).filter(x => x.length > 35);
+    const snippet = snippets.sort((a,b) => a.length-b.length)[0] || "";
+    if (!out.some(x => x.link === link)) out.push({ title: title.slice(0, 240), snippet: snippet.slice(0, 700), link, position: out.length + 1 });
+  }
+  return out;
+}
+const server = http.createServer(async (req, res) => {
+  if (req.method === "OPTIONS") return send(res, 204, {});
+  const url = new URL(req.url, "http://localhost");
+  if (url.pathname === "/health") return send(res, 200, { ok: true, service: "prospectflow-google-public-search", mode: "public-html-only" });
+  if (url.pathname !== "/google-search" || req.method !== "GET") return send(res, 404, { error: "Not found" });
+
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const bucket = hits.get(ip) || { start: now, count: 0 };
+  if (now - bucket.start >= WINDOW_MS) { bucket.start = now; bucket.count = 0; }
+  bucket.count += 1; hits.set(ip, bucket);
+  if (bucket.count > MAX_PER_WINDOW) return send(res, 429, { provider: "Google public search", status: "rate_limited", results: [] });
+
+  const q = (url.searchParams.get("q") || "").trim().slice(0, 350);
+  const gl = (url.searchParams.get("gl") || "ng").toLowerCase();
+  const allowedMarkets = new Set(["ng","gh","za","ke","gb","de","us","ca","in","fr","au","ae"]);
+  if (!q) return send(res, 400, { error: "A search query is required." });
+  if (!allowedMarkets.has(gl)) return send(res, 400, { error: "Unsupported market." });
+
+  const key = gl + "|" + q;
+  const cached = cache.get(key);
+  if (cached && now - cached.time < 60_000) return send(res, 200, { ...cached.data, cached: true });
+
+  try {
+    const target = new URL("https://www.google.com/search");
+    target.searchParams.set("q", q);
+    target.searchParams.set("num", "10");
+    target.searchParams.set("hl", "en");
+    target.searchParams.set("gl", gl);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8500);
+    const response = await fetch(target, {
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "accept": "text/html,application/xhtml+xml",
+        "accept-language": "en-NG,en;q=0.9"
+      }
+    }).finally(() => clearTimeout(timeout));
+
+    if (response.status === 429 || response.status === 503) {
+      return send(res, 200, { provider: "Google public search", status: "temporarily_unavailable", results: [], http_status: response.status });
+    }
+    if (!response.ok) return send(res, 200, { provider: "Google public search", status: "unavailable", results: [], http_status: response.status });
+    const html = await response.text();
+    if (/unusual traffic|our systems have detected|sorry\/\?|captcha|recaptcha/i.test(html)) {
+      return send(res, 200, { provider: "Google public search", status: "challenge_page", results: [], note: "Google returned a verification page; no challenge bypass is attempted." });
+    }
+    const results = parseGoogle(html);
+    const data = { provider: "Google public search", status: results.length ? "ok" : "no_results", results };
+    cache.set(key, { time: now, data });
+    if (cache.size > 250) cache.delete(cache.keys().next().value);
+    return send(res, 200, data);
+  } catch (error) {
+    return send(res, 200, { provider: "Google public search", status: "connection_error", results: [], note: String(error?.name || "request failed") });
+  }
+});
+server.listen(PORT, "0.0.0.0", () => console.log("ProspectFlow Google public-search proxy listening on", PORT));
