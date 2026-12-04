@@ -281,7 +281,36 @@ async function openCampaign(c=null){
  preview.querySelectorAll("[data-personal-body]").forEach(el=>el.oninput=()=>{campaignDrafts[el.dataset.personalBody].body=el.value});
  }
  renderDrafts();
- const gen=$("generatePersonalized");if(gen)gen.onclick=async()=>{const selected=[...document.querySelectorAll('#modalFields input[name="prospect_ids"]:checked')].map(x=>x.value);if(!selected.length){notify("Select at least one prospect first.","error");return}const eligible=selected.filter(id=>prospects.find(p=>p.id===id)?.website);if(!eligible.length){notify("The selected prospects need public website URLs first.","error");return}gen.disabled=true;let done=0,failed=0;const status=$("personalizeStatus");for(const id of eligible){const p=prospects.find(x=>x.id===id);if(status)status.textContent="Reviewing "+p.company_name+" ("+(done+failed+1)+" of "+eligible.length+")…";try{const res=await fetch(SUPABASE_URL+"/functions/v1/personalize-outreach",{method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({prospect_id:id})});const data=await res.json().catch(()=>({}));if(!res.ok||!data.success)throw Error("personalize");campaignDrafts[id]={subject:data.subject,body:data.body,insight:data.site_insight,checked_at:data.checked_at};done++}catch(e){failed++}renderDrafts()}if(status)status.textContent=done+" personalized draft(s) ready"+(failed?", "+failed+" could not be generated":"")+". Review each draft before saving.";gen.disabled=false;if(done)notify(done+" website-personalized draft(s) generated. Review them before saving.","success");if(failed)notify(failed+" prospect website(s) could not be reviewed. Check their URLs and try again.","error")};
+ const gen=$("generatePersonalized");if(gen)gen.onclick=async()=>{
+  const selected=[...document.querySelectorAll('#modalFields input[name="prospect_ids"]:checked')].map(x=>x.value);
+  if(!selected.length){notify("Select at least one prospect first.","error");return}
+  const eligible=selected.filter(id=>prospects.find(p=>p.id===id)?.website);
+  if(!eligible.length){notify("The selected prospects need public website URLs first.","error");return}
+  gen.disabled=true;const oldLabel=gen.textContent;gen.textContent="Reviewing websites…";
+  let done=0;const failures=[];const status=$("personalizeStatus");
+  try{
+   for(let index=0;index<eligible.length;index++){
+    const id=eligible[index],p=prospects.find(x=>x.id===id);
+    if(status)status.textContent="Reading "+(p?.company_name||"website")+" ("+(index+1)+" of "+eligible.length+")…";
+    try{
+     const result=await db.functions.invoke("personalize-outreach",{body:{prospect_id:id}});
+     let data=result.data||{};
+     if(result.error){
+      let detail="";
+      try{if(result.error.context&&typeof result.error.context.json==="function"){const payload=await result.error.context.json();detail=payload.error||payload.message||""}}catch{}
+      throw Error(detail||result.error.message||"The website review request failed.");
+     }
+     if(!data.success)throw Error(data.error||"The website could not be reviewed.");
+     campaignDrafts[id]={subject:data.subject||"",body:data.body||"",insight:data.site_insight||"",checked_at:data.checked_at||null};
+     done++;
+    }catch(err){failures.push((p?.company_name||"Prospect")+": "+(err?.message||"Website review failed"))}
+    renderDrafts();
+   }
+   if(status)status.textContent=done+" personalized draft(s) ready"+(failures.length?". "+failures.length+" failed — "+failures.join(" | "):". Review each message before saving.");
+   if(done)notify(done+" website-personalized draft(s) generated. Review them before saving.","success");
+   if(failures.length)notify(failures[0]+(failures.length>1?" (and "+(failures.length-1)+" more)":"") ,"error");
+  }finally{gen.disabled=false;gen.textContent=oldLabel}
+ };
 }async function openMessage(m=null){if(m&&m.direction==="inbound"&&m.status==="unread"){await db.from("inbox_messages").update({status:"read"}).eq("id",m.id);m.status="read"}openModal("message",m?"Conversation":"Add inbox record",'<div class="formfield"><label for="f_direction">Direction</label><select id="f_direction" name="direction"><option value="inbound">Received</option><option value="outbound">Outbound draft</option></select></div>'+field("from_email","From email","email")+field("to_email","To email","email")+field("subject","Subject")+ '<div class="formfield full"><label for="f_body">Message</label><textarea id="f_body" name="body" required></textarea></div>',m)}
 document.querySelectorAll("[data-action]").forEach(b=>b.onclick=()=>{if(b.dataset.action==="add-prospect")openProspect();if(b.dataset.action==="add-campaign")openCampaign();if(b.dataset.action==="add-message")openMessage()});
 $("modalForm").onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target).entries());data.user_id=user.id;const id=e.target.dataset.id;let table=modalKind==="prospect"?"prospects":modalKind==="campaign"?"campaigns":"inbox_messages";if(modalKind==="prospect"||modalKind==="campaign")data.updated_at=new Date().toISOString();if(modalKind==="message"){data.status=data.direction==="inbound"?"unread":"draft";data.received_at=new Date().toISOString()}let savedId=id;let result;if(id){result=await db.from(table).update(data).eq("id",id).select("id").single()}else{result=await db.from(table).insert(data).select("id").single()}if(result.error){toast($("modalMessage"),"Could not save these changes. Check the details and try again.");notify("Could not save your changes. Try again.","error");return}savedId=result.data.id;if(modalKind==="campaign"){const chosen=[...document.querySelectorAll('input[name="prospect_ids"]:checked')].map(x=>x.value);const {error:delErr}=await db.from("campaign_prospects").delete().eq("campaign_id",savedId);if(delErr){toast($("modalMessage"),"Could not update the campaign recipients. Try again.");notify("Could not update the campaign recipients. Try again.","error");return}if(chosen.length){const {error:linkErr}=await db.from("campaign_prospects").insert(chosen.map(prospect_id=>({campaign_id:savedId,prospect_id,user_id:user.id,personalized_subject:campaignDrafts[prospect_id]?.subject||null,personalized_body:campaignDrafts[prospect_id]?.body||null,site_insight:campaignDrafts[prospect_id]?.insight||null,site_checked_at:campaignDrafts[prospect_id]?.checked_at||null})));if(linkErr){toast($("modalMessage"),"Could not save the campaign recipients. Try again.");notify("Could not save the campaign recipients. Try again.","error");return}}}if(!id)await logEvent(modalKind+"_created",modalKind,savedId,{name:data.company_name||data.name||data.subject||""});closeModal();await loadData();notify(modalKind==="prospect"?"Prospect saved.":modalKind==="campaign"?"Campaign saved.":"Message saved.","success")};
