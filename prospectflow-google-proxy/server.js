@@ -75,7 +75,8 @@ const server = http.createServer(async (req, res) => {
   const safe = (url.searchParams.get("safe") || "active").toLowerCase();
   const allowedMarkets = /^[a-z]{2}$/.test(gl);
   const allowedLanguages = /^[a-z]{2,3}(-[a-z]{2})?$/.test(hl);
-  const safeMode = safe === "active" ? "active" : "active";
+  const safeMode = "active";
+  const localLanguage = ({ng:"en",gh:"en",za:"en",ke:"en",gb:"en",us:"en",ca:"en",in:"en",de:"de",fr:"fr",au:"en",ae:"ar"})[gl] || hl;
   if (!q) return send(res, 400, { error: "A search query is required." });
   if (gl && !allowedMarkets) return send(res, 400, { error: "Invalid market." });
   if (!allowedLanguages) return send(res, 400, { error: "Invalid language." });
@@ -88,7 +89,7 @@ const server = http.createServer(async (req, res) => {
     const target = new URL("https://www.google.com/search");
     target.searchParams.set("q", q);
     target.searchParams.set("num", "10");
-    target.searchParams.set("hl", hl);
+    target.searchParams.set("hl", localLanguage);
     if (gl) target.searchParams.set("gl", gl);
     target.searchParams.set("safe", safeMode);
     const controller = new AbortController();
@@ -99,7 +100,7 @@ const server = http.createServer(async (req, res) => {
       headers: {
         "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "accept": "text/html,application/xhtml+xml",
-        "accept-language": hl + "," + hl.split("-")[0] + ";q=0.9"
+        "accept-language": localLanguage + "," + localLanguage.split("-")[0] + ";q=0.9"
       }
     }).finally(() => clearTimeout(timeout));
 
