@@ -70,12 +70,17 @@ const server = http.createServer(async (req, res) => {
   if (bucket.count > MAX_PER_WINDOW) return send(res, 429, { provider: "Google public search", status: "rate_limited", results: [] });
 
   const q = (url.searchParams.get("q") || "").trim().slice(0, 350);
-  const gl = (url.searchParams.get("gl") || "ng").toLowerCase();
-  const allowedMarkets = new Set(["ng","gh","za","ke","gb","de","us","ca","in","fr","au","ae"]);
+  const gl = (url.searchParams.get("gl") || "").toLowerCase();
+  const hl = (url.searchParams.get("hl") || "en").toLowerCase();
+  const safe = (url.searchParams.get("safe") || "active").toLowerCase();
+  const allowedMarkets = /^[a-z]{2}$/.test(gl);
+  const allowedLanguages = /^[a-z]{2,3}(-[a-z]{2})?$/.test(hl);
+  const safeMode = safe === "active" ? "active" : "active";
   if (!q) return send(res, 400, { error: "A search query is required." });
-  if (!allowedMarkets.has(gl)) return send(res, 400, { error: "Unsupported market." });
+  if (gl && !allowedMarkets) return send(res, 400, { error: "Invalid market." });
+  if (!allowedLanguages) return send(res, 400, { error: "Invalid language." });
 
-  const key = gl + "|" + q;
+  const key = gl + "|" + hl + "|" + safeMode + "|" + q;
   const cached = cache.get(key);
   if (cached && now - cached.time < 60_000) return send(res, 200, { ...cached.data, cached: true });
 
@@ -83,8 +88,9 @@ const server = http.createServer(async (req, res) => {
     const target = new URL("https://www.google.com/search");
     target.searchParams.set("q", q);
     target.searchParams.set("num", "10");
-    target.searchParams.set("hl", "en");
-    target.searchParams.set("gl", gl);
+    target.searchParams.set("hl", hl);
+    if (gl) target.searchParams.set("gl", gl);
+    target.searchParams.set("safe", safeMode);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8500);
     const response = await fetch(target, {
@@ -93,7 +99,7 @@ const server = http.createServer(async (req, res) => {
       headers: {
         "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "accept": "text/html,application/xhtml+xml",
-        "accept-language": "en-NG,en;q=0.9"
+        "accept-language": hl + "," + hl.split("-")[0] + ";q=0.9"
       }
     }).finally(() => clearTimeout(timeout));
 
