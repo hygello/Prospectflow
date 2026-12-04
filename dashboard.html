@@ -206,7 +206,7 @@ async function runLeadSearch(e){
   const data=await res.json().catch(()=>({}));
   if(!res.ok)throw Error(data.error||"Lead search failed (HTTP "+res.status+").");
   const dg=data.diagnostics||{};
-  const providerDebug=(dg.provider_diagnostics||[]).map(x=>x.provider+": "+(x.status==="provider blocked"?"provider blocked":x.status)+" · HTTP "+(x.http_status??"—")+" · body "+Number(x.body_length||0)+" chars · results "+Number(x.result_count||0)+"\nURL: "+(x.request_url||"—")+"\nPreview: "+String(x.body_preview||"").slice(0,220)).join("\n\n");
+  const providerDebug=(dg.provider_diagnostics||[]).map(x=>x.provider+": "+(x.status==="provider blocked"?"provider blocked":x.status)+" · HTTP "+(x.http_status??"—")+" · body "+Number(x.body_length||0)+" chars · results "+Number(x.result_count||0)+"\nURL: "+(x.request_url||"—")+"\nPreview: "+String(x.body_preview||"").slice(0,300)).join("\n\n");
   const providerSummary=providerDebug?"\n\nPROVIDER DIAGNOSTICS\n"+providerDebug:"\nNo provider diagnostics returned.";
   toast(message,"Found "+Number(data.total_found||0)+" relevant results; saved "+Number(data.saved_count||0)+". Raw pages: "+Number(dg.raw_results||0)+" · inspected: "+Number(dg.inspected||0)+" · rejected: "+Number(dg.rejected||0)+"."+providerSummary);
   await loadLeadData();
