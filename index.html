@@ -289,7 +289,7 @@ var V={landing:landing2};
 function render(){document.getElementById("app").innerHTML=V[S.v]();setTimeout(fx,0)}
 document.addEventListener("click",function(ev){
   var t=ev.target.closest("[data-go],[data-act],[data-plan],[data-cur],[data-th],[data-camp],[data-sc]");if(!t)return;var d=t.dataset;if(d.sc){var el=document.getElementById(d.sc);if(el)el.scrollIntoView({behavior:"smooth"});return}
-  if(d.go==="auth"){window.location.href="/login.html";return}if(d.go){if(d.m)S.mode=d.m;S.v=d.go;S.drawer=false;if(d.go==="pay")S.pay=0;window.scrollTo(0,0)}
+  if(d.go==="auth"){window.location.href="/login.html?mode="+(d.m==="up"?"signup":"signin");return}if(d.go){if(d.m)S.mode=d.m;S.v=d.go;S.drawer=false;if(d.go==="pay")S.pay=0;window.scrollTo(0,0)}
   if(d.plan)S.plan=+d.plan;if(d.cur)S.cur=d.cur;if(d.th)S.th=+d.th;
   if(d.camp){var c=S.camps[+d.camp];c[3]=c[3]==="Active"?"Paused":"Active"}
   if(d.act==="menu")S.drawer=!S.drawer;
