@@ -59,6 +59,7 @@ function parseGoogle(html) {
 const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return send(res, 204, {});
   const url = new URL(req.url, "http://localhost");
+  if (url.pathname === "/" && req.method === "GET") return send(res, 200, { ok: true, service: "ProspectFlow Google public-search relay", status: "online", endpoints: { health: "/health", search: "/google-search?q=YOUR_QUERY&gl=COUNTRY_CODE" }, note: "This is an API service, not a website homepage." });
   if (url.pathname === "/health") return send(res, 200, { ok: true, service: "prospectflow-google-public-search", mode: "public-html-only-selected-market", locale_aware: true, safe_search: true });
   if (url.pathname !== "/google-search" || req.method !== "GET") return send(res, 404, { error: "Not found" });
 
