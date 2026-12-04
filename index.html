@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0b0d"><meta name="description" content="ProspectFlow Solutions — find better-fit prospects, build meaningful pipelines and turn research into revenue."><title>ProspectFlow Solutions — Find your next customer</title><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0b0d"><meta name="description" content="ProspectFlow Solutions — find better-fit prospects, build meaningful pipelines and turn research into revenue."><title>ProspectFlow Solutions — Find your next customer</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><style>
 :root{--bg:#141415;--surface:#1b1b1d;--raised:#242426;--line:#ffffff16;--text:#ededed;--secondary:#b7b7bb;--muted:#929298;--accent:#f28a43;--max:1200px}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}.wrap{width:min(var(--max),calc(100% - 48px));margin:auto}
 .noise,.glow,.pulse,.floatcard{display:none!important}
@@ -13,6 +13,23 @@
 @media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:42px}.hero{padding:64px 0}.visual{max-width:680px;margin:auto;width:100%}.grid3{grid-template-columns:repeat(2,1fr)}.split{gap:32px}.links{gap:16px}}
 @media(max-width:650px){.wrap{width:min(100% - 34px,var(--max))}.navin{height:64px}.links{display:none;position:absolute;top:64px;left:0;right:0;background:#141415;padding:20px 24px;flex-direction:column;align-items:flex-start;border-bottom:1px solid var(--line)}.links.open{display:flex}.actions .ghost{display:none}.menu{display:block}.brand{font-size:16px}.hero{padding:52px 0 56px;min-height:0}.hero-grid{gap:32px}h1{font-size:clamp(40px,11vw,48px)}.hero p{font-size:14px}.hero-ctas .btn{flex:1}.dash{padding:12px}.dash-body{grid-template-columns:76px 1fr;gap:8px}.side div{font-size:8px;padding:8px 5px}.stat{padding:7px}.stat strong{font-size:14px}.chart{padding:9px}.section{padding:68px 0}.grid3{grid-template-columns:1fr}.split{grid-template-columns:1fr;gap:24px}.price-options{grid-template-columns:repeat(2,1fr)}.pricing{padding:22px}.footgrid{grid-template-columns:1fr 1fr;gap:22px}.footgrid>div:first-child{grid-column:1/-1}.copyright{flex-direction:column}.trustin{justify-content:center}.cookie{left:10px;right:10px;bottom:10px;max-width:none}.section-head{margin-bottom:32px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+:root{--bg:#0f0f10;--surface:#19191b;--raised:#242426;--line:#2c2c30;--text:#f5f3ef;--secondary:#b4b0a8;--muted:#929298;--accent:#ff8a3d;--max:1200px}
+body{background:radial-gradient(1200px 600px at 80% -10%,#2a1b1044,transparent),var(--bg);font-family:Inter,system-ui,sans-serif}
+h1,h2,h3,.brand,.dash-title,.stat strong,.price-total{font-family:'Space Grotesk',Inter,sans-serif}
+.nav{background:#0f0f10cc;backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.btn{border-radius:12px;min-height:46px;font-weight:600;transition:transform .16s,background .16s}
+.btn:hover{transform:translateY(-1px)}
+.primary{background:var(--accent);color:#1a0e05;border-color:var(--accent)}
+.ghost{border-radius:12px}
+.feature,.stat,.price-option,.floatcard,.dash,.visual,.faq,.cookie,.modalbox{border-radius:16px}
+.feature,.stat,.price-option,.floatcard{background:linear-gradient(180deg,#1d1d1f,#171719);border:1px solid #303034}
+.hero h1{letter-spacing:-1.7px}
+.eyebrow,.kicker{letter-spacing:.12em}
+.dash{background:#141416;border:1px solid #3a3a40;box-shadow:0 32px 80px #0008}
+.price-option.active{border-color:var(--accent);background:#2a1b10}
+.footer{border-color:var(--line)}
 </style></head><body>
 <div class="install" id="installBar">Your prospecting workspace, one tap away. <button id="installBtn">Install ProspectFlow <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#090909" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5 12 4M5 4h7v7"/></svg></button><span id="iosHint" hidden>On iPhone: tap Share, then Add to Home Screen.</span></div>
 <header class="nav"><div class="wrap navin"><a class="brand" href="#"><span class="mark">P</span><span>prospect<span>flow</span></span></a><nav class="links" id="navLinks"><a href="#platform">Platform</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><div class="actions"><a class="btn ghost" href="/login.html">Log in</a><a class="btn primary" href="/login.html">Get started <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#09090b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5 12 4M5 4h7v7"/></svg></a><button class="menu" id="menuBtn" aria-label="Open menu">☰</button></div></div></header>
