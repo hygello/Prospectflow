@@ -48,25 +48,142 @@ function queriesFor(niche: string, location: string, keywords: string[], sources
   if (sources.includes("websites")) queries.push({q:[niche,location,terms,"official website contact email"].filter(Boolean).join(" "),source:"website"});
   return queries.slice(0,6);
 }
-async function searchWeb(q: string, serperKey: string | undefined, braveKey: string | undefined) {
-  if (serperKey) {
-    const response = await fetch("https://google.serper.dev/search", {
-      method:"POST",
-      headers:{"X-API-KEY":serperKey,"Content-Type":"application/json"},
-      body:JSON.stringify({q,num:10})
-    });
-    const data = await response.json().catch(()=>({}));
-    if (!response.ok) throw new Error(data.message || data.error || "Search provider request failed.");
-    return (data.organic || []).map((x:any)=>({title:x.title||"",snippet:x.snippet||"",link:x.link||"",position:x.position||0}));
+
+function decodeHtml(s: string): string {
+  return s.replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)));
+}
+function plainText(html: string): string {
+  return decodeHtml(html.replace(/<script\b[\s\S]*?<\/script>/gi," ").replace(/<style\b[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/\s+/g," ")).trim();
+}
+function safePublicUrl(value: string, base?: string): URL | null {
+  try {
+    const u = new URL(value,base);
+    if (!["http:","https:"].includes(u.protocol) || u.username || u.password) return null;
+    const h = u.hostname.toLowerCase();
+    if (!h || h==="localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal") ||
+        /^(127\.|10\.|192\.168\.|169\.254\.|0\.|::1$|fc|fd|fe80)/i.test(h) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return null;
+    u.hash="";
+    return u;
+  } catch { return null; }
+}
+function parseDuck(html: string) {
+  const out:any[]=[];
+  const re=/<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while((m=re.exec(html))&&out.length<10){
+    let link=decodeHtml(m[1]);
+    try { const parsed=new URL(link); if(parsed.hostname.includes("duckduckgo.com")&&parsed.searchParams.get("uddg")) link=decodeURIComponent(parsed.searchParams.get("uddg")!); } catch {}
+    const title=plainText(m[2]);
+    const chunk=html.slice(m.index,Math.min(html.length,m.index+1800));
+    const sm=chunk.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div|td)>/i);
+    const url=safePublicUrl(link);
+    if(url&&title)out.push({title,snippet:sm?plainText(sm[1]):"",link:url.toString(),position:out.length+1});
   }
-  if (braveKey) {
-    const url = "https://api.search.brave.com/res/v1/web/search?q="+encodeURIComponent(q)+"&count=10";
-    const response = await fetch(url,{headers:{"X-Subscription-Token":braveKey,"Accept":"application/json"}});
-    const data = await response.json().catch(()=>({}));
-    if (!response.ok) throw new Error(data.message || "Brave Search request failed.");
-    return (data.web?.results || []).map((x:any)=>({title:x.title||"",snippet:x.description||"",link:x.url||"",position:0}));
+  return out;
+}
+function parseBing(xml: string) {
+  const out:any[]=[];
+  const re=/<item>([\s\S]*?)<\/item>/gi; let m;
+  while((m=re.exec(xml))&&out.length<10){
+    const link=m[1].match(/<link>([\s\S]*?)<\/link>/i)?.[1]||"";
+    const title=m[1].match(/<title>([\s\S]*?)<\/title>/i)?.[1]||"";
+    const desc=m[1].match(/<description>([\s\S]*?)<\/description>/i)?.[1]||"";
+    const url=safePublicUrl(decodeHtml(link));
+    if(url)out.push({title:plainText(decodeHtml(title)),snippet:plainText(decodeHtml(desc)),link:url.toString(),position:out.length+1});
   }
-  throw new Error("Lead Finder search is not configured yet. Add SERPER_API_KEY or BRAVE_SEARCH_API_KEY to the Supabase Edge Function secrets.");
+  return out;
+}
+async function fetchText(url: URL, accept="text/html") {
+  let current=url;
+  for(let hop=0;hop<4;hop++){
+    const safe=safePublicUrl(current.toString());
+    if(!safe)throw new Error("Blocked non-public destination");
+    const response=await fetch(safe.toString(),{redirect:"manual",headers:{"User-Agent":"ProspectFlowBot/1.0 (+https://prospectflow-solutions.onrender.com; public business contact discovery)","Accept":accept},signal:AbortSignal.timeout(7000)});
+    if([301,302,303,307,308].includes(response.status)){
+      const location=response.headers.get("location"); if(!location)break;
+      const next=safePublicUrl(location,safe.toString()); if(!next)throw new Error("Blocked unsafe redirect");
+      current=next; continue;
+    }
+    if(!response.ok)throw new Error("Public page returned HTTP "+response.status);
+    const length=Number(response.headers.get("content-length")||0);
+    if(length>1800000)throw new Error("Public page is too large to inspect");
+    const body=await response.text();
+    if(body.length>1800000)throw new Error("Public page is too large to inspect");
+    return body;
+  }
+  throw new Error("Too many redirects");
+}
+async function publicSearch(q: string) {
+  const encoded=encodeURIComponent(q);
+  const collected:any[]=[];
+  const providers:string[]=[];
+  try {
+    const html=await fetchText(new URL("https://html.duckduckgo.com/html/?q="+encoded));
+    const found=parseDuck(html); if(found.length){collected.push(...found);providers.push("DuckDuckGo");}
+  } catch(e) { console.warn("DuckDuckGo search unavailable",String(e)); }
+  try {
+    const xml=await fetchText(new URL("https://www.bing.com/search?format=rss&q="+encoded),"application/rss+xml, application/xml, text/xml");
+    const found=parseBing(xml); if(found.length){collected.push(...found);providers.push("Bing RSS");}
+  } catch(e) { console.warn("Bing public RSS unavailable",String(e)); }
+  const unique=new Map<string,any>();
+  for(const item of collected)if(!unique.has(item.link))unique.set(item.link,item);
+  return {results:[...unique.values()].slice(0,16),provider:providers.length?providers.join(" + "):"free public search sources"};
+}
+async function paidSearch(q: string, serperKey?: string, braveKey?: string) {
+  if(serperKey){
+    const r=await fetch("https://google.serper.dev/search",{method:"POST",headers:{"X-API-KEY":serperKey,"Content-Type":"application/json"},body:JSON.stringify({q,num:10}),signal:AbortSignal.timeout(8000)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.message||d.error||"Serper request failed");
+    return (d.organic||[]).map((x:any)=>({title:x.title||"",snippet:x.snippet||"",link:x.link||"",position:x.position||0}));
+  }
+  if(braveKey){
+    const r=await fetch("https://api.search.brave.com/res/v1/web/search?q="+encodeURIComponent(q)+"&count=10",{headers:{"X-Subscription-Token":braveKey,"Accept":"application/json"},signal:AbortSignal.timeout(8000)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.message||"Brave Search request failed");
+    return (d.web?.results||[]).map((x:any)=>({title:x.title||"",snippet:x.description||"",link:x.url||"",position:0}));
+  }
+  return [];
+}
+async function searchWeb(q: string, serperKey?: string, braveKey?: string) {
+  const free=await publicSearch(q);
+  if(free.results.length)return {...free,results:free.results};
+  const paid=await paidSearch(q,serperKey,braveKey);
+  return {results:paid,provider:paid.length?(serperKey?"Serper backup":"Brave backup"):"public sources returned no results"};
+}
+async function inspectWebsite(result: any) {
+  const start=safePublicUrl(result.link);
+  if(!start)return {emails:[],website:null,title:result.title||"",description:result.snippet||""};
+  const host=start.hostname.toLowerCase();
+  if(/(^|\.)((instagram|facebook|tiktok|linkedin|x)\.com)$/.test(host))return {emails:[],website:start.origin,title:result.title||"",description:result.snippet||""};
+  const pages=[start.toString()];
+  const seen=new Set<string>();
+  const emails=new Set<string>();
+  let title=result.title||"", description=result.snippet||"";
+  while(pages.length&&seen.size<2){
+    const pageUrl=pages.shift()!;
+    if(seen.has(pageUrl))continue; seen.add(pageUrl);
+    try{
+      const html=await fetchText(new URL(pageUrl));
+      const text=plainText(html);
+      const found=[...(html+" "+text).match(emailPattern)||[]].map(cleanEmail).filter(Boolean) as string[];
+      found.forEach(e=>emails.add(e));
+      const t=html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+      if(t)title=plainText(t).slice(0,240);
+      if(text.length>60)description=text.slice(0,1200);
+      if(seen.size===1){
+        const links=[...html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>/gi)].map(m=>m[1]);
+        for(const href of links){
+          const u=safePublicUrl(href,pageUrl);
+          if(u&&u.hostname.toLowerCase()===host&&/(contact|about|team|impressum|support|reach-us)/i.test(u.pathname+" "+u.search)){
+            if(!seen.has(u.toString()))pages.push(u.toString());
+            break;
+          }
+        }
+      }
+    }catch(e){console.warn("Public website fetch skipped",pageUrl,String(e))}
+  }
+  return {emails:[...emails].slice(0,5),website:start.origin,title,description};
 }
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok",{headers:cors});
@@ -103,13 +220,10 @@ Deno.serve(async (req: Request) => {
 
     const serperKey = Deno.env.get("SERPER_API_KEY");
     const braveKey = Deno.env.get("BRAVE_SEARCH_API_KEY");
-    if (!serperKey && !braveKey) {
-      await db.from("lead_searches").update({status:"failed",error_message:"Search provider API key is not configured."}).eq("id",search.id);
-      return json({error:"Lead Finder is installed, but its public-web search provider is not configured. Add SERPER_API_KEY or BRAVE_SEARCH_API_KEY in Supabase Edge Function secrets to activate searches.",code:"SEARCH_PROVIDER_NOT_CONFIGURED",search_id:search.id},503);
-    }
+    // Free public search is attempted first. Provider API keys are optional backups.
 
-    const queryList = queriesFor(niche,location,keywords,sources,targetType);
-    const batches = await Promise.all(queryList.map(async item => ({...item,results:await searchWeb(item.q,serperKey,braveKey)})));
+    const queryList = queriesFor(niche,location,keywords,sources,targetType).slice(0,4);
+    const batches = await Promise.all(queryList.map(async item => ({...item,...await searchWeb(item.q,serperKey,braveKey)})));
     const byKey = new Map<string,any>();
     for (const batch of batches) {
       for (const result of batch.results) {
@@ -127,13 +241,26 @@ Deno.serve(async (req: Request) => {
           description:(result.snippet||"Public search result. Open source to review details.").slice(0,1200),
           email_status:foundEmails.length ? "published" : "unavailable",
           confidence:foundEmails.length ? 0.82 : 0.55,
-          raw_result:{title:result.title,snippet:result.snippet,link:result.link,query:batch.q,search_source:batch.source,position:result.position}
+          raw_result:{title:result.title,snippet:result.snippet,link:result.link,query:batch.q,search_source:batch.source,position:result.position,search_provider:batch.provider}
         };
         const key = (item.email||"")+"|"+item.source_url;
         if (!byKey.has(key)) byKey.set(key,item);
       }
     }
-    const candidates = [...byKey.values()];
+    const discovered = [...byKey.values()].slice(0,24);
+    const enriched = await Promise.all(discovered.map(async item => {
+      const page = await inspectWebsite({link:item.source_url,title:item.business_name,snippet:item.description});
+      const emails = [...new Set([item.email,...page.emails].filter(Boolean))];
+      return {...item,business_name:page.title||item.business_name,email:emails[0]||null,
+        website:item.website||page.website,description:page.description||item.description,
+        email_status:emails.length?"published":"unavailable",confidence:emails.length?0.88:item.confidence,
+        raw_result:{...item.raw_result,discovery_method:"public_web_search_and_site_crawl",search_provider:item.raw_result.search_provider||"free public search",emails_found:emails.length}};
+    }));
+    for (const batch of batches) for (const result of batch.results) {
+      const item=[...byKey.values()].find(x=>x.source_url===result.link);
+      if(item)item.raw_result.search_provider=batch.provider;
+    }
+    const candidates = enriched;
     const {data:existing,error:existingError} = await db.from("discovered_leads").select("email,source_url").eq("user_id",user.id).limit(5000);
     if (existingError) throw existingError;
     const existingKeys = new Set((existing||[]).map((x:any)=>(x.email||"")+"|"+(x.source_url||"")));
@@ -151,7 +278,7 @@ Deno.serve(async (req: Request) => {
       total_found:candidates.length,
       saved_count:saved.length,
       duplicates_skipped:candidates.length-fresh.length,
-      note:"Only email addresses explicitly present in public search result text are collected. No email addresses are guessed. Social-profile results may require manual review; platform APIs do not provide unrestricted access to arbitrary profiles."
+      note:"Lead discovery uses free public web search sources first, then visits publicly accessible business websites and contact pages. Emails are collected only when explicitly published; none are guessed. Social platforms may block automated access, so indexed profile links are provided for manual review. Paid search providers are optional backups."
     });
   } catch (error) {
     console.error("lead-finder error",error);
