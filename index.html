@@ -141,6 +141,24 @@ td::before{content:attr(data-label);color:var(--mu);font-weight:400;font-size:13
 <body>
 <div id="app"></div>
 <script>
+/* Early boot diagnostics: reveal startup failures instead of leaving a black screen. */
+(function(){
+  function report(message, detail){
+    var app=document.getElementById("app");
+    if(!app || app.children.length || app.textContent.trim()) return;
+    var panel=document.createElement("main");
+    panel.style.cssText="max-width:760px;margin:48px auto;padding:24px;color:#f5f3ef;font:16px/1.5 system-ui;background:#19191b;border:1px solid #7a4b2b;border-radius:14px";
+    var heading=document.createElement("h2"); heading.textContent="ProspectFlow could not start";
+    var intro=document.createElement("p"); intro.textContent="A browser startup error stopped the page before it could render. This diagnostic identifies the actual failure; it does not affect your saved account data.";
+    var error=document.createElement("pre"); error.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;color:#ffbd8a;background:#101012;padding:14px;border-radius:8px"; error.textContent=String(message||"Unknown startup error")+(detail?"\n"+String(detail):"");
+    var reload=document.createElement("button"); reload.textContent="Reload page"; reload.style.cssText="padding:12px 18px;border:0;border-radius:8px;background:#ff8a3d;color:#1a0e05;font-weight:700"; reload.onclick=function(){location.reload()};
+    panel.append(heading,intro,error,reload); app.replaceChildren(panel);
+  }
+  window.addEventListener("error",function(e){report(e.message||"Script failed to load",e.filename?e.filename+":"+e.lineno+":"+e.colno:"")});
+  window.addEventListener("unhandledrejection",function(e){var r=e.reason;report("Unhandled promise rejection",r&&(r.stack||r.message)||r)});
+})();
+</script>
+<script>
 (function(){
 var S={v:"landing",mode:"in",cur:"NGN",plan:3,active:false,drawer:false,pay:0,th:0,
 pros:[["Harbor Coffee Roasters","@harborcoffee","hello@harbor.example","Replied"],["Willow Barn Venue","@willowbarn","events@willow.example","Sent"],["North Gallery","@northgallery","—","New"],["Maple Bakery","@maplebakery","team@maple.example","Draft"]],
