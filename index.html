@@ -332,8 +332,11 @@ function PFbrowserCountryName(location){
 }
 async function PFbrowserSearch(niche,location,keywords,targetType,sources){
  const country=PFbrowserCountryName(location);
+ const localeLanguages={"germany":"de","france":"fr","spain":"es","italy":"it","portugal":"pt","netherlands":"nl","japan":"ja","china":"zh","south korea":"ko","russia":"ru","brazil":"pt","mexico":"es","united arab emirates":"ar","saudi arabia":"ar"};
+ const language=localeLanguages[country]||"en";
+ // Keep every supplied location component as an exact quoted phrase; no server-IP geolocation is used.
  const loc=String(location||"").split(",").map(x=>x.trim()).filter(Boolean).map(x=>'"'+x.replace(/"/g,"")+'"').join(" ");
- const terms=[niche,loc,(keywords||[]).join(" "),targetType==="creators"?"creator influencer content creator":targetType==="both"?"business creator professional":"business company agency","official contact email phone WhatsApp"].filter(Boolean).join(" ");
+ const terms=[niche,loc,(keywords||[]).join(" "),targetType==="creators"?"creator influencer content creator":targetType==="both"?"business creator professional":"business company agency","official contact email phone WhatsApp","-porn -porno -xxx -adult -hentai -escort"].filter(Boolean).join(" ");
  const socialMap={instagram:["instagram.com"],facebook:["facebook.com"],tiktok:["tiktok.com"],pinterest:["pinterest.com"],reddit:["reddit.com"],quora:["quora.com"],linkedin:["linkedin.com"],youtube:["youtube.com","youtu.be"],x:["x.com","twitter.com"]};
  const socialDomains=[...new Set((sources||[]).flatMap(s=>socialMap[s]||[]))];
  const directoryDomains=["yellowpages.com","yelp.com","clutch.co","kompass.com","hotfrog.com","foursquare.com","businesslist.com"];
@@ -345,9 +348,10 @@ async function PFbrowserSearch(niche,location,keywords,targetType,sources){
  const all=[];const errors=[];
  for(const task of tasks){
   try{
-   const payload={query:task.query,search_depth:"basic",topic:"general",max_results:10,include_answer:false,include_raw_content:false};
+   const payload={query:task.query,search_depth:"basic",topic:"general",max_results:10,include_answer:false,include_raw_content:false,safe_search:true,language};
    if(country)payload.country=country;
    if(task.domains?.length)payload.include_domains=task.domains;
+   payload.exclude_domains=["pornhub.com","xvideos.com","xnxx.com","xhamster.com","redtube.com","youporn.com","tube8.com","spankbang.com","eporner.com","onlyfans.com"];
    const response=await fetch("https://api.tavily.com/search",{method:"POST",mode:"cors",cache:"no-store",headers:{"Content-Type":"application/json","X-Tavily-Access-Mode":"keyless"},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});
    const data=await response.json().catch(()=>({}));
    if(!response.ok){errors.push(task.source+" HTTP "+response.status+(data?.detail?.error||data?.error?.message?" · "+(data.detail?.error||data.error.message):""));continue;}
@@ -360,7 +364,7 @@ async function PFbrowserSearch(niche,location,keywords,targetType,sources){
  const unique=new Map();for(const item of all)if(!unique.has(item.link))unique.set(item.link,item);
  const results=[...unique.values()].slice(0,60);
  if(!results.length)throw new Error(errors.length?"Your browser could not retrieve results from the selected public search sources: "+errors.join("; ")+". Try again later.":"The selected public sources returned no results for this query.");
- return {results,queries_attempted:tasks.length,errors};
+ return {results,queries_attempted:tasks.length,errors,provider_locale:{country:country||null,language,safe_search:true,location_query:loc}};
 }
 async function PFsearchLeads(ev){ev.preventDefault();let niche=document.getElementById("pfNiche").value.trim(),location=document.getElementById("pfLocation").value.trim(),keywords=document.getElementById("pfKeywords").value.split(",").map(x=>x.trim()).filter(Boolean),sources=[...document.querySelectorAll('input[name="pfSource"]:checked')].map(x=>x.value),msg=document.getElementById("pfLeadMsg");msg.textContent="Searching directly from this device’s browser connection…";try{let browser=await PFbrowserSearch(niche,location,keywords,document.getElementById("pfTarget").value,sources);msg.textContent="Found "+browser.results.length+" public search pages from this device. Checking relevance and location…";let d=await PFapi("lead-finder",{niche,location,target_type:document.getElementById("pfTarget").value,keywords,sources,browser_results:browser.results,browser_queries_attempted:browser.queries_attempted,browser_search_errors:browser.errors});var dg=d.diagnostics||{};msg.textContent="Found "+Number(d.total_found||0)+" relevant results; saved "+Number(d.saved_count||0)+" new leads. Search origin: your browser. Provider: "+((dg.providers||[]).join(", ")||"Browser search")+". Queries: "+Number(dg.queries_attempted||0)+" · raw pages: "+Number(dg.raw_results||0)+" · inspected: "+Number(dg.inspected||0)+" · qualified: "+Number(dg.qualified||0)+". "+(d.note||"Contact details are collected only when publicly listed.");await PFloadLeads(d.search_id);render()}catch(x){msg.textContent=x.message}}
 async function PFimportLeads(){let ids=[...document.querySelectorAll(".pfleadpick:checked")].map(x=>x.value),selected=PFleads.filter(x=>ids.includes(x.id)&&!x.imported_to_prospects);if(!selected.length)return;let rows=selected.map(x=>{let c=x.raw_result?.contact_info||{},contact=[...(c.phones||[]).map(v=>"Phone: "+v),...(c.whatsapp||[]).map(v=>"WhatsApp: "+v),...(c.social||[]).map(v=>"Social: "+v),...(c.contactPages||[]).map(v=>"Contact page: "+v)];return {user_id:PFuser.id,company_name:x.business_name,contact_name:x.contact_name||null,email:x.email||null,website:x.website||null,industry:x.industry||null,location:x.location||null,source:"Lead Finder · "+(x.source||"public web"),status:"new",notes:[x.description||"",...contact,x.source_url?"Source: "+x.source_url:""].filter(Boolean).join("\n\n")}});let r=await PFdb.from("prospects").insert(rows).select("id");if(r.error)throw r.error;await Promise.all(selected.map((x,i)=>PFdb.from("discovered_leads").update({imported_to_prospects:true,prospect_id:r.data[i]?.id||null}).eq("id",x.id).eq("user_id",PFuser.id)));await PFload();await PFloadLeads();render()}
