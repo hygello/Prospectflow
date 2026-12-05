@@ -267,8 +267,8 @@ function pfLeadPhoneValues(x){
   if(item==null)continue;
   for(const raw of String(item).split(/[;,|]/)){
    const value=raw.trim();
-   if(!value||/^\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}$/.test(value)||/^\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{4}$/.test(value))continue;
-   const digits=value.replace(/\\D/g,"");
+   if(!value||/^[0-9]{4}[-/.][0-9]{1,2}[-/.][0-9]{1,2}$/.test(value)||/^[0-9]{1,2}[-/.][0-9]{1,2}[-/.][0-9]{4}$/.test(value))continue;
+   const digits=value.replace(/[^0-9]/g,"");
    if(digits.length>=7&&digits.length<=15&&!values.includes(value))values.push(value);
   }
  }
@@ -277,7 +277,7 @@ function pfLeadPhoneValues(x){
 function pfLeadSourceCard(x){
  const published=x.email_status==="published";
  const source=String(x.source_url||"");
- const safeSource=/^https?:\\/\\//i.test(source)?source:"";
+ const safeSource=source.startsWith("https://")||source.startsWith("http://")?source:"";
  const phones=pfLeadPhoneValues(x);
  const category=x.industry||x.category||"Business";
  const email=x.email||"No public email found";
@@ -455,7 +455,7 @@ function pfSafeMessageNodes(root,footerMode=false){
  const fragment=document.createDocumentFragment();
  const allowed=new Set(["P","BR","DIV","SPAN","STRONG","B","EM","I","U","UL","OL","LI","BLOCKQUOTE","H1","H2","H3","H4","H5","H6","PRE","CODE","A","HR","TABLE","THEAD","TBODY","TR","TH","TD"]);
  function add(parent,node){
-  if(node.nodeType===Node.TEXT_NODE){let value=node.nodeValue||"";if(footerMode)value=value.replace(/https?:\\/\\/\\S+/gi,"").trim();if(value)parent.appendChild(document.createTextNode(value));return}
+  if(node.nodeType===Node.TEXT_NODE){let value=node.nodeValue||"";if(footerMode)value=value.replace(/https?:[/][/][^ ]+/gi,"").trim();if(value)parent.appendChild(document.createTextNode(value));return}
   if(node.nodeType!==Node.ELEMENT_NODE)return;
   const tag=node.tagName;
   if(["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","SVG","MATH","FORM","INPUT","BUTTON","META","LINK","IMG","VIDEO","AUDIO","NOSCRIPT"].includes(tag))return;
@@ -466,9 +466,9 @@ function pfSafeMessageNodes(root,footerMode=false){
    const isUnsub=/unsubscribe/i.test(href+" "+node.textContent);
    if(isUnsub){
     out.textContent="unsubscribe";out.className="pf-message-unsubscribe";
-    if(/^https?:\\/\\//i.test(href)){out.href=href;out.target="_blank";out.rel="noopener noreferrer"}
+    if(href.startsWith("https://")||href.startsWith("http://")){out.href=href;out.target="_blank";out.rel="noopener noreferrer"}
     parent.appendChild(out);return;
-   }else if(/^https?:\\/\\//i.test(href)){out.href=href;out.target="_blank";out.rel="noopener noreferrer"}
+   }else if(href.startsWith("https://")||href.startsWith("http://")){out.href=href;out.target="_blank";out.rel="noopener noreferrer"}
    else {out.textContent=node.textContent||"link";parent.appendChild(out);return}
   }
   for(const child of node.childNodes)add(out,child);
