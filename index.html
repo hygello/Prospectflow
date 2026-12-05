@@ -435,7 +435,7 @@ function PFshowMessage(m){
  if(m.direction==="inbound"&&m.connection_id){const reply=document.createElement("button");reply.className="btn";reply.textContent="Reply";reply.onclick=async()=>{overlay.remove();await PFreplyMessage(m)};actions.append(reply)}
  box.append(actions);overlay.append(box);overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove()});document.body.append(overlay);
 }
-async async function PFreplyMessage(m){
+async function PFreplyMessage(m){
  const body=await promptDialog("Reply to prospect","Your reply","Write your email reply","","Send",true);
  if(!body?.trim())return;
  try{await PFapi("reply-external-email",{message_id:m.id,body});await PFload();render();notify("Reply sent.","success")}
