@@ -397,9 +397,9 @@ function PFsafeMessageFragment(raw){
    if(["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","SVG","MATH","FORM","INPUT","BUTTON","META","LINK","IMG","VIDEO","AUDIO","NOSCRIPT"].includes(tag))return;
    if(tag==="A"){
     const href=node.getAttribute("href")||"",label=(node.textContent||"").trim();
-    if(/unsubscribe/i.test(href+" "+label)){if(/^https?:\/\/i.test(href))unsubscribe=href;return}
+    if(/unsubscribe/i.test(href+" "+label)){if(/^https?:\/\//i.test(href))unsubscribe=href;return}
     const a=document.createElement("a");
-    if(/^https?:\/\/i.test(href)||/^mailto:/i.test(href)){a.href=href;a.target="_blank";a.rel="noopener noreferrer"}
+    if(/^https?:\/\//i.test(href)||/^mailto:/i.test(href)){a.href=href;a.target="_blank";a.rel="noopener noreferrer"}
     copy(node,a);target.appendChild(a);return;
    }
    if(allowed.has(tag)){const el=document.createElement(tag.toLowerCase());copy(node,el);target.appendChild(el)}
