@@ -260,6 +260,12 @@ async function scoreLeads(type,ids){const {data,error}=await db.functions.invoke
 $("saveIcpProfile").onclick=saveIcp;
 $("scoreAllProspects").onclick=async()=>{if(!prospects.length){notify("There are no saved prospects to score.","info");return}const b=$("scoreAllProspects");b.disabled=true;try{await scoreLeads("prospect",prospects.map(x=>x.id))}catch(e){notify("Could not score prospects: "+(e.message||"Try again."),"error")}finally{b.disabled=false}};
 $("scoreSelectedLeads").onclick=async()=>{const ids=[...document.querySelectorAll(".leadpick:checked")].map(x=>x.value);if(!ids.length)return;const b=$("scoreSelectedLeads");b.disabled=true;try{await scoreLeads("discovered",ids)}catch(e){notify("Could not score discovered leads: "+(e.message||"Try again."),"error")}finally{b.disabled=false}};
+function pfIsValidPhoneValue(raw){
+ const value=String(raw??"").trim();
+ if(!value||/^[0-9]{4}[-/.][0-9]{1,2}[-/.][0-9]{1,2}$/.test(value)||/^[0-9]{1,2}[-/.][0-9]{1,2}[-/.][0-9]{4}$/.test(value))return false;
+ const digits=value.replace(/[^0-9]/g,"");
+ return digits.length>=7&&digits.length<=15;
+}
 function pfLeadPhoneValues(x){
  const candidates=[x.phone,x.phone_number,x.telephone,x.mobile,x.mobile_number,x.contact_phone,x.whatsapp,x.whatsapp_number];
  const values=[];
@@ -267,9 +273,7 @@ function pfLeadPhoneValues(x){
   if(item==null)continue;
   for(const raw of String(item).split(/[;,|]/)){
    const value=raw.trim();
-   if(!value||/^[0-9]{4}[-/.][0-9]{1,2}[-/.][0-9]{1,2}$/.test(value)||/^[0-9]{1,2}[-/.][0-9]{1,2}[-/.][0-9]{4}$/.test(value))continue;
-   const digits=value.replace(/[^0-9]/g,"");
-   if(digits.length>=7&&digits.length<=15&&!values.includes(value))values.push(value);
+   if(pfIsValidPhoneValue(value)&&!values.includes(value))values.push(value);
   }
  }
  return values;
