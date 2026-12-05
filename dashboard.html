@@ -296,7 +296,7 @@ function pfLeadSourceCard(x){
 }
 function renderLeadResults(){
  const q=($("leadResultSearch")?.value||"").toLowerCase(),status=$("leadEmailFilter")?.value||"";
- const rows=discoveredLeads.filter(x=>(!status||x.email_status===status)&&[x.business_name,x.email,x.industry,x.location,x.description,x.source,x.phone,x.phone_number,x.telephone,x.mobile].some(v=>(v||"").toLowerCase().includes(q)));
+ const rows=discoveredLeads.filter(x=>(!status||x.email_status===status)&&[x.business_name,x.email,x.industry,x.location,x.description,x.source,x.phone,x.phone_number,x.telephone,x.mobile].some(v=>String(v??"").toLowerCase().includes(q)));
  $("leadResultCount").textContent=rows.length+" lead"+(rows.length===1?"":"s");
  $("importSelectedLeads").disabled=!rows.length;
  if(!rows.length){$("leadResults").innerHTML='<div class="leadempty">No matching leads. Try a broader niche or another location.</div>';return}
