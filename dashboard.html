@@ -485,7 +485,7 @@ function pfMessageContent(raw){
  const source=String(raw??"");
  let parsed=new DOMParser().parseFromString(source,"text/html");
  const visibleText=parsed.body.textContent||"";
- if(/^\\s*<\\/?(?:html|head|body)\\b/i.test(visibleText.trim())||/^\\s*&lt;\\/?(?:html|head|body)\\b/i.test(source)){
+ if(/^\s*<\/?(?:html|head|body)\b/i.test(visibleText.trim())||/^\s*&lt;\/?(?:html|head|body)\b/i.test(source)){
   parsed=new DOMParser().parseFromString(visibleText,"text/html");
  }
  parsed.querySelectorAll("script,style,iframe,object,embed,svg,math,form,input,button,meta,link,img,video,audio,noscript").forEach(n=>n.remove());
