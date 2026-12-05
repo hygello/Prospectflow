@@ -137,6 +137,23 @@ td{padding:15px 16px}
  #view-inbox #inboxTable{min-width:0;overflow:visible}
 }
 
+
+/* Lead Finder phone cards: one shared renderer, full-width fields, no sideways overflow. */
+.pf-lead-card-list{display:none}
+.pf-lead-card{display:flex;flex-direction:column;gap:11px;min-width:0;width:100%;max-width:100%;padding:14px;border:1px solid #303034;border-radius:14px;background:linear-gradient(180deg,#1d1d1f,#171719);overflow:hidden}
+.pf-lead-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.pf-lead-card-top input{width:19px;height:19px;flex:none}
+.pf-lead-card-name{font-size:15px;font-weight:700;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;min-width:0}
+.pf-lead-card-category,.pf-lead-no-phone{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.pf-lead-card-field{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%}
+.pf-lead-card-field>span:first-child{font-size:10px;color:var(--muted)}
+.pf-lead-card-email,.pf-lead-card-value{display:block;width:100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:anywhere;font-size:12px}
+.pf-lead-card-email{color:#ff9a55}
+.pf-lead-phone-list{display:flex;flex-wrap:wrap;gap:7px;min-width:0;width:100%}
+.pf-lead-phone-chip{display:inline-flex;max-width:100%;padding:5px 9px;border:1px solid #55545a;border-radius:999px;color:#e9e6e1;font-size:11px;overflow-wrap:anywhere}
+.pf-lead-source-btn{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:42px;padding:0 12px;border:1px solid #55545a;border-radius:10px;color:#f5f3ef;text-decoration:none;font-size:12px;font-weight:600}
+.pf-lead-source-btn[aria-disabled="true"]{opacity:.4;pointer-events:none}
+@media(max-width:767px){#leadResults{overflow:visible;min-width:0;width:100%;border:0;background:transparent}.pf-lead-desktop{display:none}.pf-lead-card-list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0;max-width:100%}#view-leads,#view-find,#view-lead-finder{min-width:0;overflow-x:hidden}}
 </style></head><body>
 <div class="shell"><aside><div class="brand"><span class="mark">P</span>ProspectFlow</div><div class="navlabel">Workspace</div><nav class="nav" id="nav"><button class="active" data-view="overview"><span class="ico">▦</span>Overview</button><button data-view="prospects"><span class="ico">◎</span>Prospects</button><button data-view="lead-finder"><span class="ico">⌕</span>Lead Finder</button><button data-view="campaigns"><span class="ico">↗</span>Campaigns</button><button data-view="inbox"><span class="ico">▤</span>Inbox</button><button data-view="analytics"><span class="ico">▥</span>Analytics</button></nav><div class="sidebottom"><div class="navlabel">Account</div><nav class="nav"><button data-view="settings"><span class="ico">⚙</span>Settings</button></nav></div></aside>
 <section class="main"><header class="top"><div><button class="btn mobilemenu" id="mobileMenu">☰ Menu</button><small id="crumb">Workspace / Overview</small></div><div class="topright"><small class="account" id="accountEmail">Checking account…</small><span class="avatar" id="avatar">P</span><button class="btn" id="logout">Sign out</button></div></header>
@@ -226,13 +243,45 @@ async function scoreLeads(type,ids){const {data,error}=await db.functions.invoke
 $("saveIcpProfile").onclick=saveIcp;
 $("scoreAllProspects").onclick=async()=>{if(!prospects.length){notify("There are no saved prospects to score.","info");return}const b=$("scoreAllProspects");b.disabled=true;try{await scoreLeads("prospect",prospects.map(x=>x.id))}catch(e){notify("Could not score prospects: "+(e.message||"Try again."),"error")}finally{b.disabled=false}};
 $("scoreSelectedLeads").onclick=async()=>{const ids=[...document.querySelectorAll(".leadpick:checked")].map(x=>x.value);if(!ids.length)return;const b=$("scoreSelectedLeads");b.disabled=true;try{await scoreLeads("discovered",ids)}catch(e){notify("Could not score discovered leads: "+(e.message||"Try again."),"error")}finally{b.disabled=false}};
+function pfLeadPhoneValues(x){
+ const candidates=[x.phone,x.phone_number,x.telephone,x.mobile,x.mobile_number,x.contact_phone,x.whatsapp,x.whatsapp_number];
+ const values=[];
+ for(const item of candidates.flat()){
+  if(item==null)continue;
+  for(const raw of String(item).split(/[;,|]/)){
+   const value=raw.trim();
+   if(!value||/^\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}$/.test(value)||/^\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{4}$/.test(value))continue;
+   const digits=value.replace(/\\D/g,"");
+   if(digits.length>=7&&digits.length<=15&&!values.includes(value))values.push(value);
+  }
+ }
+ return values;
+}
+function pfLeadSourceCard(x){
+ const published=x.email_status==="published";
+ const source=String(x.source_url||"");
+ const safeSource=/^https?:\\/\\//i.test(source)?source:"";
+ const phones=pfLeadPhoneValues(x);
+ const category=x.industry||x.category||"Business";
+ const email=x.email||"No public email found";
+ const status='<span class="pill '+(published?"good":"warn")+'">'+(published?"Published":"Unavailable")+'</span>';
+ return '<article class="pf-lead-card"><div class="pf-lead-card-top">'+status+'<input type="checkbox" class="leadpick" value="'+esc(x.id)+'" '+(x.imported_to_prospects?'disabled':'')+' aria-label="Select '+esc(x.business_name||"lead")+'" style="accent-color:var(--accent)"></div>'+
+ '<div class="pf-lead-card-name">'+esc(x.business_name||"Unnamed business")+'</div><div class="pf-lead-card-category">'+esc(category)+'</div>'+
+ '<div class="pf-lead-card-field"><span>Email</span><div class="pf-lead-card-email" title="'+esc(email)+'">'+esc(email)+'</div></div>'+
+ '<div class="pf-lead-card-field"><span>Phone</span>'+(phones.length?'<div class="pf-lead-phone-list">'+phones.map(p=>'<span class="pf-lead-phone-chip">'+esc(p)+'</span>').join("")+'</div>':'<div class="pf-lead-no-phone">No public phone found</div>')+'</div>'+
+ (x.location?'<div class="pf-lead-card-field"><span>Location</span><div class="pf-lead-card-value">'+esc(x.location)+'</div></div>':'')+
+ (x.imported_to_prospects?'<div class="pf-lead-card-category">Already added to Prospects</div>':'')+
+ '<a class="pf-lead-source-btn" href="'+esc(safeSource||"#")+'" '+(safeSource?'target="_blank" rel="noopener noreferrer"':'aria-disabled="true"')+'>Open source</a></article>';
+}
 function renderLeadResults(){
  const q=($("leadResultSearch")?.value||"").toLowerCase(),status=$("leadEmailFilter")?.value||"";
- const rows=discoveredLeads.filter(x=>(!status||x.email_status===status)&&[x.business_name,x.email,x.industry,x.location,x.description,x.source].some(v=>(v||"").toLowerCase().includes(q)));
+ const rows=discoveredLeads.filter(x=>(!status||x.email_status===status)&&[x.business_name,x.email,x.industry,x.location,x.description,x.source,x.phone,x.phone_number,x.telephone,x.mobile].some(v=>(v||"").toLowerCase().includes(q)));
  $("leadResultCount").textContent=rows.length+" lead"+(rows.length===1?"":"s");
  $("importSelectedLeads").disabled=!rows.length;
  if(!rows.length){$("leadResults").innerHTML='<div class="leadempty">No matching leads. Try a broader niche or another location.</div>';return}
- $("leadResults").innerHTML='<div class="leadrow leadtablehead"><span></span><span>Business / profile</span><span>Public email</span><span>Source</span><span>Email status</span><span>ICP score</span></div>'+rows.map(x=>'<div class="leadrow"><span><input type="checkbox" class="leadpick" value="'+x.id+'" '+(x.imported_to_prospects?'disabled':'')+' style="accent-color:var(--accent)"></span><span><span class="leadname">'+esc(x.business_name)+'</span><small>'+esc(x.location||x.industry||"")+'</small><small><a href="'+esc(x.source_url||"#")+'" target="_blank" rel="noopener noreferrer">Open public source ↗</a></small></span><span>'+esc(x.email||"No public email found")+'</span><span>'+esc(x.source||"web")+'</span><span><span class="pill '+(x.email_status==="published"?"good":"warn")+'">'+(x.email_status==="published"?"Email found": "No email found")+'</span>'+(x.imported_to_prospects?'<small>Already added</small>':'')+'</span><span>'+(icpScores["discovered:"+x.id]?(icpScores["discovered:"+x.id].excluded?"Excluded":icpScores["discovered:"+x.id].score+"/100"):"Not scored")+'</span></div>').join("");
+ const desktop='<div class="pf-lead-desktop"><div class="leadrow leadtablehead"><span></span><span>Business / profile</span><span>Public email</span><span>Source</span><span>Email status</span><span>ICP score</span></div>'+rows.map(x=>'<div class="leadrow"><span><input type="checkbox" class="leadpick" value="'+esc(x.id)+'" '+(x.imported_to_prospects?'disabled':'')+' style="accent-color:var(--accent)"></span><span><span class="leadname">'+esc(x.business_name)+'</span><small>'+esc(x.location||x.industry||"")+'</small><small><a href="'+esc(x.source_url||"#")+'" target="_blank" rel="noopener noreferrer">Open public source ↗</a></small></span><span>'+esc(x.email||"No public email found")+'</span><span>'+esc(x.source||"web")+'</span><span><span class="pill '+(x.email_status==="published"?"good":"warn")+'">'+(x.email_status==="published"?"Email found":"No email found")+'</span>'+(x.imported_to_prospects?'<small>Already added</small>':'')+'</span><span>'+(icpScores["discovered:"+x.id]?(icpScores["discovered:"+x.id].excluded?"Excluded":icpScores["discovered:"+x.id].score+"/100"):"Not scored")+'</span></div>').join("")+'</div>';
+ const mobile='<div class="pf-lead-card-list">'+rows.map(pfLeadSourceCard).join("")+'</div>';
+ $("leadResults").innerHTML=desktop+mobile;
  document.querySelectorAll(".leadpick").forEach(c=>c.onchange=()=>{const picked=!!document.querySelector(".leadpick:checked");$("importSelectedLeads").disabled=!picked;$("scoreSelectedLeads").disabled=!picked});
 }
 function renderLeadHistory(){
