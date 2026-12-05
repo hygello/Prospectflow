@@ -397,9 +397,9 @@ function PFsafeMessageFragment(raw){
    if(["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","SVG","MATH","FORM","INPUT","BUTTON","META","LINK","IMG","VIDEO","AUDIO","NOSCRIPT"].includes(tag))return;
    if(tag==="A"){
     const href=node.getAttribute("href")||"",label=(node.textContent||"").trim();
-    if(/unsubscribe/i.test(href+" "+label)){if(/^https?:\\/\\//i.test(href))unsubscribe=href;return}
+    if(/unsubscribe/i.test(href+" "+label)){if(/^https?:\/\/i.test(href))unsubscribe=href;return}
     const a=document.createElement("a");
-    if(/^https?:\\/\\//i.test(href)||/^mailto:/i.test(href)){a.href=href;a.target="_blank";a.rel="noopener noreferrer"}
+    if(/^https?:\/\/i.test(href)||/^mailto:/i.test(href)){a.href=href;a.target="_blank";a.rel="noopener noreferrer"}
     copy(node,a);target.appendChild(a);return;
    }
    if(allowed.has(tag)){const el=document.createElement(tag.toLowerCase());copy(node,el);target.appendChild(el)}
@@ -435,7 +435,7 @@ function PFshowMessage(m){
  if(m.direction==="inbound"&&m.connection_id){const reply=document.createElement("button");reply.className="btn";reply.textContent="Reply";reply.onclick=async()=>{overlay.remove();await PFreplyMessage(m)};actions.append(reply)}
  box.append(actions);overlay.append(box);overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove()});document.body.append(overlay);
 }
-async async function PFreplyMessage(m){
+async async async function PFreplyMessage(m){
  const body=await promptDialog("Reply to prospect","Your reply","Write your email reply","","Send",true);
  if(!body?.trim())return;
  try{await PFapi("reply-external-email",{message_id:m.id,body});await PFload();render();notify("Reply sent.","success")}
