@@ -467,6 +467,7 @@ function pfSafeMessageNodes(root,footerMode=false){
    if(isUnsub){
     out.textContent="unsubscribe";out.className="pf-message-unsubscribe";
     if(/^https?:\\/\\//i.test(href)){out.href=href;out.target="_blank";out.rel="noopener noreferrer"}
+    parent.appendChild(out);return;
    }else if(/^https?:\\/\\//i.test(href)){out.href=href;out.target="_blank";out.rel="noopener noreferrer"}
    else {out.textContent=node.textContent||"link";parent.appendChild(out);return}
   }
