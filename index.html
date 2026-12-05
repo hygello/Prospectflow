@@ -385,7 +385,7 @@ function PFsafeMessageFragment(raw){
  const source=String(raw||"");
  let parsed=new DOMParser().parseFromString(source,"text/html");
  let text=parsed.body.textContent||"";
- if(/^\\s*<\\/?(?:html|head|body)\\b/i.test(text.trim()))parsed=new DOMParser().parseFromString(text,"text/html");
+ if(/^\s*<\/?(?:html|head|body)\b/i.test(text.trim()))parsed=new DOMParser().parseFromString(text,"text/html");
  parsed.querySelectorAll("script,style,iframe,object,embed,svg,math,form,input,button,meta,link,img,video,audio,noscript").forEach(n=>n.remove());
  const fragment=document.createDocumentFragment(),allowed=new Set(["P","BR","DIV","SPAN","STRONG","B","EM","I","U","UL","OL","LI","A","BLOCKQUOTE","H1","H2","H3","H4","H5","H6","TABLE","THEAD","TBODY","TR","TD","TH","PRE","CODE","HR"]);
  let unsubscribe=null;
@@ -435,7 +435,7 @@ function PFshowMessage(m){
  if(m.direction==="inbound"&&m.connection_id){const reply=document.createElement("button");reply.className="btn";reply.textContent="Reply";reply.onclick=async()=>{overlay.remove();await PFreplyMessage(m)};actions.append(reply)}
  box.append(actions);overlay.append(box);overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove()});document.body.append(overlay);
 }
-async function PFreplyMessage(m){
+async async function PFreplyMessage(m){
  const body=await promptDialog("Reply to prospect","Your reply","Write your email reply","","Send",true);
  if(!body?.trim())return;
  try{await PFapi("reply-external-email",{message_id:m.id,body});await PFload();render();notify("Reply sent.","success")}
