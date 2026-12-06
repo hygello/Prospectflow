@@ -1240,7 +1240,7 @@ if(d.act==="pfautomatedtoggle"){PFshowAutoHidden=!PFshowAutoHidden;render();retu
 
 function PFensurePrivacyUI(){
  const root=document.getElementById("app");if(!root)return;
- if(!root.querySelector(".pf-legal-footer")){
+ if(S.v!=="landing"&&!root.querySelector(".pf-legal-footer")){
   const footer=document.createElement("footer");footer.className="pf-legal-footer";
   footer.innerHTML='© ProspectFlow <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/cookie-policy.html">Cookie Policy</a><a href="/refund-policy.html">Refund Policy</a><button type="button" data-pfcookie="settings">Cookie settings</button><a href="mailto:bahdboidancer@gmail.com">Contact</a>';
   root.appendChild(footer);
@@ -1258,7 +1258,7 @@ function PFensurePrivacyUI(){
 document.addEventListener("click",function(ev){
  const button=ev.target.closest("[data-pfcookie]");if(!button)return;
  const action=button.dataset.pfcookie;const banner=document.querySelector(".pf-cookie-banner");
- if(action==="settings"){if(!banner){const old=document.querySelector(".pf-cookie-settings-panel");if(old)old.remove();const panel=document.createElement("aside");panel.className="pf-cookie-banner pf-cookie-settings-panel";panel.innerHTML='<strong>Cookie settings</strong><p>Essential storage is required for login and security. Optional analytics are not currently active.</p><div class="pf-cookie-actions"><button type="button" data-pfcookie="reject">Reject optional</button><button type="button" class="primary" data-pfcookie="save">Save essential only</button></div>';document.body.appendChild(panel);return}banner.querySelector(".pf-cookie-settings")?.classList.add("open");return}
+ if(action==="settings"){if(!banner){const old=document.querySelector(".pf-cookie-settings-panel");if(old)old.remove();const panel=document.createElement("aside");panel.className="pf-cookie-banner pf-cookie-settings-panel";panel.innerHTML='<strong>Cookie settings</strong><p>Essential storage is required for login and security. Optional analytics are not currently active.</p><label style="display:flex;align-items:center;gap:9px;font-size:13px"><input type="checkbox" data-pf-analytics> Optional analytics (currently not active)</label><div class="pf-cookie-actions"><button type="button" data-pfcookie="reject">Reject optional</button><button type="button" class="primary" data-pfcookie="save">Save choices</button></div>';document.body.appendChild(panel);return}banner.querySelector(".pf-cookie-settings")?.classList.add("open");return}
  if(action==="accept"||action==="reject"||action==="save"){
   const analytics=action==="accept"?true:action==="reject"?false:!!banner?.querySelector("[data-pf-analytics]")?.checked;
   const choice={necessary:true,analytics,choice:action,updatedAt:new Date().toISOString(),policyVersion:"1.0"};
