@@ -704,7 +704,7 @@ function PFstats(){
  const n=S.per||30, now=Date.now(), day=86400000;
  const daily=(items,field)=>Array.from({length:n},(_,i)=>{const d=new Date(now-(n-1-i)*day).toISOString().slice(0,10);return items.filter(x=>{const v=x[field]||x.created_at||x.received_at;return v&&new Date(v).toISOString().slice(0,10)===d}).length});
  const pros=daily(PFpros,"created_at"),sent=daily(PFsentEvents,"occurred_at"),replies=daily(PFmsgs.filter(x=>x.direction==="inbound"),"received_at");
- const totalSent=PFcampaignJobRows.reduce((sum,x)=>sum+Number(x.sent_count||0),0)||PFsentEvents.length,totalReplies=replies.reduce((a,b)=>a+b,0),rate=totalSent?Math.round(totalReplies/totalSent*100):0;
+ const totalSent=sent.reduce((a,b)=>a+b,0),totalReplies=replies.reduce((a,b)=>a+b,0),rate=totalSent?Math.round(totalReplies/totalSent*100):0;
  const statuses=[["New","new",PF_STAGE_COLORS.new],["Qualified","qualified",PF_STAGE_COLORS.qualified],["Contacted","contacted",PF_STAGE_COLORS.contacted],["Replied","replied",PF_STAGE_COLORS.replied],["Customer","customer",PF_STAGE_COLORS.customer],["Not interested","not_interested",PF_STAGE_COLORS.not_interested]].map(x=>[x[0],PFpros.filter(p=>(p.status||"new")===x[1]).length,x[2]]);
  const sources={};PFpros.forEach(p=>{const k=p.source||"Manual";sources[k]=(sources[k]||0)+1});
  const sourceRows=Object.keys(sources).sort((a,b)=>sources[b]-sources[a]).slice(0,8).map(k=>'<div style="margin-bottom:11px"><div class="row" style="justify-content:space-between"><span>'+PFesc(k)+'</span><b>'+sources[k]+'</b></div><div class="bar"><i style="width:'+(PFpros.length?sources[k]/PFpros.length*100:0)+'%"></i></div></div>').join("");
