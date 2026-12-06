@@ -35,10 +35,7 @@ async function verifyByReference(secretKey: string, txRef: string, transactionId
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.status !== "success" || !payload?.data) {
-    console.error("Flutterwave transaction verification request failed", { http_status: response.status,
-      http_status: response.status,
-      provider_message: payload?.message ?? null,
-    });
+    console.error("Flutterwave transaction verification request failed", { http_status: response.status });
     return { ok: false, data: null };
   }
   return { ok: true, data: payload.data };
@@ -221,19 +218,17 @@ Deno.serve(async (req: Request) => {
     const payload = await response.json().catch(() => ({}));
     const checkoutUrl = payload?.data?.link;
     if (!response.ok || payload?.status !== "success" || !checkoutUrl) {
-      const detail = payload?.message ?? "Flutterwave did not return a hosted checkout link.";
       console.error("Flutterwave Standard Checkout rejected", { http_status: response.status });
-      throw new Error(`Flutterwave hosted checkout creation failed (HTTP ${response.status}): ${detail}`);
+      throw new Error("Flutterwave hosted checkout creation failed.");
     }
     const { error: saveError } = await admin.from("payment_transactions")
       .update({ checkout_url: checkoutUrl }).eq("tx_ref", txRef);
     if (saveError) throw new Error("Checkout was created, but ProspectFlow could not save its payment reference.");
     return json({ checkout_url: checkoutUrl, tx_ref: txRef });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown Flutterwave checkout error";
-    console.error("Flutterwave hosted checkout exception", { message });
+    console.error("Flutterwave hosted checkout exception");
     await admin.from("payment_transactions").update({ status: "failed" }).eq("tx_ref", txRef);
     await admin.from("subscriptions").update({ status: "payment_failed", updated_at: new Date().toISOString() }).eq("id", sub.id);
-    return json({ error: "Flutterwave checkout setup failed", details: message }, 502);
+    return json({ error: "Flutterwave checkout setup failed. Please try again." }, 502);
   }
 });
