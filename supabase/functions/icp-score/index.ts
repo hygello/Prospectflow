@@ -80,5 +80,5 @@ Deno.serve(async(req:Request)=>{
    output.push(record);
   }
   return reply({evaluated:output.length,results:output});
- }catch(e){console.error("icp-score:",e);return reply({error:e instanceof Error?e.message:"ICP evaluation failed"},500)}
+ }catch(e){console.error("icp-score request failed");return reply({error:"ICP evaluation failed. Please try again."},500)}
 });

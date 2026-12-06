@@ -35,7 +35,7 @@ async function verifyByReference(secretKey: string, txRef: string, transactionId
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.status !== "success" || !payload?.data) {
-    console.error("Flutterwave transaction verification request failed", {
+    console.error("Flutterwave transaction verification request failed", { http_status: response.status,
       http_status: response.status,
       provider_message: payload?.message ?? null,
     });
@@ -222,7 +222,7 @@ Deno.serve(async (req: Request) => {
     const checkoutUrl = payload?.data?.link;
     if (!response.ok || payload?.status !== "success" || !checkoutUrl) {
       const detail = payload?.message ?? "Flutterwave did not return a hosted checkout link.";
-      console.error("Flutterwave Standard Checkout rejected", { http_status: response.status, provider_response: payload });
+      console.error("Flutterwave Standard Checkout rejected", { http_status: response.status });
       throw new Error(`Flutterwave hosted checkout creation failed (HTTP ${response.status}): ${detail}`);
     }
     const { error: saveError } = await admin.from("payment_transactions")
