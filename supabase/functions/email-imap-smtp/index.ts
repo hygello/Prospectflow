@@ -1,0 +1,175 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
+const out=(s:number,d:unknown)=>new Response(JSON.stringify(d),{status:s,headers:cors});
+const te=new TextEncoder(),td=new TextDecoder();
+async function encrypt(v:string,root:string){const h=await crypto.subtle.digest("SHA-256",te.encode("prospectflow-email-vault-v1:"+root)),k=await crypto.subtle.importKey("raw",h,"AES-GCM",false,["encrypt"]),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,te.encode(v)),b=new Uint8Array(12+ct.byteLength);b.set(iv);b.set(new Uint8Array(ct),12);return btoa(String.fromCharCode(...b))}
+async function decrypt(v:string,root:string){const b=Uint8Array.from(atob(v),c=>c.charCodeAt(0)),h=await crypto.subtle.digest("SHA-256",te.encode("prospectflow-email-vault-v1:"+root)),k=await crypto.subtle.importKey("raw",h,"AES-GCM",false,["decrypt"]);return td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},k,b.slice(12)))}
+async function connectTls(host:string,port:number){if(!host||host.length>253||!/^([a-z0-9-]+\.)*[a-z0-9-]+$/i.test(host))throw Error("Enter a valid mail server hostname.");if(![465,993].includes(port))throw Error("For secure connections, use SMTP port 465 and IMAP port 993. Ports 25 and 587 are blocked by the free hosting environment.");const raw=await Deno.connect({hostname:host,port});try{return await Deno.startTls(raw,{hostname:host})}catch(e){raw.close();throw e}}
+class Reader{buf=new Uint8Array(0);constructor(public c:Deno.Conn){}async fill(n:number){while(this.buf.length<n){const b=new Uint8Array(8192),got=await this.c.read(b);if(got===null)throw Error("Mail server closed the connection.");const next=new Uint8Array(this.buf.length+got);next.set(this.buf);next.set(b.slice(0,got),this.buf.length);this.buf=next}}async bytes(n:number){await this.fill(n);const out=this.buf.slice(0,n);this.buf=this.buf.slice(n);return out}async line(){for(;;){const i=this.buf.findIndex((v,j)=>v===10&&j>0&&this.buf[j-1]===13);if(i>=0){const s=td.decode(this.buf.slice(0,i-1));this.buf=this.buf.slice(i+1);return s}await this.fill(this.buf.length+1);if(this.buf.length>65536)throw Error("Unexpectedly long mail-server response.")}}}
+function gmailHost(host:string){return /(^|\.)gmail\.com$/i.test(host)||/(^|\.)googlemail\.com$/i.test(host)}
+function mailAuthFailure(host:string,protocol:string,line:string):never{
+ const low=String(line||"").toLowerCase();
+ if(protocol==="IMAP"&&/imap.*disabled|disabled.*imap|imap access.*disabled/.test(low))throw Error("IMAP is disabled in Gmail settings. Open Gmail Settings → See all settings → Forwarding and POP/IMAP and enable IMAP.");
+ if(/2.step verification.*(off|disabled|enable)|two.step.*(off|disabled|enable)/.test(low))throw Error("2-Step Verification is not enabled for this Google account. Enable it, then create a 16-character Google App Password.");
+ if(gmailHost(host)&&/application-specific password|app-specific password|app password required/.test(low))throw Error("Google requires an App Password. Confirm that 2-Step Verification is enabled, then use a newly generated 16-character Google App Password.");
+ if(gmailHost(host)&&/^535|^534/.test(line))throw Error("Wrong Gmail App Password. Generate a fresh 16-character Google App Password and try again.");
+ if(/^535|^534/.test(line))throw Error("Wrong mailbox password or app password. Check the full email username and password.");
+ throw Error(protocol+" server rejected authentication ("+String(line||"").slice(0,3)+"). Check the username and app password.");
+}
+async function smtpCheck(host:string,user:string,pass:string){const c=await connectTls(host,465);try{const r=new Reader(c);let line=await r.line();if(!line.startsWith("220"))throw Error("SMTP server did not accept the secure connection.");const cmd=async(s:string,expected:string)=>{await c.write(te.encode(s+"\r\n"));let x=await r.line();while(/^\d{3}-/.test(x))x=await r.line();if(!x.startsWith(expected))mailAuthFailure(host,"SMTP",x)};await cmd("EHLO prospectflow-solutions.onrender.com","250");await cmd("AUTH LOGIN","334");await cmd(btoa(user),"334");await cmd(btoa(pass),"235");await cmd("QUIT","221")}finally{c.close()}}
+async function imapCheck(host:string,user:string,pass:string){const c=await connectTls(host,993);try{const r=new Reader(c);const greeting=await r.line();if(!greeting.startsWith("* OK")){if(/imap.*disabled|disabled.*imap|imap access.*disabled/i.test(greeting))mailAuthFailure(host,"IMAP",greeting);throw Error("IMAP server did not accept the secure connection.");}await c.write(te.encode("A001 LOGIN "+JSON.stringify(user)+" "+JSON.stringify(pass)+"\r\n"));let ok=false,reply="";for(let i=0;i<30;i++){const line=await r.line();reply=line;if(line.startsWith("A001 ")){ok=/^A001 OK/i.test(line);break}}if(!ok)mailAuthFailure(host,"IMAP",reply);await c.write(te.encode("A002 LOGOUT\r\n"))}finally{c.close()}}
+async function imapCommand(c:Deno.Conn,r:Reader,tag:string,command:string){
+ await c.write(te.encode(tag+" "+command+"\r\n"));
+ const lines:string[]=[],literals:string[]=[];
+ for(let i=0;i<1000;i++){const line=await r.line();lines.push(line);const m=line.match(/\{(\d+)\}$/);if(m){const n=Number(m[1]);if(n>204800)throw Error("Mailbox message body exceeded the 200 KB sync limit.");literals.push(td.decode(await r.bytes(n)))}if(line.startsWith(tag+" "))return {lines,literals}}
+ throw Error("IMAP server did not finish the mailbox command.");
+}
+function emailAddress(value:string){const s=String(value||"").trim();const angle=s.match(/<([^<>]+)>/);const candidate=(angle?.[1]||s).trim().toLowerCase();const match=candidate.match(/[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}/i);return (match?.[0]||candidate).toLowerCase()}
+function parseHeaders(raw:string){
+ const unfolded=raw.replace(/\r?\n[ \t]+/g," ");
+ const get=(n:string)=>{const m=unfolded.match(new RegExp("^"+n+":\\s*(.*)$","im"));return m?.[1]?.trim()||""};
+ return {from:get("From"),to:get("To"),subject:get("Subject"),date:get("Date"),messageId:get("Message-ID"),inReplyTo:get("In-Reply-To"),references:get("References")};
+}
+async function smtpSend(host:string,user:string,pass:string,from:string,to:string,subject:string,body:string){
+ if(/[\r\n]/.test(to+subject+from)||!/^\S+@\S+\.\S+$/.test(to))throw Error("Invalid recipient or message headers.");
+ const c=await connectTls(host,465),messageId="<"+crypto.randomUUID()+"@prospectflow-solutions.onrender.com>";
+ try{
+  const r=new Reader(c),response=async(expect:string)=>{let x=await r.line();while(/^\d{3}-/.test(x))x=await r.line();if(!x.startsWith(expect))throw Error("SMTP rejected the message: "+x.slice(0,180));return x};
+  const cmd=async(s:string,e:string)=>{await c.write(te.encode(s+"\r\n"));return await response(e)};
+  await response("220");await cmd("EHLO prospectflow-solutions.onrender.com","250");await cmd("AUTH LOGIN","334");await cmd(btoa(user),"334");await cmd(btoa(pass),"235");await cmd("MAIL FROM:<"+from+">","250");await cmd("RCPT TO:<"+to+">","250");await cmd("DATA","354");
+  const encSubject="=?UTF-8?B?"+btoa(String.fromCharCode(...te.encode(subject)))+"?=",plain=body.replace(/\r?\n/g,"\r\n").replace(/^\./gm,"..");
+  const msg="From: "+from+"\r\nTo: "+to+"\r\nReply-To: "+from+"\r\nMessage-ID: "+messageId+"\r\nSubject: "+encSubject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\nDate: "+new Date().toUTCString()+"\r\n\r\n"+plain+"\r\n.";
+  await c.write(te.encode(msg+"\r\n"));await response("250");await cmd("QUIT","221");return messageId;
+ }finally{c.close()}
+}
+Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return out(405,{error:"Method not allowed"});const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,root=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!root)return out(500,{error:"Credential vault is not configured."});const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!token)return out(401,{error:"Sign in again to continue."});const auth=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}}}),{data:u,error:ue}=await auth.auth.getUser(token);if(ue||!u.user)return out(401,{error:"Your session is invalid or expired."});const uid=u.user.id,db=createClient(url,root,{auth:{persistSession:false,autoRefreshToken:false}});try{const b=await req.json();if(b.action==="test"||b.action==="connect"){const email=String(b.email||"").trim().toLowerCase(),imapHost=String(b.imap_host||"").trim(),smtpHost=String(b.smtp_host||"").trim(),username=String(b.username||email).trim(),password=String(b.password||"");if(!/^\S+@\S+\.\S+$/.test(email))return out(400,{error:"Enter a valid email address."});if(!username||!password||password.length>500)return out(400,{error:"Enter the mailbox username and app password."});await imapCheck(imapHost,username,password);await smtpCheck(smtpHost,username,password);if(b.action==="test")return out(200,{success:true,message:"Both secure IMAP and SMTP logins succeeded."});const {data:connection,error:ie}=await db.from("email_connections").insert({user_id:uid,provider:"custom_imap_smtp",account_email:email,display_name:"Other Email (IMAP/SMTP)",status:"connected",capabilities:["inbox_read","inbox_sync","send_email"]}).select("id,provider,account_email,display_name,status,capabilities,created_at").single();if(ie)throw ie;const secret=JSON.stringify({imap_host:imapHost,imap_port:993,smtp_host:smtpHost,smtp_port:465,username,password});const {error:se}=await db.rpc("store_email_provider_secret",{p_connection_id:connection.id,p_user_id:uid,p_secret_ciphertext:await encrypt(secret,root)});if(se){await db.from("email_connections").delete().eq("id",connection.id).eq("user_id",uid);throw se}return out(200,{success:true,connection,message:"Mailbox connected securely."})}if(b.action==="sync"){
+ const id=String(b.connection_id||"");
+ const {data:co,error:ce}=await db.from("email_connections").select("id,provider,account_email,last_synced_at,pipeline_backfilled_at").eq("id",id).eq("user_id",uid).eq("provider","custom_imap_smtp").single();
+ if(ce||!co)return out(404,{error:"Custom mailbox connection not found."});
+ const {data:cipher,error:se}=await db.rpc("read_email_provider_secret",{p_connection_id:id,p_user_id:uid});
+ if(se||!cipher)return out(400,{error:"Saved mailbox credentials are unavailable. Reconnect the mailbox."});
+ const cfg=JSON.parse(await decrypt(cipher,root)),c=await connectTls(cfg.imap_host,993);
+ const sinceDate=new Date(mode==="last30"||!co.pipeline_backfilled_at?Date.now()-30*86400000:(co.last_synced_at?new Date(co.last_synced_at).getTime()-86400000:Date.now()-30*86400000));
+ const since=String(sinceDate.getUTCDate()).padStart(2,"0")+"-"+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][sinceDate.getUTCMonth()]+"-"+sinceDate.getUTCFullYear();
+ let found=0,added=0,skippedHidden=0,skippedSent=0,skippedDuplicate=0,skippedBad=0,matched=0,replies=0,unmatched=0;
+ try{
+  const rr=new Reader(c),greeting=await rr.line();
+  if(!greeting.startsWith("* OK"))throw Error("IMAP server did not accept the connection.");
+  const login=await imapCommand(c,rr,"A001","LOGIN "+JSON.stringify(cfg.username)+" "+JSON.stringify(cfg.password));
+  if(!login.lines.some(x=>/^A001 OK/i.test(x)))throw Error("Incorrect mailbox password or app password. IMAP login was rejected.");
+  const folders=[{name:"INBOX",label:"Inbox",junk:false}];
+  if(/gmail\.com|googlemail\.com/i.test(String(co.account_email||""))){
+   folders.push({name:"[Gmail]/Spam",label:"Junk / Spam",junk:true});
+  }else{
+   const listing=await imapCommand(c,rr,"A002",'LIST "" "*"');
+   for(const line of listing.lines){
+    const m=line.match(/^\* LIST \([^)]*\)\s+(?:"[^"]*"|NIL)\s+(.+)$/i);if(!m)continue;
+    const name=m[1].trim().replace(/^"|"$/g,"").replace(/\\\\/g,"\\");
+    if(/(^|[./])(?:junk|spam)(?:$|[ .])/i.test(name)&&!folders.some(x=>x.name.toLowerCase()===name.toLowerCase()))folders.push({name,label:"Junk / Spam",junk:true});
+   }
+  }
+  const candidates:any[]=[];
+  for(let fi=0;fi<folders.length;fi++){
+   const folder=folders[fi],tag="S"+String(fi+1).padStart(3,"0");
+   try{
+    const selected=await imapCommand(c,rr,tag,"SELECT "+JSON.stringify(folder.name));
+    if(!selected.lines.some(x=>new RegExp("^"+tag+" OK","i").test(x))){if(fi===0)throw Error("Could not open INBOX.");continue;}
+    const search=await imapCommand(c,rr,tag+"Q","UID SEARCH SINCE "+since);
+    const hit=search.lines.find(x=>x.startsWith("* SEARCH "));
+    const uids=(hit?hit.slice(9).trim().split(/\s+/).filter(Boolean):[]).map(Number).filter(Number.isSafeInteger);
+    for(const uidNum of uids)candidates.push({uid:uidNum,folder});
+   }catch(err){if(fi===0)throw err;skippedBad++;}
+  }
+  candidates.sort((a,b)=>b.uid-a.uid);
+  const selectedCandidates=candidates.slice(0,100);
+  const headerRows:any[]=[];
+  for(let offset=0;offset<selectedCandidates.length;offset+=20){
+   const batch=selectedCandidates.slice(offset,offset+20);
+   for(const folder of [...new Set(batch.map(x=>x.folder.name))]){
+    const inFolder=batch.filter(x=>x.folder.name===folder);
+    if(!inFolder.length)continue;
+    try{
+     const tag="H"+String(offset+1).padStart(3,"0")+String(headerRows.length+1).padStart(2,"0");
+     const reselect=await imapCommand(c,rr,tag+"S","SELECT "+JSON.stringify(folder));
+     if(!reselect.lines.some(x=>new RegExp("^"+tag+"S OK","i").test(x)))throw Error("Could not reopen "+folder);
+     const fetch=await imapCommand(c,rr,tag+"F","UID FETCH "+inFolder.map(x=>x.uid).join(",")+" (UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES)])");
+     let lit=0;
+     for(const line of fetch.lines){
+      const um=line.match(/\bUID\s+(\d+)/i);
+      if(line.startsWith("* ")&&um){
+       const uidNum=Number(um[1]),literal=fetch.literals[lit++]||"";
+       const candidate=inFolder.find(x=>x.uid===uidNum);
+       if(candidate)headerRows.push({...candidate,headers:parseHeaders(literal)});
+      }
+     }
+     for(const item of inFolder)if(!headerRows.some(x=>x.uid===item.uid&&x.folder.name===item.folder.name))skippedBad++;
+    }catch(_){for(const item of inFolder){try{const oneTag="R"+String(item.uid).slice(-8);const one=await imapCommand(c,rr,oneTag,"UID FETCH "+item.uid+" (UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES)])");const line=one.lines.find(x=>x.startsWith("* ")&&/\bUID\s+\d+/i.test(x));const uidMatch=line?.match(/\bUID\s+(\d+)/i);if(!line||!uidMatch)throw Error("Header fetch failed");headerRows.push({...item,headers:parseHeaders(one.literals[0]||"")});}catch(_){skippedBad++;}}}
+   }
+  }
+  found=selectedCandidates.length;
+  const senderOf=(v:string)=>{const m=String(v||"").match(/[a-z0-9.!#$%&'*+/=?^_{}~-]+@[a-z0-9.-]+\.[a-z]{2,}/i);return (m?.[0]||"").toLowerCase()};
+  const senders=[...new Set(headerRows.map(x=>senderOf(x.headers.from)).filter(x=>x&&x!==String(co.account_email||"").toLowerCase()))];
+  const [pr,ev,hi]=await Promise.all([
+   db.from("prospects").select("id,email,status").eq("user_id",uid),
+   senders.length?db.from("email_delivery_events").select("job_id,recipient_email,provider_message_id,event_data,occurred_at").eq("user_id",uid).eq("status","sent").order("occurred_at",{ascending:false}):Promise.resolve({data:[],error:null}),
+   db.from("user_hidden_items").select("item_key").eq("user_id",uid).eq("item_type","message")
+  ]);
+  if(pr.error)throw pr.error;if(ev.error)throw ev.error;if(hi.error)throw hi.error;
+  const prospects=new Map((pr.data||[]).map((x:any)=>[String(x.email||"").trim().toLowerCase(),x]));
+  const jobIds=[...new Set((ev.data||[]).map((x:any)=>x.job_id).filter(Boolean))];
+  const jr=jobIds.length?await db.from("email_campaign_jobs").select("id,campaign_id").eq("user_id",uid).in("id",jobIds):{data:[],error:null};
+  if(jr.error)throw jr.error;
+  const campaigns=new Map((jr.data||[]).map((x:any)=>[x.id,x.campaign_id]));
+  const events=new Map<string,any[]>();
+  for(const x of ev.data||[]){const key=String(x.recipient_email||"").trim().toLowerCase();if(!events.has(key))events.set(key,[]);events.get(key)!.push(x);}
+  const hidden=new Set((hi.data||[]).map((x:any)=>x.item_key));
+  const externalIds=headerRows.map(x=>"imap:"+id+":"+x.uid);
+  const ex=externalIds.length?await db.from("inbox_messages").select("id,external_message_id").eq("user_id",uid).in("external_message_id",externalIds):{data:[],error:null};
+  if(ex.error)throw ex.error;
+  const existing=new Map((ex.data||[]).map((x:any)=>[x.external_message_id,x]));
+  for(let batchStart=0;batchStart<headerRows.length;batchStart+=20){
+   const batch=headerRows.slice(batchStart,batchStart+20);
+   for(const item of batch){
+    try{
+     const h=item.headers,sender=senderOf(h.from),to=String(h.to||"");
+     if(!sender){skippedBad++;continue;}
+     const toAddresses=(to.match(/[a-z0-9.!#$%&'*+/=?^_{}~-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)||[]).map(x=>x.toLowerCase());
+     if(sender===String(co.account_email||"").toLowerCase()&&!toAddresses.includes(sender)){skippedSent++;continue;}
+     const externalId="imap:"+id+":"+item.uid,old=existing.get(externalId);
+     const prospect=prospects.get(sender)||null;
+     if(prospect&&["new","contacted"].includes(String(prospect.status||"").trim().toLowerCase())){
+      const {error:stageError}=await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",prospect.id).eq("user_id",uid).eq("status",prospect.status);
+      if(stageError)throw stageError;prospect.status="replied";
+     }
+     if(old){if(hidden.has(old.id))skippedHidden++;else skippedDuplicate++;continue;}
+     const can=(events.get(sender)||[]).filter((x:any)=>new Date(x.occurred_at).getTime()<=Date.now());
+     const headerIds=[String(h.inReplyTo||"").replace(/[<>]/g,"").toLowerCase(),...String(h.references||"").split(/\s+/).map((x:string)=>x.replace(/[<>]/g,"").toLowerCase())].filter(Boolean);
+     let event=can.find((x:any)=>headerIds.includes(String(x.provider_message_id||x.event_data?.internet_message_id||"").replace(/[<>]/g,"").toLowerCase()));
+     if(!event){const subject=String(h.subject||"").replace(/^(?:\s*(?:re|fw|fwd)\s*:\s*)+/i,"").trim().toLowerCase();event=can.find((x:any)=>String(x.event_data?.subject||"").replace(/^(?:\s*(?:re|fw|fwd)\s*:\s*)+/i,"").trim().toLowerCase()===subject)||null;}
+     const isCampaignReply=!!event&&headerIds.length>0,isLead=!!prospect;
+     let body="";
+     if(isCampaignReply||isLead){
+      const tag="T"+String(batchStart+1).padStart(3,"0")+String(item.uid).slice(-6);
+      const bodyFetch=await imapCommand(c,rr,tag,"UID FETCH "+item.uid+" (BODY.PEEK[TEXT]<0.204800>)");
+      body=(bodyFetch.literals[0]||"").replace(/\0/g,"").slice(0,204800);
+      const plain=body.match(/Content-Type:\s*text\/plain[\s\S]*?\r?\n\r?\n([\s\S]*?)(?=\r?\n--|\s*$)/i);
+      if(plain)body=plain[1].slice(0,204800);
+      else body=body.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").slice(0,204800);
+     }
+     const received=h.date&&!Number.isNaN(Date.parse(h.date))?new Date(h.date).toISOString():new Date().toISOString();
+     const prospectId=prospect?.id||event?.event_data?.prospect_id||null;
+     const campaignId=event?(campaigns.get(event.job_id)||event.event_data?.campaign_id||null):null;
+     const row={user_id:uid,connection_id:id,provider:"custom_imap_smtp",direction:"inbound",from_email:h.from,to_email:h.to,subject:h.subject,body,status:"unread",received_at:received,external_message_id:externalId,external_thread_id:"imap:"+id+":"+item.uid,synced_at:new Date().toISOString(),prospect_id:prospectId,campaign_id:campaignId,internet_message_id:h.messageId||null,in_reply_to:h.inReplyTo||null,references_header:h.references||null,folder_label:item.folder.label,is_junk:!!item.folder.junk};
+     const {error:ins}=await db.from("inbox_messages").insert(row);
+     if(ins){if(ins.code==="23505"){skippedDuplicate++;continue;}throw ins;}
+     added++;if(isCampaignReply)replies++;if(prospectId){matched++;const matchedProspect=(pr.data||[]).find((x:any)=>x.id===prospectId);if(matchedProspect&&["new","contacted"].includes(String(matchedProspect.status||"").trim().toLowerCase())){const {error:stageError}=await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",prospectId).eq("user_id",uid).eq("status",matchedProspect.status);if(stageError)throw stageError;matchedProspect.status="replied";}}else unmatched++;
+    }catch(_){skippedBad++;continue;}
+   }
+  }
+  await imapCommand(c,rr,"Z999","LOGOUT");
+ }finally{c.close();}
+ const syncAt=new Date().toISOString();
+ await db.from("email_connections").update({last_synced_at:syncAt,pipeline_backfilled_at:co.pipeline_backfilled_at||syncAt,last_error:skippedBad?skippedBad+" message(s) skipped during IMAP sync":null}).eq("id",id).eq("user_id",uid);
+ return out(200,{success:true,provider:"custom_imap_smtp",mailbox:co.account_email,mode,folders:["INBOX",...(/gmail\.com|googlemail\.com/i.test(String(co.account_email||""))?["[Gmail]/Spam"]:["Junk / Spam"])],found,new:added,synced:added,skipped:{hidden_by_you:skippedHidden,sent_by_you:skippedSent,duplicates:skippedDuplicate,bad_messages:skippedBad},matched,replies,unmatched});
+}if(b.action==="send"){const id=String(b.connection_id||""),to=String(b.to||"").trim().toLowerCase(),subject=String(b.subject||""),body=String(b.body||"");if(!id||!subject.trim()||!body.trim())return out(400,{error:"Connection, subject and message are required."});const {data:co,error:ce}=await db.from("email_connections").select("id,provider,account_email").eq("id",id).eq("user_id",uid).eq("provider","custom_imap_smtp").single();if(ce||!co)return out(404,{error:"Custom mailbox connection not found."});const {data:cipher,error:se}=await db.rpc("read_email_provider_secret",{p_connection_id:id,p_user_id:uid});if(se||!cipher)return out(400,{error:"Saved mailbox credentials are unavailable. Reconnect the mailbox."});const cfg=JSON.parse(await decrypt(cipher,root));const messageId=await smtpSend(cfg.smtp_host,cfg.username,cfg.password,co.account_email,to,subject,body);const {data:lead,error:leadError}=await db.from("prospects").select("id,status").eq("user_id",uid).ilike("email",to).maybeSingle();if(leadError)throw leadError;if(lead&&String(lead.status||"").trim().toLowerCase()==="new"){const {error:stageError}=await db.from("prospects").update({status:"contacted",contacted_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",lead.id).eq("user_id",uid).eq("status",lead.status);if(stageError)throw stageError;}return out(200,{success:true,message_id:messageId,message:"Email sent through the connected mailbox."})}return out(400,{error:"Unknown action."})}catch(e){return out(400,{error:e instanceof Error?e.message:"Could not connect this mailbox."})}});
