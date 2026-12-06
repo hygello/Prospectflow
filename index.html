@@ -616,8 +616,8 @@ function PFcampaigns(){
   const err=PFcampaignErrors[c.id];
   const errorHtml=err?'<div class="pf-camp-error" role="alert"><div>'+PFesc(err.message)+'</div><button class="btn g" data-pfcamp-error="'+PFesc(c.id)+'">'+PFesc(err.actionLabel||"Fix this")+'</button></div>':"";
   return '<article class="card pf-camp-card"><div class="pf-camp-head"><h3>'+PFesc(c.name)+'</h3><span class="bd '+(status==="sent"?"ok":status==="sending"?"wn":"")+'">'+PFesc(status)+'</span></div>'+
-   '<div class="pf-camp-subject" title="'+PFesc(filled.subject)+'">'+PFesc(filled.subject)+'</div>'+
-   (filled.body?'<div class="pf-camp-message-preview">'+PFesc(filled.body.replace(/\s+/g," ").slice(0,150)+(filled.body.length>150?"…":""))+'</div>':"")+
+   '<div class="pf-camp-subject" title="'+PFesc(filled.valid?filled.subject:"Email subject needs attention")+'">'+PFesc(filled.valid?filled.subject:"Email subject needs attention")+'</div>'+
+   (filled.valid&&filled.body?'<div class="pf-camp-message-preview">'+PFesc(filled.body.replace(/\s+/g," ").slice(0,150)+(filled.body.length>150?"…":""))+'</div>':'<div class="pf-camp-message-preview">Message needs attention before sending.</div>')+
    '<div class="pf-camp-metrics"><div><b>'+sent+'</b><span>Sent</span></div><div><b>'+replies+'</b><span>Replies</span></div><div><b>'+PFesc(providerName)+'</b><span>Provider</span></div></div>'+
    '<div class="pf-camp-progress"><div class="pf-camp-progress-track"><i style="width:'+progress+'%"></i></div><span>'+sent+' / '+total+' contacts</span></div>'+
    '<button class="btn pf-camp-send" data-pfsend="'+PFesc(c.id)+'">'+(PFjobs[c.id]?"Send next 50":"Send campaign")+'</button>'+errorHtml+
