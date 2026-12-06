@@ -10,4 +10,29 @@
 <h2>5. Third-party services</h2><p>When you use connected services such as Google, Microsoft, Supabase authentication or a payment provider, those providers may use their own cookies or similar technologies under their own policies. Their cookies may be controlled by the provider or your browser rather than by ProspectFlow.</p>
 <h2>6. Changes and contact</h2><p>We may update this policy when our technology or legal requirements change. The latest version will be posted here. For questions, contact <a href="mailto:bahdboidancer@gmail.com">bahdboidancer@gmail.com</a>.</p>
 <p class="callout">Related documents: <a href="/privacy.html">Privacy Policy</a>, <a href="/terms.html">Terms of Service</a> and <a href="/refund-policy.html">Refund Policy</a>.</p>
-</article></main><footer class="wrap foot">© 2026 ProspectFlow · <a href="/">Home</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · <a href="/refund-policy.html">Refund Policy</a> · <a href="mailto:bahdboidancer@gmail.com">Contact</a></footer></body></html>
+</article></main><footer class="wrap foot">© 2026 ProspectFlow · <a href="/">Home</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · <a href="/refund-policy.html">Refund Policy</a> · <a href="mailto:bahdboidancer@gmail.com">Contact</a></footer><style>
+.pf-legal-cookie{position:fixed;z-index:1200;left:14px;right:14px;bottom:14px;margin:auto;width:min(100% - 28px,740px);padding:17px;border:1px solid #51402d;border-radius:15px;background:#191716;color:#f5f3ef;box-shadow:0 18px 70px #000b;font:14px/1.5 Inter,system-ui,sans-serif}
+.pf-legal-cookie p{margin:7px 0 12px;color:#c8c1b8}.pf-legal-cookie a{color:#ffb477}.pf-legal-cookie button{min-height:38px;padding:0 13px;margin:3px;border:1px solid #51483f;border-radius:9px;background:transparent;color:#f5f3ef;font-weight:600}.pf-legal-cookie .primary{background:#f0a34a;color:#1a1005;border-color:#f0a34a}.pf-legal-cookie label{display:flex;align-items:center;gap:8px;margin:8px 0}.pf-legal-cookie-settings{display:none;border-top:1px solid #51483f;margin-top:10px;padding-top:10px}.pf-legal-cookie-settings.open{display:block}
+@media(max-width:560px){.pf-legal-cookie{bottom:10px}.pf-legal-cookie button{width:calc(33.33% - 10px);padding:0 5px;font-size:12px}}
+</style>
+<script>
+(function(){
+ const key="pf_cookie_consent_v1";
+ function show(){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(key)||"null")}catch(e){}
+  if(saved)return;
+  const box=document.createElement("aside");box.className="pf-legal-cookie";box.setAttribute("role","dialog");box.setAttribute("aria-label","Cookie preferences");
+  box.innerHTML='<strong>Privacy and cookie choices</strong><p>Essential browser storage supports sign-in, security and core functions. Optional analytics are not currently enabled. Read our <a href="/cookie-policy.html">Cookie Policy</a> and <a href="/privacy.html">Privacy Policy</a>.</p><div><button data-choice="reject">Reject optional</button><button data-choice="customize">Customize</button><button class="primary" data-choice="accept">Accept all</button></div><div class="pf-legal-cookie-settings"><label><input type="checkbox" checked disabled> Essential storage (always active)</label><label><input type="checkbox" data-analytics> Optional analytics (currently not active)</label><button class="primary" data-choice="save">Save choices</button></div>';
+  document.body.appendChild(box);
+  box.addEventListener("click",function(ev){
+   const b=ev.target.closest("[data-choice]");if(!b)return;
+   const choice=b.dataset.choice;
+   if(choice==="customize"){box.querySelector(".pf-legal-cookie-settings").classList.add("open");return}
+   const analytics=choice==="accept"?true:choice==="reject"?false:!!box.querySelector("[data-analytics]").checked;
+   try{localStorage.setItem(key,JSON.stringify({necessary:true,analytics,choice,updatedAt:new Date().toISOString(),policyVersion:"1.0"}))}catch(e){}
+   box.remove();
+  });
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",show);else show();
+})();
+</script></body></html>
