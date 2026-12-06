@@ -610,7 +610,7 @@ function PFcampaigns(){
   const rawStatus=PFjobs[c.id]?"sending":(total>0&&sent>=total?"sent":(sent>0?"sending":((c.status==="completed"||c.status==="sent")?"sent":(c.status||"draft"))));
   const status=rawStatus==="completed"?"sent":rawStatus;
   const firstLink=links.find(x=>x.status!=="failed")||links[0];
-  const firstLead=firstLink?PFpros.find(p=>p.id===firstLink.prospect_id):null;
+  const firstLead=(firstLink?PFpros.find(p=>p.id===firstLink.prospect_id):null)||PFpros.find(p=>p.email&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(p.email))||null;
   const filled=PFfillCampaignVariables(firstLink?.personalized_subject||c.subject||"No subject",firstLink?.personalized_body||c.body||"",firstLead);
   const progress=total?Math.min(100,Math.round(sent/total*100)):0;
   const err=PFcampaignErrors[c.id];
