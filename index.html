@@ -771,36 +771,20 @@ function PFcampaigns(){
   (cards?'<div class="pf-camp-list">'+cards+'</div>':'<div class="card pf-inbox-empty"><h2>No campaigns yet</h2><p>Create your first campaign to begin outreach.</p><button class="btn" data-act="pfnewcampaign">Create campaign</button></div>'));
 }
 function PFinbox(){
- const own=new Set((PFconnectedMailboxes||[]).map(x=>String(x.account_email||"").trim().toLowerCase()).filter(Boolean));
- const emails=value=>(String(value||"").match(/[a-z0-9.!#$%&'*+/=?^_\`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)||[]).map(x=>x.toLowerCase());
- const visible=PFmsgs.filter(m=>{
-  const from=emails(m.from_email)[0]||"",to=emails(m.to_email);
-  return !(own.has(from)&&to.some(x=>!own.has(x)));
- }).sort((a,b)=>{
-  const ar=a.direction==="inbound"&&!!a.prospect_id?1:0,br=b.direction==="inbound"&&!!b.prospect_id?1:0;
-  return br-ar||new Date(b.received_at||b.created_at||0)-new Date(a.received_at||a.created_at||0);
- });
- const row=m=>{
-  const incoming=m.direction==="inbound",matched=incoming&&!!m.prospect_id;
-  const pill=matched?'<span class="pf-inbox-reply-pill">Reply</span>':(incoming&&!m.prospect_id?'<span class="pf-inbox-unmatched-pill">Unmatched</span>':"");
-  const folder=m.is_junk?'<span class="pf-inbox-folder-pill">Junk / Spam</span>':(m.folder_label&&m.folder_label!=="Inbox"?'<span class="pf-inbox-folder-pill">'+PFesc(m.folder_label)+'</span>':"");
-  return '<tr><td>'+PFesc(m.direction)+'</td><td>'+PFesc(incoming?m.from_email:m.to_email||"—")+'</td><td>'+pill+' '+folder+' '+PFesc(PFdisplayMessageText(m,m.subject||"No subject"))+'</td><td>'+PFesc(m.status||"—")+'</td><td>'+PFdate(m.received_at)+'</td><td>'+PFhideIconButton("message",m.id)+'<button class="btn g" data-pfopenmsg="'+PFesc(m.id)+'">Open</button>'+(incoming&&m.connection_id?' <button class="btn g" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"")+'</td></tr>';
- };
- const cards=visible.map(m=>{
-  const incoming=m.direction==="inbound",matched=incoming&&!!m.prospect_id;
-  const sender=incoming?m.from_email:m.to_email||"—",direction=incoming?"Received":"Sent",status=(m.status||"Draft").replaceAll("_"," ");
-  const pill=matched?'<span class="pf-inbox-reply-pill">Reply</span>':(incoming&&!m.prospect_id?'<span class="pf-inbox-unmatched-pill">Unmatched</span>':"");
-  const folder=m.is_junk?'<span class="pf-inbox-folder-pill">Junk / Spam</span>':"";
-  return PFmobileRecordCard({top:'<span class="pill">'+direction+'</span><span class="pill">'+PFesc(status)+'</span>'+pill+folder,title:PFesc(sender),category:PFesc(PFdate(m.received_at)),fields:[["Subject",PFesc(PFdisplayMessageText(m,m.subject||"No subject"))]],actions:PFhideIconButton("message",m.id)+'<button class="btn" data-pfopenmsg="'+PFesc(m.id)+'">Open message</button>'+(incoming&&m.connection_id?'<button class="btn g" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"")});
- }).join("");
- const rows=visible.map(row).join("");
- const hidden=PFhiddenMessageRecords.length?'<details class="card pf-hidden-message-list"><summary>Hidden messages ('+PFhiddenMessageRecords.length+')</summary><div class="pf-hidden-message-items">'+PFhiddenMessageRecords.map(m=>'<div class="row" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--bd);gap:12px"><span style="min-width:0;overflow-wrap:anywhere">'+PFesc(m.subject||m.from_email||"Message")+'</span><button class="btn g" data-pfrestore-msg="'+PFesc(m.id)+'">Restore</button></div>').join("")+'</div></details>':"";
- const autoHidden=PFautomatedHiddenRecords;
- const autoPanel='<div class="card pf-hidden-message-list"><div class="row" style="justify-content:space-between;align-items:center;gap:12px"><b>Hidden (automated) · '+autoHidden.length+'</b><button class="btn g" data-act="pfautomatedtoggle">'+(PFshowAutoHidden?"Hide":"Review")+'</button></div>'+(PFshowAutoHidden?'<div class="pf-hidden-message-items">'+(autoHidden.length?autoHidden.map(m=>'<div class="row" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--bd);gap:12px"><span style="min-width:0;overflow-wrap:anywhere">'+PFesc(m.subject||m.from_email||"Automated message")+' <small class="mu">'+PFesc(m.from_email||"")+'</small></span><button class="btn g" data-pfnotautomated="'+PFesc(m.id)+'">Not automated</button></div>').join(""):'<p class="mu">No hidden automated emails.</p>')+'</div>':"")+'</div>';
- const empty='<div class="pf-inbox-empty"><div class="pf-inbox-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></div><h2>No messages yet</h2><p>Messages from your connected mailbox will appear here. Unmatched replies are kept in the Inbox too.</p><button class="btn" data-go="set">Mailbox settings</button></div>';
- return shell("Inbox",'<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn g" data-act="pfsyncall">Sync inbox</button><button class="btn g" data-act="pfsync30">Sync last 30 days</button></div>',
-  (visible.length?'<div class="card" style="padding:0"><div class="pf-desktop-table sc"><table><thead><tr><th>Direction</th><th>From / To</th><th>Subject</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="pf-mobile-card-list">'+cards+'</div></div>':empty)+autoPanel+hidden);
+ const visible=(PFactiveInboxView==="hidden"?PFautomatedHiddenRecords:PFmsgs.filter(m=>PFactiveInboxView==="spam"?!!m.is_junk:!m.is_junk)).sort((a,b)=>new Date(b.received_at||b.created_at||0)-new Date(a.received_at||a.created_at||0));
+ const selected=PFselectedMessageIds.size;
+ const check=m=>PFselectInboxMode?'<label><input type="checkbox" data-pfmsgpick="'+PFesc(m.id)+'" '+(PFselectedMessageIds.has(m.id)?'checked':'')+'></label>':"";
+ const del=m=>'<button class="btn g" data-pfdelete-message="'+PFesc(m.id)+'">Delete</button>';
+ const rows=visible.map(m=>'<tr><td>'+check(m)+' '+PFesc(m.direction)+'</td><td>'+PFesc(PFsenderText(m.direction==="inbound"?m.from_email:m.to_email,"—"))+'</td><td>'+PFesc(PFmessageSubject(m))+'</td><td>'+PFesc(m.status||"—")+'</td><td>'+PFdate(m.received_at)+'</td><td><button class="btn g" data-pfopenmsg="'+PFesc(m.id)+'">Open</button> '+(m.direction==="inbound"&&m.connection_id?'<button class="btn g" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"")+' '+del(m)+'</td></tr>').join("");
+ const cards=visible.map(m=>PFmobileRecordCard({top:check(m)+'<span class="pill">'+(m.direction==="inbound"?"Received":"Sent")+'</span>',title:PFesc(PFsenderText(m.direction==="inbound"?m.from_email:m.to_email,"—")),category:PFesc(PFdate(m.received_at)),fields:[["Subject",PFesc(PFmessageSubject(m))]],actions:'<button class="btn" data-pfopenmsg="'+PFesc(m.id)+'">Open message</button> '+del(m)})).join("");
+ const tabs=[["inbox","Inbox",PFmsgs.filter(x=>!x.is_junk).length],["spam","Spam",PFmsgs.filter(x=>x.is_junk).length],["hidden","Hidden (automated)",PFautomatedHiddenRecords.length]];
+ const nav=tabs.map(x=>'<button class="btn '+(PFactiveInboxView===x[0]?"":"g")+'" data-pfinboxview="'+x[0]+'">'+x[1]+' · '+x[2]+'</button>').join("");
+ const bulk=PFselectInboxMode?'<div class="card"><b>'+selected+' selected</b> <button class="btn g" data-act="pfselectall">Select all</button> <button class="btn g" data-act="pfclearselection">Clear</button> <button class="btn" data-act="pfbulkdelete" '+(!selected?"disabled":"")+'>Delete selected</button></div>':"";
+ const empty='<div class="pf-inbox-empty"><h2>No messages here</h2><p>Messages from this mailbox view will appear here.</p></div>';
+ const remote='<div class="card"><label><input type="checkbox" disabled> <b>Also delete from Gmail</b></label><p class="mu">OFF by default. Deleting here only removes messages from ProspectFlow. Your real Gmail mailbox is never changed.</p></div>';
+ return shell("Inbox",'<div class="row" style="gap:8px;flex-wrap:wrap">'+nav+'<button class="btn g" data-act="pfselectmode">'+(PFselectInboxMode?"Done":"Select")+'</button><button class="btn g" data-act="pfsyncall">Sync inbox</button><button class="btn g" data-act="pfsync30">Sync last 30 days</button></div>',bulk+remote+(visible.length?'<div class="card" style="padding:0"><div class="pf-desktop-table sc"><table><thead><tr><th>Direction</th><th>From / To</th><th>Subject</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="pf-mobile-card-list">'+cards+'</div></div>':empty));
 }
+
 function PFstats(){
  const n=S.per||30, now=Date.now(), day=86400000;
  const daily=(items,field)=>Array.from({length:n},(_,i)=>{const d=new Date(now-(n-1-i)*day).toISOString().slice(0,10);return items.filter(x=>{const v=x[field]||x.created_at||x.received_at;return v&&new Date(v).toISOString().slice(0,10)===d}).length});
