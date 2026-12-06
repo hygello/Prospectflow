@@ -17,12 +17,20 @@ pnpm-debug.log*
 *.tmp
 *.temp
 
-# Local backups and database exports
+# Local backups and database exports (never publish these)
 *.bak
 *.backup
 *.old
 *.dump
 *.sql.gz
+*.zip
+*.tar
+*.tar.gz
+backup/
+backups/
+site.zip
+database.sql
+backup.sql
 
 # Private keys and certificates
 *.pem
