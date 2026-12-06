@@ -119,7 +119,8 @@ The webhook verification hash must match the value stored as `FLW_SECRET_HASH` i
 
 ## Database, authentication and email
 
-- Supabase Auth provides email/password account access. Keep email confirmation enabled in Supabase Auth settings.
+- Supabase Auth provides email/password account access. Keep email confirmation enabled in Supabase Auth settings. A database trigger currently blocks 22 known disposable-email domains at signup; extend the private blocklist as needed.
+- Progressive per-account password lockout is **not implemented**. Both app login forms currently call Supabase Auth directly; do not claim 5-attempt escalating lockout protection until a secure authentication gateway design prevents bypass through the direct Auth endpoint.
 - Public-schema database access is protected by RLS. Do not disable RLS or expose the private schema.
 - Subscription prices live in `subscription_prices`. The browser sends only a plan ID and currency; the billing function fetches the active price server-side.
 - Gmail and Outlook use OAuth. Connected OAuth tokens and custom IMAP/SMTP credentials are encrypted and stored server-side.
