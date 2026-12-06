@@ -132,7 +132,7 @@ The webhook verification hash must match the value stored as `FLW_SECRET_HASH` i
 
 The published repository tree currently contains no `backup.zip`, `site.zip`, `database.sql`, `.env`, SQL dump, or other backup archive. The `.gitignore` excludes environment files, common backup archives/dumps, and private key/certificate files. Never put a backup in the Render publish directory; files there are public.
 
-No separate encrypted off-site backup store is documented or configured. Confirm the Supabase plan's automated backup retention and arrange an encrypted off-site copy before relying on disaster recovery.
+The connected Supabase organization is currently on the **Free** plan. Supabase documents automatic daily database backups for Pro, Team, and Enterprise projects; Free projects should export their data regularly with the Supabase CLI `db dump` command. No scheduled export, private off-site storage, or encrypted backup copy is currently configured. Set up and test that process before relying on disaster recovery.
 
 ### Restore website source
 
@@ -144,9 +144,9 @@ No separate encrypted off-site backup store is documented or configured. Confirm
 ### Restore Supabase
 
 1. Open **ProspectFlow Solutions** in the Supabase Dashboard.
-2. Open the project's database backup/restore area and verify the available backup timestamp and retention for the current plan.
+2. Because the current organization is on the Free plan, do not assume that a scheduled daily backup exists. Locate the latest manual encrypted export in your private backup storage. Supabase recommends regular Free-plan exports with the CLI `db dump` command; see [Supabase database backups](https://supabase.com/docs/guides/platform/backups).
 3. Prefer restoring to a separate recovery project first. Validate users, subscriptions, payment records, RLS, Edge Functions and mailbox connection records before switching production.
-4. A direct production restore can overwrite newer data. Coordinate a maintenance window and stop writes first.
+4. A direct production restore can overwrite newer data. Coordinate a maintenance window and stop writes first. Follow the Supabase CLI restore instructions for the backup format you exported.
 5. Re-deploy Edge Functions from this repository and re-enter required secrets in Supabase Function Secrets. Secret values are not stored in this repository.
 6. Recheck the Flutterwave webhook, Google/Microsoft OAuth redirect URLs, Render environment variables and Supabase client configuration.
 
@@ -159,4 +159,5 @@ Export database backups only to private storage outside this repository and outs
 - Never commit `.env`, service-role keys, Flutterwave secrets, OAuth client secrets, mailbox tokens or private keys.
 - The browser publishable key is not a secret; RLS and server-side authorization are the security boundary.
 - A browser redirect alone must never mark a subscription paid. Only server-side Flutterwave verification may activate it.
+- Supabase Security Advisor currently reports leaked-password protection disabled. Enable it in Supabase Auth password/security settings.
 - Database recovery and source-code recovery are separate; both are required for a full application restore.
