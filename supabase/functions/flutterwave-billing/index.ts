@@ -46,10 +46,14 @@ async function confirmPayment(admin: any, secretKey: string, tx: any, transactio
   const payment = result.data;
   if (!result.ok || !payment) return { verified: false, status: "pending" };
   const paidAmount = Number(payment.amount);
+  const expectedMinor = Number(tx.amount_minor);
+  const paidMinor = paidAmount * 100;
   const valid = payment.status === "successful" &&
     String(payment.tx_ref ?? "") === tx.tx_ref &&
     String(payment.currency ?? "").toUpperCase() === String(tx.currency).toUpperCase() &&
-    Number.isFinite(paidAmount) && paidAmount >= Number(tx.amount_minor) / 100;
+    Number.isSafeInteger(expectedMinor) && expectedMinor > 0 && expectedMinor <= 100_000_000_000 &&
+    Number.isFinite(paidMinor) && Math.abs(paidMinor - expectedMinor) < 0.00001 &&
+    Math.round(paidMinor) === expectedMinor;
   if (!valid) {
     if (payment.status === "failed" || payment.status === "cancelled") {
       await admin.from("payment_transactions").update({ status: "failed", provider_transaction_id: String(payment.id ?? transactionId ?? "") || null })
@@ -173,7 +177,7 @@ Deno.serve(async (req: Request) => {
     .select("*").eq("id", priceId).eq("active", true).single();
   if (priceError || !price) return json({ error: "Plan unavailable" }, 404);
   const amountMinor = currency === "USD" ? Number(price.usd_amount_minor) : Number(price.ngn_amount_minor);
-  if (!Number.isFinite(amountMinor) || amountMinor <= 0) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || amountMinor > 100_000_000_000) {
     return json({ error: "Pricing has not been configured for this currency" }, 409);
   }
   const txRef = `PF-${crypto.randomUUID().replaceAll("-", "")}`;
