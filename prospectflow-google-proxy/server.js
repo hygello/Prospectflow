@@ -74,7 +74,7 @@ const server = http.createServer(async (req, res) => {
 
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return send(res, 503, { error: "Search service is not configured." });
   const authHeader = String(req.headers.authorization || "");
-  const token = authHeader.match(/^Bearer\\s+(.+)$/i)?.[1] || "";
+  const token = authHeader.match(/^Bearer\s+(.+)$/i)?.[1] || "";
   if (!token) return send(res, 401, { error: "Sign in required." });
   let user = null;
   try {
