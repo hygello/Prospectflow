@@ -765,8 +765,8 @@ async function PFsaveCampaign(id){
  }
  if(!linkedIds.size)linkedIds=new Set(available.map(p=>p.id));
  const editorLead=available.find(p=>linkedIds.has(p.id))||available[0]||null;
- const editorSubject=PFrenderCampaignText(old?.subject||"A quick idea for your business",editorLead);
- const editorBody=PFrenderCampaignText(old?.body||"I would like to share a quick idea that may help your business.",editorLead);
+ const editorSubject=String(old?.subject||"A quick idea for {{company}}");
+ const editorBody=String(old?.body||"I came across {{company}} and wanted to share a quick idea that may help your business.");
  const f=PFdialogFrame(old?"Edit campaign":"New campaign","Choose the sender and add contacts to this campaign.","Save campaign",false);
  const message=f.dialog.querySelector(".pf-dialog-message");
  message.innerHTML=
