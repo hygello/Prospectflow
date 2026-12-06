@@ -421,7 +421,7 @@ var oldRender=render;render=function(){oldRender();lbl()};
 /* LIVE APP LAYER — original prototype layout retained; demo records/actions replaced. */
 var PF_URL="https://skwpjtbqanhfngvoniqh.supabase.co",PF_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
 var PFdb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(PF_URL,PF_KEY):null,PFuser=null,PFsession=null,PFpros=[],PFcamps=[],PFmsgs=[],PFacts=[],PFleads=[],PFsearches=[],PFhiddenItems=[],PFhiddenLeadRecords=[],PFhiddenSearchRecords=[],PFhiddenMessageRecords=[],PFhiddenProspectRecords=[],PFprices=[],PFjobs={},PFcurrency="NGN",PFadminData=null,PFisAdmin=false;
-var PFcampaignErrors={},PFconnectedMailboxes=[],PFcampaignLinks={},PFcampaignUndo=null,PFcampaignUndoTimer=null;
+var PFcampaignErrors={},PFconnectedMailboxes=[],PFcampaignLinks={},PFcampaignJobRows=[],PFcampaignUndo=null,PFcampaignUndoTimer=null;
 S.pros=[];S.camps=[];S.ths=[];S.active=false;S.pf="All";S.per=30;
 function PFesc(v){return e(v==null?"":String(v))}
 function PFdate(v){return v?new Date(v).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"—"}
@@ -429,15 +429,16 @@ function PFmsg(v){return '<div class="mu" style="padding:16px 0">'+PFesc(v)+'</d
 function PFstat(label,value,detail){return stat(PFesc(label),String(value),PFesc(detail||"From your workspace"))}
 async function PFapi(path,payload){let r;try{r=await fetch(PF_URL+"/functions/v1/"+path,{method:"POST",mode:"cors",cache:"no-store",headers:{apikey:PF_KEY,Authorization:"Bearer "+PFsession.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}catch(err){throw Error("Could not reach the email connection service. Check your connection and try again.")}let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||d.message||("Request failed ("+r.status+")"));return d}
 async function PFload(){
- const [p,c,m,a,h,cp]=await Promise.all([
+ const [p,c,m,a,h,cp,jobs]=await Promise.all([
   PFdb.from("prospects").select("*").order("created_at",{ascending:false}),
   PFdb.from("campaigns").select("*").order("created_at",{ascending:false}),
   PFdb.from("inbox_messages").select("*").order("received_at",{ascending:false}),
   PFdb.from("activity_events").select("*").order("created_at",{ascending:false}).limit(20),
   PFdb.from("user_hidden_items").select("item_type,item_key").eq("user_id",PFuser.id),
-  PFdb.from("campaign_prospects").select("campaign_id,prospect_id,user_id,status,personalized_subject,personalized_body,site_insight").eq("user_id",PFuser.id)
+  PFdb.from("campaign_prospects").select("campaign_id,prospect_id,user_id,status,personalized_subject,personalized_body,site_insight").eq("user_id",PFuser.id),
+  PFdb.from("email_campaign_jobs").select("id,campaign_id,connection_id,provider,status,sent_count,total_recipients,failed_count").eq("user_id",PFuser.id).order("created_at",{ascending:false})
  ]);
- for(const r of [p,c,m,a,h,cp])if(r.error)throw r.error;
+ for(const r of [p,c,m,a,h,cp,jobs])if(r.error)throw r.error;
  PFhiddenItems=h.data||[];
  const hiddenMessages=new Set(PFhiddenItems.filter(x=>x.item_type==="message").map(x=>x.item_key));
  const hiddenProspects=new Set(PFhiddenItems.filter(x=>x.item_type==="prospect").map(x=>x.item_key));
@@ -445,6 +446,7 @@ async function PFload(){
  PFhiddenProspectRecords=(p.data||[]).filter(x=>hiddenProspects.has(x.id));
  PFpros=(p.data||[]).filter(x=>!hiddenProspects.has(x.id));
  PFcamps=c.data||[];
+ PFcampaignJobRows=jobs.data||[];PFjobs={};PFcampaignJobRows.filter(x=>x.campaign_id&&["queued","sending"].includes(x.status)).forEach(x=>{if(!PFjobs[x.campaign_id])PFjobs[x.campaign_id]=x.id});
  PFcampaignLinks={};
  (cp.data||[]).forEach(x=>{(PFcampaignLinks[x.campaign_id]||(PFcampaignLinks[x.campaign_id]=[])).push(x)});
  PFmsgs=(m.data||[]).filter(x=>!hiddenMessages.has(x.id));
@@ -589,17 +591,17 @@ function PFprosView(){
  '<div class="pf-mobile-card-list">'+cards+'</div>'+(PFhiddenProspectRecords.length?'<div class="card"><h2 style="font-size:18px">Hidden prospects</h2>'+PFhiddenProspectRecords.map(p=>'<div class="row" style="justify-content:space-between;padding:7px 0"><span>'+PFesc(p.company_name||"Prospect")+'</span><button class="btn g" data-pfrestore-prospect="'+PFesc(p.id)+'">Restore</button></div>').join("")+'</div>':'') );
 }
 function PFcampaigns(){
- const sentTotal=PFmsgs.filter(m=>m.direction==="outbound").length;
+ const sentTotal=Math.max(PFmsgs.filter(m=>m.direction==="outbound").length,PFcampaignJobRows.reduce((n,j)=>n+Number(j.sent_count||0),0));
  const replyTotal=PFmsgs.filter(m=>m.direction==="inbound").length;
  const validContacts=PFpros.filter(p=>p.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)).length;
  const cards=PFcamps.map(c=>{
   const links=PFcampaignLinks[c.id]||[];
-  const sent=PFmsgs.filter(m=>m.direction==="outbound"&&m.campaign_id===c.id).length;
+  const sent=Math.max(PFmsgs.filter(m=>m.direction==="outbound"&&m.campaign_id===c.id).length,PFcampaignJobRows.filter(j=>j.campaign_id===c.id).reduce((n,j)=>n+Number(j.sent_count||0),0));
   const replies=PFmsgs.filter(m=>m.direction==="inbound"&&m.campaign_id===c.id).length;
   const total=links.filter(x=>x.status!=="failed").length;
   const provider=PFconnectedMailboxes.find(x=>x.id===c.connection_id);
   const providerName=provider?PFproviderLabel(provider.provider):(c.connection_id?"Reconnect":"—");
-  const rawStatus=PFjobs[c.id]?"sending":((c.status==="completed"||c.status==="sent")?"sent":(c.status||"draft"));
+  const rawStatus=PFjobs[c.id]?"sending":(total>0&&sent>=total?"sent":(sent>0?"sending":((c.status==="completed"||c.status==="sent")?"sent":(c.status||"draft"))));
   const status=rawStatus==="completed"?"sent":rawStatus;
   const firstLink=links.find(x=>x.status!=="failed")||links[0];
   const firstLead=firstLink?PFpros.find(p=>p.id===firstLink.prospect_id):null;
@@ -812,7 +814,7 @@ async function PFsend(id){
   const message=String(x?.message||"The campaign could not be sent. Try again.");
   let action=x?.action||"retry",actionLabel=action==="settings"?"Open Settings":action==="edit"?"Edit campaign":"Try again";
   if(/authorization|expired|reconnect|provider key|not connected|mailbox connection/i.test(message)){action="settings";actionLabel="Reconnect in Settings"}
-  if(/valid email|valid recipient|no contacts|suppressed/i.test(message)){action="edit";actionLabel="Edit contacts"}
+  if(/valid email|valid recipient|no contacts|suppressed/i.test(message)){action="edit";actionLabel="Edit contacts"}if(/personalized messages are not ready|no valid personalized|unfinished personalization|personalization field/i.test(message)){action="edit";actionLabel="Review campaign"}
   PFcampaignErrors[id]={message,action,actionLabel};
   render();
  }
