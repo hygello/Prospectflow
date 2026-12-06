@@ -10,7 +10,7 @@ Store credentials and recovery codes in a password manager. Share access only us
 |---|---|---|
 | GitHub | Source and deployment source | Account with access to `hygello/Prospectflow` |
 | Render | Static website and Node.js search relay hosting | Workspace owning `prospectflow-solutions` and `prospectflow-google-search` |
-| Supabase | Database, Auth, Edge Functions, encrypted mailbox credentials | **Essential solutions** organization; **ProspectFlow Solutions** project |
+| Supabase | Database, Auth, Edge Functions, encrypted mailbox credentials | **Essentials.ai** organization (connected account label: “Essential solutions”); **ProspectFlow Solutions** project |
 | Flutterwave | Subscription checkout, transaction verification and webhook | Merchant account |
 | Google Cloud | Gmail OAuth client | Project owner account |
 | Microsoft Entra ID / Azure | Outlook / Microsoft Graph OAuth client | App-registration owner account |
