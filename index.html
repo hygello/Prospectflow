@@ -750,12 +750,15 @@ async function PFsaveCampaign(id){
   const q=await PFdb.from("campaign_prospects").select("prospect_id").eq("campaign_id",id).eq("user_id",PFuser.id);
   if(q.error)throw q.error;linkedIds=new Set((q.data||[]).map(x=>x.prospect_id));
  }
+ const editorLead=PFpros.find(p=>linkedIds.has(p.id))||PFpros[0]||null;
+ const editorSubject=PFrenderCampaignText(old?.subject||"A quick idea for your business",editorLead);
+ const editorBody=PFrenderCampaignText(old?.body||"Describe what you offer or want to discuss.",editorLead);
  const f=PFdialogFrame(old?"Edit campaign":"New campaign","Choose the sender and contacts for this campaign.","Save campaign",false);
  const message=f.dialog.querySelector(".pf-dialog-message");
  message.innerHTML=
   '<label>Campaign name<input class="in" id="pfCampName" maxlength="100" value="'+PFesc(old?.name||"")+'" placeholder="e.g. Owerri cake shops"></label>'+
-  '<label>Email subject<input class="in" id="pfCampSubject" maxlength="180" value="'+PFesc(old?.subject||"")+'" placeholder="A quick idea for {{company}}"></label>'+
-  '<label>Message context<textarea class="in" id="pfCampBody" rows="4" placeholder="Describe what you offer or want to discuss">'+PFesc(old?.body||"")+'</textarea></label>'+
+  '<label>Email subject<input class="in" id="pfCampSubject" maxlength="180" value="'+PFesc(editorSubject)+'" placeholder="Write an email subject"></label>'+
+  '<label>Message context<textarea class="in" id="pfCampBody" rows="4" placeholder="Describe what you offer or want to discuss">'+PFesc(editorBody)+'</textarea></label>'+
   '<label>Send from<select class="in" id="pfCampMailbox">'+(connections.length?connections.map(x=>'<option value="'+PFesc(x.id)+'" '+(x.id===(old?.connection_id||mailbox?.id)?"selected":"")+'>'+PFesc(PFproviderLabel(x.provider)+(x.account_email?" · "+x.account_email:""))+'</option>').join(""):'<option value="">No connected mailbox — connect in Settings</option>')+'</select></label>'+
   (!connections.length?'<button type="button" class="btn g" data-camp-settings="1">Connect a mailbox in Settings</button>':'')+
   '<label>Contacts <span class="mu">Select the prospects to include</span><div class="pf-camp-lead-list">'+PFpros.map(p=>'<label class="pf-camp-lead-option"><input type="checkbox" class="pf-camp-lead-check" value="'+PFesc(p.id)+'" '+(linkedIds.has(p.id)?"checked":"")+'><span><b>'+PFesc(PFcleanBusinessName(p.company_name,p.website)||"Business")+'</b><small>'+PFesc(p.email||"No email address")+'</small></span></label>').join("")+'</div></label>'+
