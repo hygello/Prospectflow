@@ -1,8 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
 const cors = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://prospectflow-solutions.onrender.com",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json"
@@ -182,6 +182,12 @@ Deno.serve(async (req: Request) => {
     if (subError) throw subError;
     const active = (subscriptions||[]).some((s:any)=>!s.ends_at || new Date(s.ends_at).getTime()>Date.now());
     if (!active) return json({error:"An active ProspectFlow subscription is required to run Lead Finder."},403);
+     const {data:rateAllowed,error:rateError}=await db.rpc("pf_take_user_rate_slot",{p_user_id:user.id,p_action:"lead_finder",p_limit:5,p_window_seconds:60});
+     if(rateError)throw rateError;
+     if(!rateAllowed)return json({error:"Please wait before starting another lead search."},429);
+     const {data:dailyRows,error:dailyError}=await db.rpc("pf_reserve_daily_search",{p_user_id:user.id,p_daily_limit:100});
+     if(dailyError)throw dailyError;
+     if(!dailyRows?.[0]?.allowed)return json({error:"You have reached today's Lead Finder search limit. Try again tomorrow."},429);
 
     const input = await req.json();
     const niche = String(input.niche||"").trim().slice(0,100);

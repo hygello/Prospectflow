@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2.120.0";
 const URL=Deno.env.get("SUPABASE_URL")!,ANON=Deno.env.get("SUPABASE_ANON_KEY")!,ROOT=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const out=(x:unknown,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...cors,"Content-Type":"application/json"}});
@@ -13,7 +13,7 @@ Deno.serve(async(req:Request)=>{
  const auth=createClient(URL,ANON,{global:{headers:{Authorization:authHeader}},auth:{persistSession:false,autoRefreshToken:false}}),{data:{user},error:ue}=await auth.auth.getUser(token);if(ue||!user)return out({error:"Please sign in again."},401);
  const db=createClient(URL,ROOT,{auth:{persistSession:false,autoRefreshToken:false}});
  try{
-  const b=await req.json(),to=String(b.to||"").trim(),subject=String(b.subject||"").trim(),body=String(b.body||"").trim(),id=String(b.connection_id||"");
+  const b=await req.json(),to=String(b.to||"").trim(),subject=String(b.subject||"").trim(),body=String(b.body||"").trim(),id=String(b.connection_id||"");const {data:rateAllowed,error:rateError}=await db.rpc("pf_take_user_rate_slot",{p_user_id:user.id,p_action:"test_email",p_limit:3,p_window_seconds:60});if(rateError)throw rateError;if(!rateAllowed)return out({error:"Please wait before sending another test email."},429);
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))return out({error:"Enter a valid test recipient email address."},400);if(!subject||!body)return out({error:"Enter both a subject and a message."},400);
   const {data:conn,error:ce}=await db.from("email_connections").select("id,provider,account_email,status").eq("id",id).eq("user_id",user.id).eq("status","connected").single();if(ce||!conn)return out({error:"No connected mailbox found. Connect Outlook, Gmail, or IMAP/SMTP in Settings."},404);if(!["outlook","gmail"].includes(conn.provider))return out({error:"This test-send endpoint handles Outlook and Gmail OAuth. Use the IMAP/SMTP send route for that mailbox."},400);
   const {data:cipher,error:se}=await db.rpc("read_email_provider_secret",{p_connection_id:id,p_user_id:user.id});if(se||!cipher)return out({error:"Mailbox authorization is missing. Reconnect this account in Settings."},400);let t=JSON.parse(await decrypt(cipher));
@@ -34,5 +34,5 @@ Deno.serve(async(req:Request)=>{
   else{const mime="To: "+to+"\r\nReply-To: "+conn.account_email+"\r\nSubject: "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n"+body;resp=await gmailRequest!("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({raw:b64url(mime)})})}
   if(!resp.ok){const e=await resp.json().catch(()=>({})),message=String(e.error?.message||e.error_description||"");if(resp.status===401)return out({error:"Mailbox authorization was rejected. Reconnect your "+conn.provider.toUpperCase()+" account in Settings."},401);if(resp.status===403)return out({error:"The provider blocked sending. Check mailbox permissions or account restrictions."},403);if(resp.status===429)return out({error:"The provider temporarily rate-limited this mailbox. Wait and try again."},429);return out({error:message||"The email provider rejected the test message."},resp.status)}
   return out({success:true,message:"Test email sent through your connected "+conn.provider.toUpperCase()+" mailbox.",provider:conn.provider,account_email:conn.account_email});
- }catch(e){return out({error:e instanceof Error?e.message:"Could not send test email."},500)}
+ }catch(e){return out({error:"Could not send the test email. Please try again."},500)}
 });

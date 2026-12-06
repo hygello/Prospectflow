@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2.120.0";
+import PostalMime from "npm:postal-mime@2.7.6";
 const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const out=(s:number,d:unknown)=>new Response(JSON.stringify(d),{status:s,headers:cors});
 const te=new TextEncoder(),td=new TextDecoder();
@@ -17,6 +18,7 @@ function gmailBody(payload:any):string{
  for(const part of payload?.parts||[]){const x=gmailBody(part);if(x)return x}return "";
 }
 function outlookHeaders(headers:any[],name:string){return String(headers?.find(x=>String(x.name||"").toLowerCase()===name.toLowerCase())?.value||"").trim()}
+function automatedMail(from:string,headers:any[]){const address=emails(from)[0]||String(from||"").toLowerCase();return /(?:noreply|no-reply|donotreply|do-not-reply|notifications|mailer-daemon|postmaster)/i.test(address)||!!hval(headers,"List-Unsubscribe")||/^bulk$/i.test(hval(headers,"Precedence"));}
 function cleanSubject(v:string){return String(v||"").replace(/^(?:\s*(?:re|fw|fwd)\s*:\s*)+/i,"").replace(/\s+/g," ").trim().toLowerCase()}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -28,7 +30,32 @@ Deno.serve(async(req:Request)=>{
  const uid=u.user.id,db=createClient(url,root,{auth:{persistSession:false,autoRefreshToken:false}});
  let connectionId="";
  try{
-  const b=await req.json();connectionId=String(b.connection_id||"");const mode=String(b.mode||"incremental");
+  const b=await req.json();
+   const isRedecode=b.action==="redecode";
+   const {data:rateAllowed,error:rateError}=await db.rpc("pf_take_user_rate_slot",{p_user_id:uid,p_action:isRedecode?"inbox_redecode":"inbox_sync",p_limit:isRedecode?10:1,p_window_seconds:isRedecode?60:15});
+   if(rateError)throw rateError;
+   if(!rateAllowed)return out(429,{error:isRedecode?"Please wait before refreshing inbox previews.":"Please wait 15 seconds before syncing your inbox again."});
+   if(b.action==="redecode"){
+   const [mr,pr,hr]=await Promise.all([db.from("inbox_messages").select("id,from_email,to_email,subject,body,text_body,html_body,raw_headers,prospect_id,decoded_at").eq("user_id",uid).order("received_at",{ascending:false}).limit(1000),db.from("prospects").select("id,email,status").eq("user_id",uid),db.from("user_hidden_items").select("item_key").eq("user_id",uid).eq("item_type","message")]);
+   if(mr.error)throw mr.error;if(pr.error)throw pr.error;if(hr.error)throw hr.error;
+   const hiddenIds=new Set((hr.data||[]).map((x:any)=>x.item_key));
+   const leads=new Map((pr.data||[]).map((p:any)=>[String(p.email||"").trim().toLowerCase(),p]));let decoded=0,hidden=0,leadReplies=0;
+   for(const m of (mr.data||[]).filter((x:any)=>!x.decoded_at||[x.subject,x.from_email,x.to_email].some((v:any)=>String(v||"")==="[object Object]"))){try{
+    const rawBody=String(m.body||""),headers=(m.raw_headers||[]).map((h:any)=>({name:h.name||h.key||"",value:h.value||h.text||""}));
+    const rawHeaderText=headers.filter((h:any)=>h.name).map((h:any)=>String(h.name)+": "+String(h.value)).join("\r\n");
+    const parsed=await PostalMime.parse((rawHeaderText?rawHeaderText+"\r\n":"")+"MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"+rawBody);
+    const fmt=(v:any,fallback:string)=>Array.isArray(v)?v.map((x:any)=>x.name&&x.address?x.name+" <"+x.address+">":x.address||x.name||"").filter(Boolean).join(", "):String(v||fallback||"");
+    const from=fmt(parsed.from,m.from_email),to=fmt(parsed.to,m.to_email),subject=String(parsed.subject||m.subject||"").trim();let textBody=String(parsed.text||m.text_body||rawBody),htmlBody=String(parsed.html||m.html_body||"");
+    if(/=(?:[0-9A-F]{2}|\r?\n)/i.test(rawBody)){const qp=await PostalMime.parse("From: "+from+"\r\nSubject: "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"+rawBody);if(qp.text)textBody=qp.text;}else if(/^[A-Za-z0-9+/\r\n]+={0,2}$/.test(rawBody.trim())&&rawBody.trim().length>80){const b64=await PostalMime.parse("From: "+from+"\r\nSubject: "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"+rawBody);if(b64.text&&!b64.text.includes("Content-Transfer-Encoding"))textBody=b64.text;}if(/<\s*(?:html|body|div|p)\b/i.test(rawBody)&&!htmlBody){htmlBody=rawBody;textBody=rawBody.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();}
+    const address=(String(from).match(/[a-z0-9.!#$%&'*+/=?^_{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}/i)||[])[0]?.toLowerCase()||"",lead=leads.get(address)||null;
+    const automated=/(?:noreply|no-reply|donotreply|do-not-reply|notifications|mailer-daemon|postmaster)/i.test(address)||headers.some((h:any)=>String(h.name).toLowerCase()==="list-unsubscribe")||headers.some((h:any)=>String(h.name).toLowerCase()==="precedence"&&/^bulk$/i.test(String(h.value)));
+    const patch:any={from_email:from,to_email:to,subject:subject&&subject!=="[object Object]"?subject:"",body:textBody,text_body:textBody,html_body:htmlBody,decoded_at:new Date().toISOString(),automated_hidden:!!(automated&&!lead)};
+    if(automated&&!lead)hidden++;if(automated&&lead){patch.prospect_id=lead.id;leadReplies++;if(!hiddenIds.has(m.id)&&["new","contacted"].includes(String(lead.status||"").toLowerCase())){const {error}=await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",lead.id).eq("user_id",uid).eq("status",lead.status);if(error)throw error;lead.status="replied";}}
+    const {error}=await db.from("inbox_messages").update(patch).eq("id",m.id).eq("user_id",uid);if(error)throw error;decoded++;
+   }catch(_){await db.from("inbox_messages").update({decoded_at:new Date().toISOString()}).eq("id",m.id).eq("user_id",uid);}}
+   return out(200,{success:true,decoded,hidden_automated:hidden,automated_lead_replies:leadReplies});
+  }
+  connectionId=String(b.connection_id||"");const mode=String(b.mode||"incremental");
   const {data:conn,error:ce}=await db.from("email_connections").select("id,provider,account_email,status,last_synced_at,pipeline_backfilled_at").eq("id",connectionId).eq("user_id",uid).single();
   if(ce||!conn)return out(404,{error:"Mailbox connection not found."});
   if(!["gmail","outlook"].includes(conn.provider))return out(400,{error:"Choose a Gmail or Outlook mailbox."});
@@ -82,8 +109,8 @@ Deno.serve(async(req:Request)=>{
      const response=await fetch(next,{headers:{Authorization:"Bearer "+tokens.access_token}}),data=await response.json().catch(()=>({}));
      if(!response.ok)throw Error(data.error?.message||"Could not read Outlook "+folder.label+".");
      for(const m of data.value||[]){
-      const headers=m.internetMessageHeaders||[],from=m.from?.emailAddress?.address||"",to=(m.toRecipients||[]).map((x:any)=>x.emailAddress?.address||"").filter(Boolean).join(", ");
-      items.push({external_message_id:m.id,external_thread_id:m.conversationId,from_email:from,to_email:to,subject:m.subject||"",body:m.body?.content||"",received_at:m.receivedDateTime||new Date().toISOString(),status:m.isRead?"read":"unread",internet_message_id:m.internetMessageId||outlookHeaders(headers,"Message-ID"),in_reply_to:outlookHeaders(headers,"In-Reply-To"),references_header:outlookHeaders(headers,"References"),folder_label:folder.junk?"Junk / Spam":("Inbox"+(m.inferenceClassification==="focused"?" · Focused":m.inferenceClassification==="other"?" · Other":"")),is_junk:folder.junk});
+      const headers=m.internetMessageHeaders||[],from=m.from?.emailAddress?.name?m.from.emailAddress.name+" <"+(m.from.emailAddress.address||"")+">":m.from?.emailAddress?.address||"",to=(m.toRecipients||[]).map((x:any)=>x.emailAddress?.address||"").filter(Boolean).join(", "),html=m.body?.contentType==="html"?m.body?.content||"": "",plain=m.body?.contentType==="text"?m.body?.content||"": "";
+      items.push({external_message_id:m.id,external_thread_id:m.conversationId,from_email:from,to_email:to,subject:m.subject||"",body:plain||html,text_body:plain,html_body:html,raw_headers:headers,automated:automatedMail(from,headers),received_at:m.receivedDateTime||new Date().toISOString(),status:m.isRead?"read":"unread",internet_message_id:m.internetMessageId||outlookHeaders(headers,"Message-ID"),in_reply_to:outlookHeaders(headers,"In-Reply-To"),references_header:outlookHeaders(headers,"References"),folder_label:folder.junk?"Junk / Spam":("Inbox"+(m.inferenceClassification==="focused"?" · Focused":m.inferenceClassification==="other"?" · Other":"")),is_junk:folder.junk});
      }
      next=data["@odata.nextLink"]||null;
     }
@@ -97,10 +124,12 @@ Deno.serve(async(req:Request)=>{
      const response=await gmailFetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?"+params.toString()),data=await response.json().catch(()=>({}));
      if(!response.ok)throw Error(data.error?.message||"Could not list Gmail "+folder.label+".");
      for(const m of data.messages||[]){
-      const r=await gmailFetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+m.id+"?format=full"),d=await r.json().catch(()=>({}));
+      const r=await gmailFetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+m.id+"?format=raw"),d=await r.json().catch(()=>({}));
       if(!r.ok)throw Error(d.error?.message||"Could not read a Gmail message.");
-      const h=d.payload?.headers||[],labels=d.labelIds||[];
-      items.push({external_message_id:d.id,external_thread_id:d.threadId,from_email:hval(h,"From"),to_email:hval(h,"To"),subject:hval(h,"Subject"),body:gmailBody(d.payload),received_at:new Date(Number(d.internalDate||Date.now())).toISOString(),status:labels.includes("UNREAD")?"unread":"read",internet_message_id:hval(h,"Message-ID"),in_reply_to:hval(h,"In-Reply-To"),references_header:hval(h,"References"),folder_label:folder.label,is_junk:folder.junk||labels.includes("SPAM")});
+      const raw=Uint8Array.from(atob(String(d.raw||"").replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+      const parsed=await PostalMime.parse(raw),headers=(parsed.headers||[]).map((x:any)=>({name:x.key,value:x.value})),from=Array.isArray(parsed.from)?parsed.from.map((x:any)=>x.name?x.name+" <"+x.address+">":x.address).join(", "):String(parsed.from||"");
+      const to=Array.isArray(parsed.to)?parsed.to.map((x:any)=>x.address).join(", "):String(parsed.to||""),labels=d.labelIds||[];
+      items.push({external_message_id:d.id,external_thread_id:d.threadId,from_email:from,to_email:to,subject:parsed.subject||"",body:parsed.text||parsed.html||"",text_body:parsed.text||"",html_body:parsed.html||"",raw_headers:headers,automated:automatedMail(from,headers),received_at:new Date(Number(d.internalDate||Date.now())).toISOString(),status:labels.includes("UNREAD")?"unread":"read",internet_message_id:hval(headers,"Message-ID"),in_reply_to:hval(headers,"In-Reply-To"),references_header:hval(headers,"References"),folder_label:folder.label,is_junk:folder.junk||labels.includes("SPAM")});
      }
      pageToken=data.nextPageToken||"";pages++;
     }while(pageToken&&pages<100);
@@ -126,19 +155,24 @@ Deno.serve(async(req:Request)=>{
   const ids=items.map(x=>x.external_message_id).filter(Boolean);
   let existingByExternal=new Map<string,any>();
   if(ids.length){
-   const {data:existing,error}=await db.from("inbox_messages").select("id,external_message_id").eq("user_id",uid).in("external_message_id",ids);
+   const {data:existing,error}=await db.from("inbox_messages").select("id,external_message_id").eq("user_id",uid).eq("connection_id",connectionId).in("external_message_id",ids);
    if(error)throw error;existingByExternal=new Map((existing||[]).map((x:any)=>[x.external_message_id,x]));
   }
+  const {data:deletedRows,error:deletedError}=await db.from("inbox_deleted_messages").select("external_message_id").eq("user_id",uid).eq("connection_id",connectionId);
+  if(deletedError)throw deletedError;const deletedExternal=new Set((deletedRows||[]).map((x:any)=>x.external_message_id));
   let added=0,skippedHidden=0,skippedSent=0,skippedDuplicate=0,matched=0,unmatched=0;
   const ownEmail=emails(conn.account_email)[0]||"";
   for(const m of items){
+   if(deletedExternal.has(m.external_message_id))continue;
    const sender=emails(m.from_email)[0]||"",recipients=emails(m.to_email),fromOwn=!!sender&&own.has(sender),toOwn=recipients.some((x:string)=>own.has(x));
    if(!sender)continue;
    if(fromOwn&&!toOwn){skippedSent++;continue}
    const prospect=prospectByEmail.get(sender)||null;
-   await stageReplied(prospect);
    const existing=existingByExternal.get(m.external_message_id);
-   if(existing){if(hiddenKeys.has(existing.id))skippedHidden++;else skippedDuplicate++;continue}
+   if(m.automated&&!prospect){if(existing){const {error:hideError}=await db.from("inbox_messages").update({automated_hidden:true,from_email:m.from_email,to_email:m.to_email,subject:m.subject,body:m.text_body||m.body,text_body:m.text_body||"",html_body:m.html_body||"",raw_headers:m.raw_headers||[],decoded_at:new Date().toISOString()}).eq("id",existing.id).eq("user_id",uid);if(hideError)throw hideError;}else{const {error:hideError}=await db.from("inbox_messages").insert({user_id:uid,connection_id:connectionId,provider:conn.provider,direction:"inbound",from_email:m.from_email,to_email:m.to_email,subject:m.subject,body:m.text_body||m.body,text_body:m.text_body||"",html_body:m.html_body||"",raw_headers:m.raw_headers||[],automated_hidden:true,decoded_at:new Date().toISOString(),status:m.status,received_at:m.received_at,external_message_id:m.external_message_id,external_thread_id:m.external_thread_id,synced_at:new Date().toISOString(),folder_label:m.folder_label||"Inbox",is_junk:!!m.is_junk});if(hideError&&hideError.code!=="23505")throw hideError;added++;}continue;}
+   if(existing&&hiddenKeys.has(existing.id)){skippedHidden++;continue}
+   await stageReplied(prospect);
+   if(existing){const {error:updateError}=await db.from("inbox_messages").update({from_email:m.from_email,to_email:m.to_email,subject:m.subject,body:m.text_body||m.body,text_body:m.text_body||"",html_body:m.html_body||"",raw_headers:m.raw_headers||[],automated_hidden:false,decoded_at:new Date().toISOString()}).eq("id",existing.id).eq("user_id",uid);if(updateError)throw updateError;if(hiddenKeys.has(existing.id))skippedHidden++;else skippedDuplicate++;continue}
    const candidates=(eventsByRecipient.get(sender)||[]).filter((e:any)=>new Date(e.occurred_at).getTime()<=new Date(m.received_at).getTime());
    const headerIds=[normId(m.in_reply_to),...String(m.references_header||"").split(/\s+/).map(normId)].filter(Boolean);
    let event=candidates.find((e:any)=>headerIds.includes(normId(e.provider_message_id))||headerIds.includes(normId(e.event_data?.internet_message_id)));
@@ -146,7 +180,7 @@ Deno.serve(async(req:Request)=>{
    const eventProspectId=event?.event_data?.prospect_id||null;
    const prospectId=prospect?.id||eventProspectId;
    const campaignId=event?(campaignByJob.get(event.job_id)||event.event_data?.campaign_id||null):null;
-   const row={user_id:uid,connection_id:connectionId,provider:conn.provider,direction:"inbound",from_email:m.from_email,to_email:m.to_email,subject:m.subject,body:m.body,status:m.is_junk?"unread":m.status,received_at:m.received_at,external_message_id:m.external_message_id,external_thread_id:m.external_thread_id,synced_at:new Date().toISOString(),prospect_id:prospectId,campaign_id:campaignId,internet_message_id:m.internet_message_id||null,in_reply_to:m.in_reply_to||null,references_header:m.references_header||null,folder_label:m.folder_label||"Inbox",is_junk:!!m.is_junk};
+   const row={user_id:uid,connection_id:connectionId,provider:conn.provider,direction:"inbound",from_email:m.from_email,to_email:m.to_email,subject:m.subject,body:m.text_body||m.body,text_body:m.text_body||"",html_body:m.html_body||"",raw_headers:m.raw_headers||[],automated_hidden:false,decoded_at:new Date().toISOString(),status:m.is_junk?"unread":m.status,received_at:m.received_at,external_message_id:m.external_message_id,external_thread_id:m.external_thread_id,synced_at:new Date().toISOString(),prospect_id:prospectId,campaign_id:campaignId,internet_message_id:m.internet_message_id||null,in_reply_to:m.in_reply_to||null,references_header:m.references_header||null,folder_label:m.folder_label||"Inbox",is_junk:!!m.is_junk};
    const {error:insertError}=await db.from("inbox_messages").insert(row);
    if(insertError){if(insertError.code==="23505"){skippedDuplicate++;continue}throw insertError}
    added++;if(prospectId){matched++;const matchedProspect=(prospectsResult.data||[]).find((x:any)=>x.id===prospectId);await stageReplied(matchedProspect)}else unmatched++;
@@ -157,6 +191,6 @@ Deno.serve(async(req:Request)=>{
   const message=e instanceof Error?e.message:"Mailbox synchronization failed.";
   if(connectionId)await db.from("email_connections").update({last_error:message}).eq("id",connectionId).eq("user_id",uid);
   if((e as any)?.code==="needs_reauth")return out(401,{code:"needs_reauth",error:message});
-  return out(500,{error:message});
+  return out(500,{error:"Inbox sync failed. Please try again in a moment."});
  }
 });
