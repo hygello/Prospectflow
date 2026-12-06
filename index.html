@@ -454,7 +454,7 @@ var oldRender=render;render=function(){oldRender();lbl()};
 /* LIVE APP LAYER — original prototype layout retained; demo records/actions replaced. */
 var PF_URL="https://skwpjtbqanhfngvoniqh.supabase.co",PF_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
 var PFdb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(PF_URL,PF_KEY):null,PFuser=null,PFsession=null,PFpros=[],PFcamps=[],PFmsgs=[],PFacts=[],PFleads=[],PFsearches=[],PFhiddenItems=[],PFhiddenLeadRecords=[],PFhiddenSearchRecords=[],PFhiddenMessageRecords=[],PFhiddenProspectRecords=[],PFprices=[],PFjobs={},PFcurrency="NGN",PFadminData=null,PFisAdmin=false;
-var PFcampaignErrors={},PFconnectedMailboxes=[],PFcampaignLinks={},PFcampaignJobRows=[],PFcampaignUndo=null,PFcampaignUndoTimer=null,PFsentProspectIds=new Set();
+var PFcampaignErrors={},PFconnectedMailboxes=[],PFcampaignLinks={},PFcampaignJobRows=[],PFcampaignUndo=null,PFcampaignUndoTimer=null,PFsentProspectIds=new Set(),PFsentEvents=[];
 S.pros=[];S.camps=[];S.ths=[];S.active=false;S.pf="All";S.per=30;
 function PFesc(v){return e(v==null?"":String(v))}
 function PFdate(v){return v?new Date(v).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"—"}
@@ -470,7 +470,7 @@ async function PFload(){
   PFdb.from("user_hidden_items").select("item_type,item_key").eq("user_id",PFuser.id),
   PFdb.from("campaign_prospects").select("campaign_id,prospect_id,user_id,status,personalized_subject,personalized_body,site_insight").eq("user_id",PFuser.id),
   PFdb.from("email_campaign_jobs").select("id,campaign_id,connection_id,provider,status,sent_count,total_recipients,failed_count").eq("user_id",PFuser.id).order("created_at",{ascending:false}),
-  PFdb.from("email_delivery_events").select("recipient_email,status").eq("user_id",PFuser.id).in("status",["sent","delivered","opened","clicked"])
+  PFdb.from("email_delivery_events").select("id,job_id,recipient_email,status,provider_message_id,occurred_at").eq("user_id",PFuser.id).in("status",["sent","delivered","opened","clicked"]).order("occurred_at",{ascending:true})
  ]);
  for(const r of [p,c,m,a,h,cp,jobs,sentEvents])if(r.error)throw r.error;
  PFhiddenItems=h.data||[];
@@ -480,7 +480,8 @@ async function PFload(){
  PFhiddenProspectRecords=(p.data||[]).filter(x=>hiddenProspects.has(x.id));
  PFpros=(p.data||[]).filter(x=>!hiddenProspects.has(x.id));
  const prospectIdsByEmail=new Map(PFpros.filter(x=>x.email).map(x=>[String(x.email).trim().toLowerCase(),x.id]));
- PFsentProspectIds=new Set((sentEvents.data||[]).map(x=>prospectIdsByEmail.get(String(x.recipient_email||"").trim().toLowerCase())).filter(Boolean));
+ PFsentEvents=Array.from(new Map((sentEvents.data||[]).map(x=>[x.provider_message_id||x.id,x])).values());
+ PFsentProspectIds=new Set(PFsentEvents.map(x=>prospectIdsByEmail.get(String(x.recipient_email||"").trim().toLowerCase())).filter(Boolean));
  PFcamps=c.data||[];
  PFcampaignJobRows=jobs.data||[];PFjobs={};PFcampaignJobRows.filter(x=>x.campaign_id&&["queued","sending"].includes(x.status)).forEach(x=>{if(!PFjobs[x.campaign_id])PFjobs[x.campaign_id]=x.id});
  PFcampaignLinks={};
@@ -501,13 +502,13 @@ function PFdash(){
  const n=S.per||30, now=Date.now(), day=86400000;
  const inRange=(v)=>v&&new Date(v).getTime()>=now-n*day;
  const series=(items,field)=>Array.from({length:n},(_,i)=>{const d=new Date(now-(n-1-i)*day);const key=d.toISOString().slice(0,10);return items.filter(x=>{const v=x[field]||x.created_at||x.received_at;if(!v)return false;return new Date(v).toISOString().slice(0,10)===key}).length});
- const A=series(PFpros,"created_at"), B=series(PFmsgs.filter(x=>x.direction==="outbound"),"created_at"), C=series(PFmsgs.filter(x=>x.direction==="inbound"),"received_at");
- const totalOut=PFmsgs.filter(x=>x.direction==="outbound").length,totalIn=PFmsgs.filter(x=>x.direction==="inbound").length;
+ const A=series(PFpros,"created_at"), B=series(PFsentEvents,"occurred_at"), C=series(PFmsgs.filter(x=>x.direction==="inbound"),"received_at");
+ const jobSentTotal=PFcampaignJobRows.reduce((sum,x)=>sum+Number(x.sent_count||0),0),totalOut=jobSentTotal||PFsentEvents.length,totalIn=PFmsgs.filter(x=>x.direction==="inbound").length;
  const rate=totalOut?Math.round(totalIn/totalOut*100):0;
  const effectiveStage=p=>{const status=p.status||"new";return PFsentProspectIds.has(p.id)&&["new","qualified"].includes(status)?"contacted":status};
  const pipeline=[["New","new",PF_STAGE_COLORS.new],["Qualified","qualified",PF_STAGE_COLORS.qualified],["Contacted","contacted",PF_STAGE_COLORS.contacted],["Replied","replied",PF_STAGE_COLORS.replied],["Customer","customer",PF_STAGE_COLORS.customer],["Not interested","not_interested",PF_STAGE_COLORS.not_interested]].map(x=>[x[0],PFpros.filter(p=>effectiveStage(p)===x[1]).length,x[2]]);
  const pipeTotal=pipeline.reduce((a,x)=>a+x[1],0);
- const campRows=PFcamps.slice(0,6).map(c=>{const sent=PFmsgs.filter(m=>m.direction==="outbound"&&m.campaign_id===c.id).length;const replies=PFmsgs.filter(m=>m.direction==="inbound"&&m.campaign_id===c.id).length;const status=(c.status||"draft").replace(/\\b\\w/g,z=>z.toUpperCase());return '<tr><td>'+PFesc(c.name)+'</td><td class="mu">'+PFesc(c.provider||"—")+'</td><td style="min-width:110px"><div class="bar"><i style="width:'+(sent?Math.min(100,sent/Math.max(sent,50)*100):0)+'%"></i></div></td><td>'+sent+'</td><td>'+bd(status)+'</td></tr>'}).join("");
+ const campRows=PFcamps.slice(0,6).map(c=>{const jobIds=new Set(PFcampaignJobRows.filter(j=>j.campaign_id===c.id).map(j=>j.id));const sent=PFsentEvents.filter(e=>jobIds.has(e.job_id)).length;const replies=PFmsgs.filter(m=>m.direction==="inbound"&&m.campaign_id===c.id).length;const status=(c.status||"draft").replace(/\\b\\w/g,z=>z.toUpperCase());return '<tr><td>'+PFesc(c.name)+'</td><td class="mu">'+PFesc(c.provider||"—")+'</td><td style="min-width:110px"><div class="bar"><i style="width:'+(sent?Math.min(100,sent/Math.max(sent,50)*100):0)+'%"></i></div></td><td>'+sent+'</td><td>'+bd(status)+'</td></tr>'}).join("");
  const replies=PFmsgs.filter(m=>m.direction==="inbound").slice(0,4).map(m=>{const sender=PFmessageProspect(m);const who=sender.contact_name||m.from_email||"Contact";const company=sender.company_name||sender.business_name||"";return '<div class="row" style="padding:12px 0;border-bottom:1px solid var(--bd);flex-wrap:nowrap"><span class="av" style="width:38px;height:38px;flex:none">'+PFesc(String(who).charAt(0).toUpperCase())+'</span><div style="min-width:0;flex:1"><b>'+PFesc(who)+'</b> <span class="mu" style="font-size:13px">'+PFesc(company)+'</span><div class="mu" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+PFesc(PFdisplayMessageText(m,PFmessageText(m,m.subject||"Message received")) )+'</div></div><span class="mu" style="font-size:12px">'+PFdate(m.received_at)+'</span></div>'}).join("");
  const runs=PFsearches.slice(0,4).map(x=>'<div class="row" style="padding:11px 0;border-bottom:1px solid var(--bd)"><b style="margin-right:auto">'+PFesc(x.niche||x.query||"Lead search")+'</b><span class="mu" style="font-size:13px">'+PFesc(x.location||"")+'</span><span class="bd ok">'+Number(x.results_count||x.leads_found||0)+' found</span></div>').join("");
  const activity=PFacts.slice(0,6).map(a=>'<div class="tl"><i style="background:var(--ac)"></i><b>'+PFesc(String(a.event_type||"Activity").replaceAll("_"," "))+'</b><div class="mu" style="font-size:13px">'+PFdate(a.created_at)+'</div></div>').join("");
@@ -702,12 +703,12 @@ function PFinbox(){
 function PFstats(){
  const n=S.per||30, now=Date.now(), day=86400000;
  const daily=(items,field)=>Array.from({length:n},(_,i)=>{const d=new Date(now-(n-1-i)*day).toISOString().slice(0,10);return items.filter(x=>{const v=x[field]||x.created_at||x.received_at;return v&&new Date(v).toISOString().slice(0,10)===d}).length});
- const pros=daily(PFpros,"created_at"),sent=daily(PFmsgs.filter(x=>x.direction==="outbound"),"created_at"),replies=daily(PFmsgs.filter(x=>x.direction==="inbound"),"received_at");
- const totalSent=sent.reduce((a,b)=>a+b,0),totalReplies=replies.reduce((a,b)=>a+b,0),rate=totalSent?Math.round(totalReplies/totalSent*100):0;
+ const pros=daily(PFpros,"created_at"),sent=daily(PFsentEvents,"occurred_at"),replies=daily(PFmsgs.filter(x=>x.direction==="inbound"),"received_at");
+ const totalSent=PFcampaignJobRows.reduce((sum,x)=>sum+Number(x.sent_count||0),0)||PFsentEvents.length,totalReplies=replies.reduce((a,b)=>a+b,0),rate=totalSent?Math.round(totalReplies/totalSent*100):0;
  const statuses=[["New","new",PF_STAGE_COLORS.new],["Qualified","qualified",PF_STAGE_COLORS.qualified],["Contacted","contacted",PF_STAGE_COLORS.contacted],["Replied","replied",PF_STAGE_COLORS.replied],["Customer","customer",PF_STAGE_COLORS.customer],["Not interested","not_interested",PF_STAGE_COLORS.not_interested]].map(x=>[x[0],PFpros.filter(p=>(p.status||"new")===x[1]).length,x[2]]);
  const sources={};PFpros.forEach(p=>{const k=p.source||"Manual";sources[k]=(sources[k]||0)+1});
  const sourceRows=Object.keys(sources).sort((a,b)=>sources[b]-sources[a]).slice(0,8).map(k=>'<div style="margin-bottom:11px"><div class="row" style="justify-content:space-between"><span>'+PFesc(k)+'</span><b>'+sources[k]+'</b></div><div class="bar"><i style="width:'+(PFpros.length?sources[k]/PFpros.length*100:0)+'%"></i></div></div>').join("");
- const campaignRows=PFcamps.map(c=>{const s=PFmsgs.filter(m=>m.direction==="outbound"&&m.campaign_id===c.id).length,r=PFmsgs.filter(m=>m.direction==="inbound"&&m.campaign_id===c.id).length;return '<tr><td>'+PFesc(c.name)+'</td><td>'+s+'</td><td>'+r+'</td><td>'+(s?Math.round(r/s*100):0)+'%</td><td>'+bd((c.status||"draft").replace(/\\b\\w/g,z=>z.toUpperCase()))+'</td></tr>'}).join("");
+ const campaignRows=PFcamps.map(c=>{const jobIds=new Set(PFcampaignJobRows.filter(j=>j.campaign_id===c.id).map(j=>j.id));const s=PFsentEvents.filter(e=>jobIds.has(e.job_id)).length,r=PFmsgs.filter(m=>m.direction==="inbound"&&m.campaign_id===c.id).length;return '<tr><td>'+PFesc(c.name)+'</td><td>'+s+'</td><td>'+r+'</td><td>'+(s?Math.round(r/s*100):0)+'%</td><td>'+bd((c.status||"draft").replace(/\\b\\w/g,z=>z.toUpperCase()))+'</td></tr>'}).join("");
  return shell("Analytics",'<div class="row" style="gap:6px">'+ptabs()+'</div>',
  '<div class="kb">'+PFstat("Prospects added",pros.reduce((a,b)=>a+b,0),"In selected period")+PFstat("Qualified",PFpros.filter(p=>p.status==="qualified").length,"Current pipeline")+PFstat("Emails sent",totalSent,"In selected period")+PFstat("Replies recorded",totalReplies,"In selected period")+PFstat("Reply rate",rate+"%","Replies divided by sent")+'</div>'+
  '<div class="card xl" style="padding:24px">'+hd("Outreach activity over time",'<span class="mu" style="font-size:13px">'+n+' day view</span>')+area([{d:pros,c:PF_STAGE_COLORS.new,n:"Prospects"},{d:sent,c:PF_STAGE_COLORS.contacted,n:"Sent"},{d:replies,c:PF_STAGE_COLORS.replied,n:"Replies"}],n,300)+'</div>'+
