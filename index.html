@@ -723,7 +723,8 @@ async function PFshowCampaignPreview(id){
  message.style.maxHeight="62vh";message.style.overflowY="auto";
  message.innerHTML=samples.length?samples.map((x,i)=>{
   const filled=PFfillCampaignVariables(x.link.personalized_subject||c?.subject||"",x.link.personalized_body||c?.body||"",x.lead);
-  return '<article class="pf-camp-sample"><div class="mu" style="font-size:12px">Sample '+(i+1)+' · '+PFesc(filled.company)+' · '+PFesc(x.lead.email||"")+'</div><b>'+PFesc(filled.subject)+'</b><div class="pf-camp-sample-body">'+PFesc(filled.body)+'</div>'+(x.link.site_insight?'<div class="mu" style="font-size:12px;margin-top:8px">Business detail used: '+PFesc(x.link.site_insight)+'</div>':'')+'</article>';
+  const content=filled.valid?'<b>'+PFesc(filled.subject)+'</b><div class="pf-camp-sample-body">'+PFesc(filled.body)+'</div>':'<div class="pf-camp-form-error">Blocked: unresolved email variables. This message cannot be sent.</div>';
+  return '<article class="pf-camp-sample"><div class="mu" style="font-size:12px">Sample '+(i+1)+' · '+PFesc(filled.company)+' · '+PFesc(x.lead.email||"")+'</div>'+content+(x.link.site_insight?'<div class="mu" style="font-size:12px;margin-top:8px">Business detail used: '+PFesc(x.link.site_insight)+'</div>':'')+'</article>';
  }).join(""):'No valid-email contacts are linked to this campaign yet.';
  const cancel=frame.dialog.querySelector('[data-choice="cancel"]');if(cancel)cancel.remove();
  const accept=frame.dialog.querySelector('[data-choice="accept"]');accept.textContent="Close preview";accept.onclick=()=>frame.overlay.remove();
