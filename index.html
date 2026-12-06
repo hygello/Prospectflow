@@ -398,7 +398,7 @@ function spark(a,c){var m=Math.max.apply(0,a),pt=a.map(function(v,i){return (i*1
 function kpi(l,v,d,a,c){return '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="mu" style="font-weight:600;font-size:14px">'+l+'</span><span class="bd ok">'+d+'</span></div><div class="sg" style="font-size:34px;margin:6px 0">'+v+'</div>'+spark(a,c)+'</div>'}
 function ptabs(){return [7,30,90].map(function(p){return '<button class="btn'+(S.per===p?"":" g")+'" style="min-height:40px;padding:0 16px" data-pfperiod="'+p+'">'+p+'d</button>'}).join("")}
 function hd(t,r){return '<div class="row" style="margin-bottom:14px"><h2 style="font-size:19px;margin-right:auto">'+t+'</h2>'+(r||"")+'</div>'}
-var PS=[["New",92,"#94A3B8"],["Qualified",64,"#ffd08a"],["Contacted",58,"#ff8a3d"],["Replied",21,"#4cc27f"],["Customer",8,"#ff5e7e"],["Not interested",5,"#6b6a65"]];
+var PS=[["New",92,PF_STAGE_COLORS.new],["Qualified",64,PF_STAGE_COLORS.qualified],["Contacted",58,PF_STAGE_COLORS.contacted],["Replied",21,PF_STAGE_COLORS.replied],["Customer",8,PF_STAGE_COLORS.customer],["Not interested",5,PF_STAGE_COLORS.not_interested]];
 function dash(){var n=S.per,A=sr(n,12,6,1),B=sr(n,22,9,2),C=sr(n,4,3,3),D=sr(n,7,4,4),E=sr(n,3,2,5);
  var ch=area([{d:A,c:"#94A3B8"},{d:B,c:"#ff8a3d"},{d:C,c:"#4cc27f"}],n);
  var camp=[["Estate agents Lagos","Resend",78,100,"Active"],["Property managers","Brevo",42,50,"Active"],["Land sellers","Resend",0,0,"Draft"]].map(function(x){return '<tr><td>'+x[0]+'</td><td class="mu">'+x[1]+'</td><td style="min-width:140px"><div class="bar"><i style="width:'+(x[3]?x[2]/x[3]*100:0)+'%"></i></div></td><td>'+x[2]+'/'+x[3]+'</td><td>'+bd(x[4])+'</td></tr>'}).join("");
@@ -618,7 +618,7 @@ function PFprosView(){
  const rows=PFpros.filter(p=>S.pf==="All"||status(p)===S.pf);
  const count=t=>t==="All"?PFpros.length:PFpros.filter(p=>status(p)===t).length;
  const filters=T.map(t=>'<button class="btn'+(S.pf===t?"":" g")+' pf-stage-filter" style="--stage-color:'+(t==="All"?"#8a8a90":PFstageColor(t))+';min-height:40px;padding:0 14px" data-pffilter="'+t+'">'+t+' <span style="opacity:.7">'+count(t)+'</span></button>').join("");
- const table=rows.length?rows.map(p=>'<tr><td>'+PFesc(p.company_name)+'</td><td>'+PFesc(p.contact_name||"—")+'</td><td>'+ (p.email?'<a href="mailto:'+PFesc(p.email)+'">'+PFesc(p.email)+'</a>':"—")+'</td><td>'+PFesc(p.source||"Manual")+'</td><td>'+bd(status(p))+'</td><td>'+PFhideIconButton("prospect",p.id)+'</td></tr>').join(""):'<tr><td colspan="6" class="mu">No prospects with this status.</td></tr>';
+ const table=rows.length?rows.map(p=>'<tr><td>'+PFesc(p.company_name)+'</td><td>'+PFesc(p.contact_name||"—")+'</td><td>'+ (p.email?'<a href="mailto:'+PFesc(p.email)+'">'+PFesc(p.email)+'</a>':"—")+'</td><td>'+PFesc(p.source||"Manual")+'</td><td>'+PFstageBadge(p.status||"new")+'</td><td>'+PFhideIconButton("prospect",p.id)+'</td></tr>').join(""):'<tr><td colspan="6" class="mu">No prospects with this status.</td></tr>';
  const cards=rows.length?rows.map(PFprospectCard).join(""):'<div class="pf-inbox-empty"><h2>No prospects yet</h2><p>Your saved prospects will appear here.</p></div>';
  const qualified=count("Qualified"),contacted=count("Contacted"),replied=count("Replied"),withEmail=PFpros.filter(p=>!!p.email).length;
  return shell("Prospects",'<button class="btn g" data-act="pfexport">Export CSV</button>',
