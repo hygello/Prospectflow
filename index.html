@@ -763,7 +763,7 @@ async function PFsaveCampaign(id){
   '<label>Email subject<input class="in" id="pfCampSubject" maxlength="180" value="'+PFesc(editorSubject)+'" placeholder="Write an email subject"></label>'+
   '<label>Message context<textarea class="in" id="pfCampBody" rows="4" placeholder="Describe what you offer or want to discuss">'+PFesc(editorBody)+'</textarea></label>'+
   '<label>Send from<select class="in" id="pfCampMailbox">'+(connections.length?connections.map(x=>'<option value="'+PFesc(x.id)+'" '+(x.id===(old?.connection_id||mailbox?.id)?"selected":"")+'>'+PFesc(PFproviderLabel(x.provider)+(x.account_email?" · "+x.account_email:""))+'</option>').join(""):'<option value="">No connected mailbox — '+PFesc(reauth?PFproviderLabel(reauth.provider)+" needs reconnection":"connect in Settings")+'</option>')+'</select></label>'+
-  (!connections.length?'<button type="button" class="btn g" data-camp-settings="1">Connect a mailbox in Settings</button>':'')+
+  (!connections.length?'<button type="button" class="btn g" data-camp-settings="1">'+(reauth?"Reconnect "+PFesc(PFproviderLabel(reauth.provider)):"Connect a mailbox")+' in Settings</button>':'')+
   '<label>Contacts <span class="mu">Select the prospects to include</span><div class="pf-camp-lead-list">'+PFpros.map(p=>'<label class="pf-camp-lead-option"><input type="checkbox" class="pf-camp-lead-check" value="'+PFesc(p.id)+'" '+(linkedIds.has(p.id)?"checked":"")+'><span><b>'+PFesc(PFcleanBusinessName(p.company_name,p.website)||"Business")+'</b><small>'+PFesc(p.email||"No email address")+'</small></span></label>').join("")+'</div></label>'+
   '<div class="pf-camp-form-error" id="pfCampFormError"></div>';
  f.dialog.style.maxHeight="calc(100dvh - 36px)";
