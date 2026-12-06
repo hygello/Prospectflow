@@ -499,7 +499,7 @@ var V={landing:landing2,auth:PFauth,pay:PFpay,dash:PFdash,finder:PFfinder,pros:P
 S.pros=[];S.camps=[];S.ths=[];
 render();PFinit();
 
-function render(){var view=V[S.v]||landing2;try{document.getElementById("app").innerHTML=view();setTimeout(fx,0);if(S.v==="set"&&PFsession)PFconnectList()}catch(err){console.error("ProspectFlow render error",err);document.getElementById("app").innerHTML='<main class="wrap"><h1>ProspectFlow could not open this page</h1><p class="mu">The workspace encountered a display error. Your saved data has not been deleted. Please return to Overview or reload.</p><button class="btn" onclick="location.reload()">Reload workspace</button></main>'}}
+function render(){var view=V[S.v]||landing2;try{document.getElementById("app").innerHTML=view();setTimeout(fx,0);if(S.v==="set"&&PFsession)PFconnectList()}catch(err){console.error("ProspectFlow render error",err);const detail=String(err&&err.message||err||"Unknown rendering error");document.getElementById("app").innerHTML='<main class="wrap"><h1>ProspectFlow could not open this page</h1><p class="mu">A page rendering error occurred. Your saved data has not been deleted.</p><div class="card" style="margin:18px 0;overflow-wrap:anywhere"><b>Diagnostic detail</b><p id="pfRenderDiagnostic" class="mu"></p></div><button class="btn" onclick="location.reload()">Reload workspace</button></main>';const detailNode=document.getElementById("pfRenderDiagnostic");if(detailNode)detailNode.textContent=detail+" | page: "+String(S&&S.v||"unknown")}}
 render();
 })();
 </script>
