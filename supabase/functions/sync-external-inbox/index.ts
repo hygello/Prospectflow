@@ -89,18 +89,18 @@ Deno.serve(async(req:Request)=>{
     }
    }
   }else{
-   const folders=[{q:"in:inbox",label:"Inbox",junk:false},{q:"in:spam",label:"Spam",junk:true}];
+   const folders=[{q:"in:inbox",label:"Inbox",junk:false},{q:"in:spam",label:"Spam / Junk",junk:true},{q:"in:trash",label:"Trash",junk:true}];
    for(const folder of folders){
     let pageToken="",pages=0;
     do{
-     const params=new URLSearchParams({maxResults:"100",q:folder.q});if(after)params.set("q",folder.q+" after:"+Math.floor(after.getTime()/1000));if(pageToken)params.set("pageToken",pageToken);
+     const params=new URLSearchParams({maxResults:"100",q:folder.q,includeSpamTrash:"true"});if(after)params.set("q",folder.q+" after:"+Math.floor(after.getTime()/1000));if(pageToken)params.set("pageToken",pageToken);
      const response=await gmailFetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?"+params.toString()),data=await response.json().catch(()=>({}));
      if(!response.ok)throw Error(data.error?.message||"Could not list Gmail "+folder.label+".");
      for(const m of data.messages||[]){
       const r=await gmailFetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+m.id+"?format=full"),d=await r.json().catch(()=>({}));
       if(!r.ok)throw Error(d.error?.message||"Could not read a Gmail message.");
       const h=d.payload?.headers||[],labels=d.labelIds||[];
-      items.push({external_message_id:d.id,external_thread_id:d.threadId,from_email:hval(h,"From"),to_email:hval(h,"To"),subject:hval(h,"Subject"),body:gmailBody(d.payload),received_at:new Date(Number(d.internalDate||Date.now())).toISOString(),status:labels.includes("UNREAD")?"unread":"read",internet_message_id:hval(h,"Message-ID"),in_reply_to:hval(h,"In-Reply-To"),references_header:hval(h,"References"),folder_label:folder.junk?"Junk / Spam":"Inbox",is_junk:folder.junk||labels.includes("SPAM")});
+      items.push({external_message_id:d.id,external_thread_id:d.threadId,from_email:hval(h,"From"),to_email:hval(h,"To"),subject:hval(h,"Subject"),body:gmailBody(d.payload),received_at:new Date(Number(d.internalDate||Date.now())).toISOString(),status:labels.includes("UNREAD")?"unread":"read",internet_message_id:hval(h,"Message-ID"),in_reply_to:hval(h,"In-Reply-To"),references_header:hval(h,"References"),folder_label:folder.label,is_junk:folder.junk||labels.includes("SPAM")});
      }
      pageToken=data.nextPageToken||"";pages++;
     }while(pageToken&&pages<100);
