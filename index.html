@@ -1042,7 +1042,8 @@ async function PFcampaignErrorAction(id){
 async function PFcustomMailRequest(payload){let r;try{r=await fetch(PF_URL+"/functions/v1/email-imap-smtp",{method:"POST",mode:"cors",cache:"no-store",headers:{apikey:PF_KEY,Authorization:"Bearer "+PFsession.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}catch(_){throw Error("Could not reach the mailbox service. Check your connection and try again.")}let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||d.message||("Mailbox request failed ("+r.status+")"));return d}
 
 async function PFsyncInbox(mode,preferredId){
- const mailbox=await PFgetActiveMailbox(preferredId||undefined);
+ const mailboxSet=await PFgetActiveMailbox(preferredId||undefined,true);
+ const mailbox=preferredId?mailboxSet.mailbox:(mailboxSet.connections.find(x=>x.provider==="custom_imap_smtp")||mailboxSet.mailbox);
  if(!mailbox)throw Error("No connected mailbox found. Connect Outlook, Gmail, or IMAP/SMTP in Settings.");
  let result;
  if(mailbox.provider==="custom_imap_smtp")result=await PFcustomMailRequest({action:"sync",connection_id:mailbox.id,mode:mode||"incremental"});
