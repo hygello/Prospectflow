@@ -200,6 +200,61 @@ td::before{content:attr(data-label);color:var(--mu);font-weight:400;font-size:13
 .pf-message-body{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 0 12px}.pf-message-unsubscribe{flex:none;color:var(--mu);font-size:11px;overflow-wrap:anywhere}.pf-message-actions{display:flex;justify-content:stretch;gap:10px;flex:none;padding-bottom:4px}.pf-message-actions .btn{flex:1;min-width:0}.pf-message-reply{background:var(--ac);color:var(--ak)}
 @media(max-width:767px){.pf-message-panel{padding-left:16px;padding-right:16px}.pf-message-body{max-height:none}}
 
+
+/* Campaigns page: compact, safe mobile layout */
+.pf-camp-overview{display:flex;flex-direction:column;gap:14px}
+.pf-camp-overview h2{font-size:19px}
+.pf-camp-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pf-camp-stats>div{background:#141416;border:1px solid #2d2d31;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.pf-camp-stats b{font:600 26px 'Space Grotesk',sans-serif;color:#f5f3ef;line-height:1.15}
+.pf-camp-stats span,.pf-camp-metrics span{font-size:11px;color:#a5a1a0}
+.pf-camp-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pf-camp-list-heading h2{font-size:20px}
+.pf-camp-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.pf-camp-card{display:flex;flex-direction:column;gap:11px;min-width:0}
+.pf-camp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.pf-camp-head h3{font-size:18px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.pf-camp-subject{font-size:13px;color:#ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-camp-message-preview{font-size:12px;color:#9d9a98;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pf-camp-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pf-camp-metrics>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pf-camp-metrics b{font:600 17px 'Space Grotesk',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-camp-progress{display:flex;align-items:center;gap:10px}
+.pf-camp-progress-track{height:7px;background:#303034;border-radius:99px;overflow:hidden;flex:1;min-width:0}
+.pf-camp-progress-track i{display:block;height:100%;background:#F97316;border-radius:99px}
+.pf-camp-progress>span{font-size:11px;color:#9d9a98;white-space:nowrap}
+.pf-camp-card .pf-camp-preview{min-height:38px;padding:0 12px;font-size:13px;align-self:flex-start}
+.pf-camp-card .pf-camp-send{width:100%;min-height:48px;background:#F97316;color:#1a1005}
+.pf-camp-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pf-camp-actions .btn{width:100%;min-height:43px}
+.pf-camp-delete{border-color:#74342e!important;color:#f0aaa2!important}
+.pf-camp-error{display:flex;flex-direction:column;gap:9px;padding:11px 12px;border:1px solid #7e3933;border-radius:11px;background:#2a1716;color:#ffd7d2;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.pf-camp-error .btn{align-self:flex-start;min-height:36px;padding:0 12px;border-color:#9c4a42;color:#ffd7d2}
+.pf-camp-undo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border:1px solid #5b4a2b;border-radius:12px;background:#211a13;color:#f5e4d0}
+.pf-camp-undo .btn{min-height:36px;padding:0 14px;border-color:#a35b25;color:#ffe0c7}
+.pf-camp-sample{border:1px solid var(--bd);border-radius:12px;padding:13px;margin:10px 0;background:#171719;color:var(--tx)}
+.pf-camp-sample>b{display:block;margin:8px 0;color:var(--tx);overflow-wrap:anywhere}
+.pf-camp-sample-body{white-space:pre-wrap;line-height:1.55;color:#dedbd6;font-size:13px}
+.pf-dialog .pf-camp-lead-list{max-height:190px;overflow:auto;border:1px solid var(--bd);border-radius:11px;margin-top:8px;padding:6px}
+.pf-dialog .pf-camp-lead-option{display:flex;flex-direction:row;align-items:center;gap:10px;padding:9px;border-bottom:1px solid #2b2b2f;font-weight:400}
+.pf-dialog .pf-camp-lead-option:last-child{border-bottom:0}
+.pf-camp-lead-option input{width:17px;height:17px;accent-color:#F97316;flex:none}
+.pf-camp-lead-option span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pf-camp-lead-option b{font-size:12px;color:var(--tx)}
+.pf-camp-lead-option small{font-size:11px;color:#999;overflow-wrap:anywhere}
+.pf-dialog #pfCampMailbox{margin-top:7px}
+.pf-camp-form-error{color:#ffb8ae;font-size:12px}
+.pf-dialog .pf-dialog-message>label{margin-bottom:12px}
+.pf-dialog .pf-dialog-message>label .in{margin-top:6px}
+.pf-dialog .pf-dialog-message>label .mu{font-weight:400;font-size:11px}
+@media(max-width:700px){
+ .pf-camp-list{grid-template-columns:minmax(0,1fr)}
+ .pf-camp-card{padding:15px}
+ .pf-camp-overview{padding:15px}
+ .pf-camp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pf-camp-stats b{font-size:25px}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -366,13 +421,41 @@ var oldRender=render;render=function(){oldRender();lbl()};
 /* LIVE APP LAYER — original prototype layout retained; demo records/actions replaced. */
 var PF_URL="https://skwpjtbqanhfngvoniqh.supabase.co",PF_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
 var PFdb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(PF_URL,PF_KEY):null,PFuser=null,PFsession=null,PFpros=[],PFcamps=[],PFmsgs=[],PFacts=[],PFleads=[],PFsearches=[],PFhiddenItems=[],PFhiddenLeadRecords=[],PFhiddenSearchRecords=[],PFhiddenMessageRecords=[],PFhiddenProspectRecords=[],PFprices=[],PFjobs={},PFcurrency="NGN",PFadminData=null,PFisAdmin=false;
+var PFcampaignErrors={},PFconnectedMailboxes=[],PFcampaignLinks={},PFcampaignUndo=null,PFcampaignUndoTimer=null;
 S.pros=[];S.camps=[];S.ths=[];S.active=false;S.pf="All";S.per=30;
 function PFesc(v){return e(v==null?"":String(v))}
 function PFdate(v){return v?new Date(v).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"—"}
 function PFmsg(v){return '<div class="mu" style="padding:16px 0">'+PFesc(v)+'</div>'}
 function PFstat(label,value,detail){return stat(PFesc(label),String(value),PFesc(detail||"From your workspace"))}
 async function PFapi(path,payload){let r;try{r=await fetch(PF_URL+"/functions/v1/"+path,{method:"POST",mode:"cors",cache:"no-store",headers:{apikey:PF_KEY,Authorization:"Bearer "+PFsession.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}catch(err){throw Error("Could not reach the email connection service. Check your connection and try again.")}let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||d.message||("Request failed ("+r.status+")"));return d}
-async function PFload(){const [p,c,m,a,h]=await Promise.all([PFdb.from("prospects").select("*").order("created_at",{ascending:false}),PFdb.from("campaigns").select("*").order("created_at",{ascending:false}),PFdb.from("inbox_messages").select("*").order("received_at",{ascending:false}),PFdb.from("activity_events").select("*").order("created_at",{ascending:false}).limit(20),PFdb.from("user_hidden_items").select("item_type,item_key").eq("user_id",PFuser.id)]);for(const r of [p,c,m,a,h])if(r.error)throw r.error;PFhiddenItems=h.data||[];const hiddenMessages=new Set(PFhiddenItems.filter(x=>x.item_type==="message").map(x=>x.item_key)),hiddenProspects=new Set(PFhiddenItems.filter(x=>x.item_type==="prospect").map(x=>x.item_key));PFhiddenMessageRecords=(m.data||[]).filter(x=>hiddenMessages.has(x.id));PFhiddenProspectRecords=(p.data||[]).filter(x=>hiddenProspects.has(x.id));PFpros=(p.data||[]).filter(x=>!hiddenProspects.has(x.id));PFcamps=c.data||[];PFmsgs=(m.data||[]).filter(x=>!hiddenMessages.has(x.id));PFacts=a.data||[];S.pros=PFpros.map(x=>[x.company_name,x.contact_name||"—",x.email||"—",x.source||"Manual",x.email_status||"—",(x.status||"new").replaceAll("_"," ").replace(/\b\w/g,z=>z.toUpperCase()),x.id]);S.camps=PFcamps.map(x=>[x.name,x.subject||"Email",0,(x.status||"draft").replace(/\b\w/g,z=>z.toUpperCase()),x.id]);S.ths=[];PFmsgs.filter(x=>x.direction==="inbound").forEach(x=>S.ths.push({n:x.from_email||x.subject||"Incoming message",st:x.status||"unread",m:[[0,x.body||x.subject||"Message received"]],id:x.id}));}
+async function PFload(){
+ const [p,c,m,a,h,cp]=await Promise.all([
+  PFdb.from("prospects").select("*").order("created_at",{ascending:false}),
+  PFdb.from("campaigns").select("*").order("created_at",{ascending:false}),
+  PFdb.from("inbox_messages").select("*").order("received_at",{ascending:false}),
+  PFdb.from("activity_events").select("*").order("created_at",{ascending:false}).limit(20),
+  PFdb.from("user_hidden_items").select("item_type,item_key").eq("user_id",PFuser.id),
+  PFdb.from("campaign_prospects").select("campaign_id,prospect_id,user_id,status,personalized_subject,personalized_body,site_insight").eq("user_id",PFuser.id)
+ ]);
+ for(const r of [p,c,m,a,h,cp])if(r.error)throw r.error;
+ PFhiddenItems=h.data||[];
+ const hiddenMessages=new Set(PFhiddenItems.filter(x=>x.item_type==="message").map(x=>x.item_key));
+ const hiddenProspects=new Set(PFhiddenItems.filter(x=>x.item_type==="prospect").map(x=>x.item_key));
+ PFhiddenMessageRecords=(m.data||[]).filter(x=>hiddenMessages.has(x.id));
+ PFhiddenProspectRecords=(p.data||[]).filter(x=>hiddenProspects.has(x.id));
+ PFpros=(p.data||[]).filter(x=>!hiddenProspects.has(x.id));
+ PFcamps=c.data||[];
+ PFcampaignLinks={};
+ (cp.data||[]).forEach(x=>{(PFcampaignLinks[x.campaign_id]||(PFcampaignLinks[x.campaign_id]=[])).push(x)});
+ PFmsgs=(m.data||[]).filter(x=>!hiddenMessages.has(x.id));
+ PFacts=a.data||[];
+ try{await PFgetActiveMailbox()}catch(_){PFconnectedMailboxes=[]}
+ S.pros=PFpros.map(x=>[x.company_name,x.contact_name||"—",x.email||"—",x.source||"Manual",x.email_status||"—",(x.status||"new").replaceAll("_"," ").replace(/\b\w/g,z=>z.toUpperCase()),x.id]);
+ S.camps=PFcamps.map(x=>[x.name,x.subject||"Email",0,(x.status||"draft").replace(/\b\w/g,z=>z.toUpperCase()),x.id]);
+ S.ths=[];
+ PFmsgs.filter(x=>x.direction==="inbound").forEach(x=>S.ths.push({n:x.from_email||x.subject||"Incoming message",st:x.status||"unread",m:[[0,x.body||x.subject||"Message received"]],id:x.id}));
+}
+var PFactiveSearchId=
 var PFactiveSearchId=null;async function PFleadHideKey(x){const norm=v=>String(v||"").toLowerCase().trim().replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/[^a-z0-9@._-]+/g," ");let identity="",site=String(x.website||"").trim();try{if(site){let u=new URL(/^https?:\/\//i.test(site)?site:"https://"+site);identity="domain:"+u.hostname.toLowerCase().replace(/^www\./,"")}}catch{}if(!identity&&x.email)identity="email:"+String(x.email).toLowerCase().trim();if(!identity&&x.source_url){try{let u=new URL(x.source_url);identity="source:"+u.hostname.toLowerCase()+u.pathname.toLowerCase().replace(/\/$/,"")}catch{}}if(!identity)identity="name:"+norm(x.business_name)+"|"+norm(x.location);const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(identity));return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("")}async function PFhideItem(type,key){if(!["search","lead","message","prospect"].includes(type)||!key)throw Error("This item cannot be hidden.");const {error}=await PFdb.from("user_hidden_items").insert({user_id:PFuser.id,item_type:type,item_key:String(key)});if(error&&error.code!=="23505")throw error;if(type==="message"||type==="prospect")await PFload();else await PFloadLeads();render();notify("Hidden from your view. Shared search cache was not changed.","success")}async function PFrestoreItem(type,key){const {error}=await PFdb.from("user_hidden_items").delete().eq("user_id",PFuser.id).eq("item_type",type).eq("item_key",String(key));if(error)throw error;if(type==="message"||type==="prospect")await PFload();else await PFloadLeads();render();notify("Item restored to your view.","success")}async function PFloadLeads(searchId){if(searchId!==undefined)PFactiveSearchId=searchId;let leadsQuery=PFdb.from("discovered_leads").select("*").order("created_at",{ascending:false}).limit(1000);const [l,h,hidden]=await Promise.all([leadsQuery,PFdb.from("lead_searches").select("*").order("created_at",{ascending:false}).limit(1000),PFdb.from("user_hidden_items").select("item_type,item_key").eq("user_id",PFuser.id)]);if(l.error||h.error||hidden.error)throw l.error||h.error||hidden.error;PFhiddenItems=hidden.data||[];const hiddenSearch=new Set(PFhiddenItems.filter(x=>x.item_type==="search").map(x=>x.item_key)),hiddenLead=new Set(PFhiddenItems.filter(x=>x.item_type==="lead").map(x=>x.item_key));const allLeads=l.data||[],allSearches=h.data||[];PFhiddenSearchRecords=allSearches.filter(x=>hiddenSearch.has(x.id));PFhiddenLeadRecords=[];const seenHidden=new Set();for(const x of allLeads){const key=await PFleadHideKey(x);if(hiddenLead.has(key)&&!seenHidden.has(key)){PFhiddenLeadRecords.push({...x,hide_key:key});seenHidden.add(key)}}PFsearches=allSearches.filter(x=>!hiddenSearch.has(x.id));const hiddenSearchIds=new Set(PFhiddenSearchRecords.map(x=>x.id));PFleads=[];for(const x of allLeads){if(PFactiveSearchId&&x.search_id!==PFactiveSearchId)continue;if(hiddenSearchIds.has(x.search_id))continue;const key=await PFleadHideKey(x);if(!hiddenLead.has(key))PFleads.push(x)}if(PFactiveSearchId&&hiddenSearch.has(PFactiveSearchId))PFactiveSearchId=null}
 async function PFcheck(){const fresh=await PFdb.auth.getUser();if(!fresh.error&&fresh.data.user)PFuser=fresh.data.user;const lifetime=PFuser?.email?.toLowerCase()==="bahdboidancer@gmail.com"&&PFuser?.app_metadata?.lifetime_access===true;if(lifetime){S.active=true;window.subStatus="Free forever";window.subInfo="Lifetime complimentary access. No subscription, renewal or expiry.";await PFload();S.v="dash";return}const {data,error}=await PFdb.from("subscriptions").select("status,ends_at,created_at").eq("user_id",PFuser.id).order("created_at",{ascending:false}).limit(10);if(error)throw error;const active=(data||[]).find(x=>x.status==="active"&&(!x.ends_at||new Date(x.ends_at)>new Date()));S.active=!!active;window.subStatus=active?"Active":"Pending payment";window.subInfo=active?"Active subscription"+(active.ends_at?" until "+PFdate(active.ends_at):""):"No verified active subscription.";if(active){await PFload();S.v="dash"}else{const {data:prices,error:pe}=await PFdb.from("subscription_prices").select("*").eq("active",true).order("duration_months");if(pe)throw pe;PFprices=prices||[];S.v="pay"}}
 function PFauth(){return '<div class="split"><div style="background:var(--a2);justify-content:space-between;gap:30px">'+logo()+'<div class="sg" style="font-size:clamp(30px,4vw,50px);line-height:1.05">Outreach that feels like a conversation.</div><div class="mu">Your prospects, campaigns and replies in one place.</div></div><div><form id="pfAuth" style="max-width:400px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px"><h1 style="font-size:36px">'+(S.mode==="up"?"Create your account":"Welcome back")+'</h1>'+(S.mode==="up"?'<label>Full name<input class="in" id="pfName" required autocomplete="name"></label>':"")+'<label>Email<input class="in" id="pfEmail" type="email" required autocomplete="email"></label><label>Password<input class="in" id="pfPassword" type="password" required minlength="8" autocomplete="'+(S.mode==="up"?"new-password":"current-password")+'"></label><button class="btn f" type="submit">'+(S.mode==="up"?"Create account":"Sign in")+'</button><button class="btn g f" type="button" data-go="auth" data-m="'+(S.mode==="up"?"in":"up")+'">'+(S.mode==="up"?"I already have an account":"Create an account")+'</button><div id="pfAuthMsg" class="mu" role="status"></div><button class="btn g f" type="button" data-go="landing">Back</button></form></div></div>'}
@@ -507,16 +590,44 @@ function PFprosView(){
  '<div class="pf-mobile-card-list">'+cards+'</div>'+(PFhiddenProspectRecords.length?'<div class="card"><h2 style="font-size:18px">Hidden prospects</h2>'+PFhiddenProspectRecords.map(p=>'<div class="row" style="justify-content:space-between;padding:7px 0"><span>'+PFesc(p.company_name||"Prospect")+'</span><button class="btn g" data-pfrestore-prospect="'+PFesc(p.id)+'">Restore</button></div>').join("")+'</div>':'') );
 }
 function PFcampaigns(){
+ const sentTotal=PFmsgs.filter(m=>m.direction==="outbound").length;
+ const replyTotal=PFmsgs.filter(m=>m.direction==="inbound").length;
+ const validContacts=PFpros.filter(p=>p.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)).length;
  const cards=PFcamps.map(c=>{
+  const links=PFcampaignLinks[c.id]||[];
   const sent=PFmsgs.filter(m=>m.direction==="outbound"&&m.campaign_id===c.id).length;
   const replies=PFmsgs.filter(m=>m.direction==="inbound"&&m.campaign_id===c.id).length;
-  const status=(c.status||"draft").replace(/\\b\\w/g,z=>z.toUpperCase());
-  return '<article class="card" style="display:flex;flex-direction:column;gap:12px"><div class="row"><h3 style="font-size:20px;margin-right:auto">'+PFesc(c.name)+'</h3>'+bd(status)+'</div><div class="mu">'+PFesc(c.subject||"No subject")+'</div><div class="grid"><div><div class="mu" style="font-size:12px">Sent</div><b>'+sent+'</b></div><div><div class="mu" style="font-size:12px">Replies</div><b>'+replies+'</b></div><div><div class="mu" style="font-size:12px">Provider</div><b>'+PFesc(c.provider||"—")+'</b></div></div><div class="bar"><i style="width:'+(sent?Math.min(100,sent/50*100):0)+'%"></i></div><div class="row"><button class="btn g" data-pfpreview="'+PFesc(c.id)+'">Preview</button><button class="btn" data-pfsend="'+PFesc(c.id)+'">'+(PFjobs[c.id]?"Send next 50":"Send campaign")+'</button><button class="btn g" data-pfeditcamp="'+PFesc(c.id)+'">Edit</button><button class="btn g" data-pfdelcamp="'+PFesc(c.id)+'">Delete</button></div></article>';
+  const total=links.filter(x=>x.status!=="failed").length;
+  const provider=PFconnectedMailboxes.find(x=>x.id===c.connection_id);
+  const providerName=provider?PFproviderLabel(provider.provider):(c.connection_id?"Reconnect":"—");
+  const rawStatus=PFjobs[c.id]?"sending":((c.status==="completed"||c.status==="sent")?"sent":(c.status||"draft"));
+  const status=rawStatus==="completed"?"sent":rawStatus;
+  const firstLink=links.find(x=>x.status!=="failed")||links[0];
+  const firstLead=firstLink?PFpros.find(p=>p.id===firstLink.prospect_id):null;
+  const subject=firstLink&&firstLink.personalized_subject?firstLink.personalized_subject:PFrenderCampaignText(c.subject||"No subject",firstLead);
+  const body=firstLink&&firstLink.personalized_body?firstLink.personalized_body:PFrenderCampaignText(c.body||"",firstLead);
+  const progress=total?Math.min(100,Math.round(sent/total*100)):0;
+  const err=PFcampaignErrors[c.id];
+  const errorHtml=err?'<div class="pf-camp-error" role="alert"><div>'+PFesc(err.message)+'</div><button class="btn g" data-pfcamp-error="'+PFesc(c.id)+'">'+PFesc(err.actionLabel||"Fix this")+'</button></div>':"";
+  return '<article class="card pf-camp-card"><div class="pf-camp-head"><h3>'+PFesc(c.name)+'</h3><span class="bd '+(status==="sent"?"ok":status==="sending"?"wn":"")+'">'+PFesc(status)+'</span></div>'+
+   '<div class="pf-camp-subject" title="'+PFesc(subject||"No subject")+'">'+PFesc(subject||"No subject")+'</div>'+
+   (body?'<div class="pf-camp-message-preview">'+PFesc(body.replace(/\s+/g," ").slice(0,150)+(body.length>150?"…":""))+'</div>':"")+
+   '<div class="pf-camp-metrics"><div><b>'+sent+'</b><span>Sent</span></div><div><b>'+replies+'</b><span>Replies</span></div><div><b>'+PFesc(providerName)+'</b><span>Provider</span></div></div>'+
+   '<div class="pf-camp-progress"><div class="pf-camp-progress-track"><i style="width:'+progress+'%"></i></div><span>'+sent+' / '+total+' contacts</span></div>'+
+   '<button class="btn g pf-camp-preview" data-pfpreview="'+PFesc(c.id)+'">Preview</button>'+
+   '<button class="btn pf-camp-send" data-pfsend="'+PFesc(c.id)+'">'+(PFjobs[c.id]?"Send next 50":"Send campaign")+'</button>'+errorHtml+
+   '<div class="pf-camp-actions"><button class="btn g" data-pfeditcamp="'+PFesc(c.id)+'">Edit</button><button class="btn g pf-camp-delete" data-pfdelcamp="'+PFesc(c.id)+'">Delete</button></div></article>';
  }).join("");
+ const undo=PFcampaignUndo?'<div class="pf-camp-undo" role="status"><span>Campaign deleted.</span><button class="btn g" data-pfcampundo="1">Undo</button></div>':"";
  return shell("Campaigns",'<button class="btn" data-act="pfnewcampaign">Create campaign</button>',
- '<div class="grid g2"><div class="card" style="display:flex;flex-direction:column;gap:12px"><span class="bd wn">Campaign workspace</span><h2 style="font-size:24px">Personalised outreach, sent from your provider.</h2><p class="mu">Create a campaign, choose your saved prospects, personalise each message and send in controlled batches. Your connected sending provider and mailbox settings remain available in Settings.</p><button class="btn" data-act="pfnewcampaign">New campaign</button><button class="btn g" data-go="pros">Review prospects</button></div><div class="card" style="display:flex;flex-direction:column;gap:10px"><h2 style="font-size:19px">Campaign overview</h2><div class="row" style="justify-content:space-between"><span class="mu">Saved campaigns</span><b>'+PFcamps.length+'</b></div><div class="row" style="justify-content:space-between"><span class="mu">Messages sent</span><b>'+PFmsgs.filter(m=>m.direction==="outbound").length+'</b></div><div class="row" style="justify-content:space-between"><span class="mu">Replies received</span><b>'+PFmsgs.filter(m=>m.direction==="inbound").length+'</b></div><div class="row" style="justify-content:space-between"><span class="mu">Contacts available</span><b>'+PFpros.filter(p=>!!p.email).length+'</b></div></div></div>'+
- '<div class="row"><h2 style="font-size:20px;margin-right:auto">Saved campaigns</h2><span class="mu">'+PFcamps.length+' total</span></div>'+
- (cards?'<div class="grid g2">'+cards+'</div>':'<div class="card pf-inbox-empty"><h2>No campaigns yet</h2><p>Create your first campaign to begin outreach.</p><button class="btn" data-act="pfnewcampaign">Create campaign</button></div>'));
+  undo+
+  '<section class="card pf-camp-overview"><h2>Campaign overview</h2><div class="pf-camp-stats">'+
+  '<div><b>'+PFcamps.length+'</b><span>Saved campaigns</span></div>'+
+  '<div><b>'+sentTotal+'</b><span>Sent</span></div>'+
+  '<div><b>'+replyTotal+'</b><span>Replies received</span></div>'+
+  '<div><b>'+validContacts+'</b><span>Contacts available</span></div></div></section>'+
+  '<div class="pf-camp-list-heading"><h2>Saved campaigns</h2><span class="mu">'+PFcamps.length+' total</span></div>'+
+  (cards?'<div class="pf-camp-list">'+cards+'</div>':'<div class="card pf-inbox-empty"><h2>No campaigns yet</h2><p>Create your first campaign to begin outreach.</p><button class="btn" data-act="pfnewcampaign">Create campaign</button></div>'));
 }
 function PFinbox(){let rows=PFmsgs.length?PFmsgs.map(m=>'<tr><td>'+PFesc(m.direction)+'</td><td>'+PFesc(m.direction==="inbound"?m.from_email:m.to_email||"—")+'</td><td>'+PFesc(PFdisplayMessageText(m,PFmessageText(m,m.subject||"No subject")) )+'</td><td>'+PFesc(m.status||"—")+'</td><td>'+PFdate(m.received_at)+'</td><td><button class="btn g" data-pfhide-msg="'+PFesc(m.id)+'">Hide</button><button class="btn g" data-pfopenmsg="'+PFesc(m.id)+'">Open</button>'+(m.direction==="inbound"&&m.connection_id?' <button class="btn g" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"")+'</td></tr>').join(""):'<tr><td colspan="6" class="mu">No messages yet. Connect email to receive replies.</td></tr>';let cards=PFmsgs.length?PFmsgs.map(m=>{let sender=m.direction==="inbound"?m.from_email:m.to_email||"—",direction=m.direction==="inbound"?"Received":"Sent",status=(m.status||"Draft").replaceAll("_"," ");return PFmobileRecordCard({top:'<span class="pill">'+direction+'</span><span class="pill">'+PFesc(status)+'</span>',title:PFesc(sender),category:PFesc(PFdate(m.received_at)),fields:[["Subject",PFesc(PFdisplayMessageText(m,PFmessageText(m,m.subject||"No subject")))]],actions:'<button class="btn g" data-pfhide-msg="'+PFesc(m.id)+'">Hide</button><button class="btn" data-pfopenmsg="'+PFesc(m.id)+'">Open message</button>'+(m.direction==="inbound"&&m.connection_id?'<button class="btn g" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"")})}).join(""):'<div class="pf-inbox-empty"><div class="pf-inbox-icon" aria-hidden="true">✉</div><h2>No messages yet</h2><p>Replies from your prospects will show up here.</p><button class="btn" data-go="set">Connect email</button></div>';return shell("Inbox",'<button class="btn g" data-act="pfsyncall">Sync inbox</button>','<div class="card" style="padding:0"><div class="pf-desktop-table sc"><table><thead><tr><th>Direction</th><th>From / To</th><th>Subject</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="pf-mobile-card-list">'+cards+'</div></div>'+(PFhiddenMessageRecords.length?'<div class="card"><h2 style="font-size:18px">Hidden messages</h2>'+PFhiddenMessageRecords.map(m=>'<div class="row" style="justify-content:space-between;padding:7px 0"><span>'+PFesc(m.subject||m.from_email||"Message")+'</span><button class="btn g" data-pfrestore-msg="'+PFesc(m.id)+'">Restore</button></div>').join("")+'</div>':''))}
 function PFstats(){
@@ -537,7 +648,211 @@ function PFstats(){
 function PFadminView(){var d=PFadminData||{};var counts=d.counts||{};return shell("Super Admin",'<button class="btn g" data-act="pfadminrefresh">Refresh</button>','<div class="grid">'+PFstat("Customers",(d.customers||[]).length,"Latest 25 accounts")+PFstat("Prospects",counts.prospects||0,"Across the platform")+PFstat("Campaigns",counts.campaigns||0,"Across the platform")+PFstat("Email connections",counts.email_connections||0,"Customer-owned mailboxes and senders")+PFstat("Campaign jobs",counts.email_campaign_jobs||0,"Sending activity")+PFstat("Payment records",counts.payment_transactions||0,"Flutterwave records")+'</div><div class="grid g2"><div class="card"><h2 style="font-size:20px;margin-bottom:12px">Customer accounts</h2><div class="sc"><table><thead><tr><th>Email</th><th>Joined</th><th>Last sign-in</th></tr></thead><tbody>'+((d.customers||[]).map(x=>'<tr><td>'+PFesc(x.email||"—")+'</td><td>'+PFdate(x.created_at)+'</td><td>'+PFdate(x.last_sign_in_at)+'</td></tr>').join("")||'<tr><td colspan="3">No customers returned.</td></tr>')+'</tbody></table></div></div><div class="card"><h2 style="font-size:20px;margin-bottom:12px">Connected email accounts</h2><div class="sc"><table><thead><tr><th>Provider</th><th>Account</th><th>Status</th></tr></thead><tbody>'+((d.connections||[]).map(x=>'<tr><td>'+PFesc(String(x.provider||"").toUpperCase())+'</td><td>'+PFesc(x.account_email||"—")+'</td><td>'+PFesc(x.status||"—")+'</td></tr>').join("")||'<tr><td colspan="3">No connected accounts yet.</td></tr>')+'</tbody></table></div></div></div><div class="grid g2"><div class="card"><h2 style="font-size:20px;margin-bottom:12px">Recent campaign jobs</h2><div class="sc"><table><thead><tr><th>Provider</th><th>Status</th><th>Sent / Total</th></tr></thead><tbody>'+((d.campaign_jobs||[]).map(x=>'<tr><td>'+PFesc(x.provider||"—")+'</td><td>'+PFesc(x.status||"—")+'</td><td>'+Number(x.sent_count||0)+' / '+Number(x.total_recipients||0)+'</td></tr>').join("")||'<tr><td colspan="3">No campaign jobs yet.</td></tr>')+'</tbody></table></div></div><div class="card"><h2 style="font-size:20px;margin-bottom:12px">Recent payments</h2><div class="sc"><table><thead><tr><th>Currency</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+((d.transactions||[]).map(x=>'<tr><td>'+PFesc(x.currency||"—")+'</td><td>'+PFesc(x.currency==="NGN"?"₦":"$")+new Intl.NumberFormat().format(Number(x.amount_minor||0)/100)+'</td><td>'+PFesc(x.status||"—")+'</td></tr>').join("")||'<tr><td colspan="3">No payment records yet.</td></tr>')+'</tbody></table></div></div></div>')}
 function PFsettings(){return shell("Settings","",'<div class="grid g2"><div class="card" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:20px">Email sending provider</h2><label>Provider<select class="in" id="pfProvider"><option value="resend">Resend</option><option value="brevo">Brevo</option></select></label><label>API key<input class="in" type="password" id="pfApiKey" placeholder="Your provider API key"></label><label>Verified sender email<input class="in" id="pfSender" type="email" placeholder="you@yourdomain.com"></label><button class="btn" data-act="pfconnectprovider">Connect provider</button><div id="pfProviderMsg" class="mu"></div><div id="pfConnections"></div></div><div class="card" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:20px">Mailbox for replies</h2><div class="row"><b style="margin-right:auto">Gmail</b><button class="btn g" data-act="pfgmail">Connect</button></div><div class="row"><b style="margin-right:auto">Outlook</b><button class="btn g" data-act="pfoutlook">Connect</button></div><div class="mu">OAuth connection requires the Google or Microsoft credentials.</div></div><div class="card" style="display:flex;flex-direction:column;gap:12px"><details id="pfAdvancedMailbox"><summary style="cursor:pointer;list-style:none;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 14px;border:1px solid var(--bd);border-radius:12px;color:var(--tx);font-weight:600">Add another mailbox (advanced)</summary><div style="display:flex;flex-direction:column;gap:12px;padding-top:14px"><h2 style="font-size:20px">Other Email (IMAP/SMTP)</h2><p class="mu">Connect your existing business mailbox. Use the secure IMAP and SMTP server details supplied by your email host. Use an app password when your provider supports it.</p><label>Email address<input class="in" id="pfCustomEmail" type="email" autocomplete="email" placeholder="you@yourcompany.com"></label><label>Mailbox username<input class="in" id="pfCustomUsername" type="email" autocomplete="username" placeholder="you@yourcompany.com" required></label><label>Incoming IMAP server<input class="in" id="pfImapHost" placeholder="mail.yourcompany.com"></label><label>Outgoing SMTP server<input class="in" id="pfSmtpHost" placeholder="mail.yourcompany.com"></label><label>Mailbox password / app password<input class="in" id="pfCustomPassword" type="password" autocomplete="new-password" placeholder="Mailbox app password"></label><p class="mu" style="margin:-6px 0 0;font-size:13px">Gmail needs a 16-character App Password, not your normal password. Turn on 2-Step Verification, then create it at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" style="color:var(--ac);text-decoration:underline">myaccount.google.com/apppasswords</a>.</p><button class="btn" data-act="pfconnectcustom">Test and connect mailbox</button><div id="pfCustomMailMsg" class="mu" role="status"></div><div style="border-top:1px solid var(--bd);padding-top:12px;display:flex;flex-direction:column;gap:10px"><h3 style="font-size:16px">Send a test email</h3><label>Test recipient<input class="in" id="pfCustomTestTo" type="email" placeholder="recipient@example.com"></label><label>Subject<input class="in" id="pfCustomTestSubject" value="ProspectFlow email connection test"></label><label>Message<textarea class="in" id="pfCustomTestBody" rows="3">This is a test email sent through my connected mailbox in ProspectFlow.</textarea></label><button class="btn g" data-act="pftestcustom">Send test email</button></div></details></div><div class="card"><h2 style="font-size:20px">Account and subscription</h2><p class="mu">'+PFesc(PFuser?.email||"")+'</p><b>'+PFesc(window.subStatus||"")+'</b><p class="mu">'+PFesc(window.subInfo||"")+'</p><button class="btn g" data-go="pay">Manage subscription</button><button class="btn g" data-act="pflogout">Sign out</button></div></div>')}
 let PFcustomConnectionId=null;
-async function PFgetActiveMailbox(){const r=await PFapi("email-provider-connections",{action:"list"}),list=(r.connections||[]).filter(x=>x.status==="connected"&&["outlook","gmail","custom_imap_smtp","resend","brevo"].includes(x.provider));list.sort((a,b)=>{const rank={outlook:0,gmail:1,custom_imap_smtp:2,resend:3,brevo:4};return (rank[a.provider]??9)-(rank[b.provider]??9)||String(b.created_at||"").localeCompare(String(a.created_at||""))});return list[0]||null}
+function PFproviderLabel(provider){
+ return ({outlook:"Outlook",gmail:"Gmail",custom_imap_smtp:"IMAP/SMTP",resend:"Resend",brevo:"Brevo"})[provider]||String(provider||"Email");
+}
+async function PFgetActiveMailbox(preferredId,includeAll){
+ const r=await PFapi("email-provider-connections",{action:"list"});
+ const list=(r.connections||[]).filter(x=>x.status==="connected"&&["outlook","gmail","custom_imap_smtp","resend","brevo"].includes(x.provider));
+ list.sort((a,b)=>{
+  const rank={outlook:0,gmail:1,custom_imap_smtp:2,resend:3,brevo:4};
+  return (rank[a.provider]??9)-(rank[b.provider]??9)||String(b.created_at||"").localeCompare(String(a.created_at||""));
+ });
+ PFconnectedMailboxes=list;
+ const mailbox=list.find(x=>x.id===preferredId)||list[0]||null;
+ return includeAll?{mailbox,connections:list}:mailbox;
+}
+function PFcleanBusinessName(raw,website){
+ const generic=/^(about( us)?|contact( us)?|home|homepage|welcome|services?|products?|shop|blog|faq)$/i;
+ const parts=String(raw||"").split(/\s*[|–—]\s*|\s+-\s+/).map(x=>x.trim());
+ for(const part of parts)if(part&&!generic.test(part)&&part.length>1&&part.length<=60)return part;
+ try{return new URL(/^https?:\/\//i.test(website)?website:"https://"+website).hostname.toLowerCase().replace(/^www\./,"").split(".")[0].replace(/[-_]+/g," ").replace(/\b\w/g,x=>x.toUpperCase())}catch{return String(raw||"").trim()}
+}
+function PFrenderCampaignText(input,lead){
+ const p=lead||{},company=PFcleanBusinessName(p.company_name||p.business_name,p.website)||"your team";
+ const contact=String(p.contact_name||"").trim(),first=contact?contact.split(/\s+/)[0]:"there";
+ const values={company,company_name:company,business:company,business_name:company,organization:company,organization_name:company,contact:contact||"there",contact_name:contact||"there",name:contact||"there",full_name:contact||"there",first_name:first,firstname:first,email:String(p.email||"your team"),recipient_email:String(p.email||"your team"),website:String(p.website||"your team"),url:String(p.website||"your team"),industry:String(p.industry||"your team"),category:String(p.industry||"your team"),location:String(p.location||"your team")};
+ return String(input||"").replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g,(_m,key)=>{
+  const normalized=String(key).toLowerCase().replace(/[ -]+/g,"_");
+  return String(values[normalized]||"your team");
+ });
+}
+async function PFgetCampaignRecipients(id){
+ const {data:links,error}=await PFdb.from("campaign_prospects").select("prospect_id,personalized_subject,personalized_body,site_insight,status").eq("campaign_id",id).eq("user_id",PFuser.id);
+ if(error)throw error;
+ const ids=(links||[]).map(x=>x.prospect_id);
+ const {data:prospects,error:pe}=ids.length?await PFdb.from("prospects").select("id,company_name,contact_name,email,website,industry,location").eq("user_id",PFuser.id).in("id",ids):{data:[],error:null};
+ if(pe)throw pe;
+ const byId=new Map((prospects||[]).map(x=>[x.id,x]));
+ return (links||[]).map(link=>({link,lead:byId.get(link.prospect_id)})).filter(x=>x.lead);
+}
+async function PFshowCampaignPreview(id){
+ const c=PFcamps.find(x=>x.id===id);
+ const samples=(await PFgetCampaignRecipients(id)).filter(x=>x.link.status!=="failed").slice(0,3);
+ const frame=PFdialogFrame("Campaign preview","Three personalized examples from different contacts.","Close preview",false);
+ const message=frame.dialog.querySelector(".pf-dialog-message");
+ message.style.maxHeight="62vh";message.style.overflowY="auto";
+ message.innerHTML=samples.length?samples.map((x,i)=>{
+  const company=PFcleanBusinessName(x.lead.company_name,x.lead.website)||"Business";
+  const subject=PFrenderCampaignText(x.link.personalized_subject||c?.subject||"",x.lead);
+  const body=PFrenderCampaignText(x.link.personalized_body||c?.body||"",x.lead);
+  return '<article class="pf-camp-sample"><div class="mu" style="font-size:12px">Sample '+(i+1)+' · '+PFesc(company)+' · '+PFesc(x.lead.email||"")+'</div><b>'+PFesc(subject||"No subject")+'</b><div class="pf-camp-sample-body">'+PFesc(body||"No message content")+'</div>'+(x.link.site_insight?'<div class="mu" style="font-size:12px;margin-top:8px">Business detail used: '+PFesc(x.link.site_insight)+'</div>':'')+'</article>';
+ }).join(""):'No contacts are linked to this campaign yet.';
+ const cancel=frame.dialog.querySelector('[data-choice="cancel"]');if(cancel)cancel.remove();
+ const accept=frame.dialog.querySelector('[data-choice="accept"]');accept.textContent="Close preview";accept.onclick=()=>frame.overlay.remove();
+}
+async function PFpersistCampaign(id,name,subject,body,chosen,connectionId){
+ const row={user_id:PFuser.id,name:name.trim(),subject:subject.trim(),body:body.trim(),status:"draft",connection_id:connectionId||null,updated_at:new Date().toISOString()};
+ const r=id?await PFdb.from("campaigns").update(row).eq("id",id).eq("user_id",PFuser.id).select("id").single():await PFdb.from("campaigns").insert(row).select("id").single();
+ if(r.error)throw r.error;
+ const cid=id||r.data.id;
+ const del=await PFdb.from("campaign_prospects").delete().eq("campaign_id",cid).eq("user_id",PFuser.id);
+ if(del.error)throw del.error;
+ const prepared=[],seen=new Set();let failedPersonalizations=0;
+ for(let i=0;i<chosen.length;i+=3){
+  const batch=chosen.slice(i,i+3);
+  const results=await Promise.all(batch.map(async prospect=>{
+   if(!prospect.email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(prospect.email))return {prospect,error:new Error("No valid recipient email address.")};
+   try{return {prospect,result:await PFapi("personalize-outreach",{prospect_id:prospect.id,campaign_context:body})}}catch(error){return {prospect,error}}
+  }));
+  for(const item of results){
+   if(item.error||!item.result||!item.result.business_name||!item.result.personalized_body&&!item.result.body){failedPersonalizations++;continue}
+   let copy=item.result;
+   let cleanName=PFcleanBusinessName(copy.business_name,item.prospect.website);
+   let key=String(copy.subject||"").trim().toLowerCase()+"|"+String(copy.body||"").trim().toLowerCase();
+   if(seen.has(key)){
+    try{copy=await PFapi("personalize-outreach",{prospect_id:item.prospect.id,campaign_context:body+" Use a different natural wording."});cleanName=PFcleanBusinessName(copy.business_name,item.prospect.website);key=String(copy.subject||"").trim().toLowerCase()+"|"+String(copy.body||"").trim().toLowerCase()}catch{}
+   }
+   const personalizedSubject=PFrenderCampaignText(copy.subject||"",{...item.prospect,company_name:cleanName});
+   const personalizedBody=PFrenderCampaignText(copy.body||copy.personalized_body||"",{...item.prospect,company_name:cleanName});
+   if(!cleanName||!personalizedSubject||!personalizedBody||/\{\{[^}]*\}\}/.test(personalizedSubject+" "+personalizedBody)||/\bHi\s*,/i.test(personalizedBody)||!personalizedBody.toLowerCase().includes(cleanName.toLowerCase())||seen.has(key)){failedPersonalizations++;continue}
+   seen.add(key);
+   prepared.push({campaign_id:cid,prospect_id:item.prospect.id,user_id:PFuser.id,personalized_subject:personalizedSubject,personalized_body:personalizedBody,site_insight:copy.site_insight||""});
+  }
+ }
+ const readyIds=new Set(prepared.map(x=>x.prospect_id));
+ const failedRows=chosen.filter(p=>!readyIds.has(p.id)).map(p=>({campaign_id:cid,prospect_id:p.id,user_id:PFuser.id,status:"failed",site_insight:"Skipped: personalized email failed validation or generation."}));
+ const allLinks=prepared.concat(failedRows);
+ if(allLinks.length){const ins=await PFdb.from("campaign_prospects").insert(allLinks);if(ins.error)throw ins.error}
+ delete PFcampaignErrors[cid];
+ await PFload();render();
+ if(failedPersonalizations)notify(failedPersonalizations+" contact(s) were skipped because a unique personalized email could not be prepared.","error");
+ if(prepared.length)await PFshowCampaignPreview(cid);
+ if(!prepared.length)notify("No email passed personalization checks. Nothing was queued for sending.","error");
+ else notify(prepared.length+" unique personalized email(s) prepared.","success");
+}
+async function PFsaveCampaign(id){
+ const old=id?PFcamps.find(x=>x.id===id):null;
+ const {mailbox,connections}=await PFgetActiveMailbox(old?.connection_id,true);
+ let linkedIds=new Set((PFcampaignLinks[id]||[]).map(x=>x.prospect_id));
+ if(id&&!PFcampaignLinks[id]){
+  const q=await PFdb.from("campaign_prospects").select("prospect_id").eq("campaign_id",id).eq("user_id",PFuser.id);
+  if(q.error)throw q.error;linkedIds=new Set((q.data||[]).map(x=>x.prospect_id));
+ }
+ const f=PFdialogFrame(old?"Edit campaign":"New campaign","Choose the sender and contacts for this campaign.","Save campaign",false);
+ const message=f.dialog.querySelector(".pf-dialog-message");
+ message.innerHTML=
+  '<label>Campaign name<input class="in" id="pfCampName" maxlength="100" value="'+PFesc(old?.name||"")+'" placeholder="e.g. Owerri cake shops"></label>'+
+  '<label>Email subject<input class="in" id="pfCampSubject" maxlength="180" value="'+PFesc(old?.subject||"")+'" placeholder="A quick idea for {{company}}"></label>'+
+  '<label>Message context<textarea class="in" id="pfCampBody" rows="4" placeholder="Describe what you offer or want to discuss">'+PFesc(old?.body||"")+'</textarea></label>'+
+  '<label>Send from<select class="in" id="pfCampMailbox">'+(connections.length?connections.map(x=>'<option value="'+PFesc(x.id)+'" '+(x.id===(old?.connection_id||mailbox?.id)?"selected":"")+'>'+PFesc(PFproviderLabel(x.provider)+(x.account_email?" · "+x.account_email:""))+'</option>').join(""):'<option value="">No connected mailbox — connect in Settings</option>')+'</select></label>'+
+  (!connections.length?'<button type="button" class="btn g" data-camp-settings="1">Connect a mailbox in Settings</button>':'')+
+  '<label>Contacts <span class="mu">Select the prospects to include</span><div class="pf-camp-lead-list">'+PFpros.map(p=>'<label class="pf-camp-lead-option"><input type="checkbox" class="pf-camp-lead-check" value="'+PFesc(p.id)+'" '+(linkedIds.has(p.id)?"checked":"")+'><span><b>'+PFesc(PFcleanBusinessName(p.company_name,p.website)||"Business")+'</b><small>'+PFesc(p.email||"No email address")+'</small></span></label>').join("")+'</div></label>'+
+  '<div class="pf-camp-form-error" id="pfCampFormError"></div>';
+ f.dialog.style.maxHeight="calc(100dvh - 36px)";
+ f.dialog.querySelector(".pf-dialog-message").style.maxHeight="min(65dvh,650px)";
+ f.dialog.querySelector(".pf-dialog-message").style.overflowY="auto";
+ const cancel=f.dialog.querySelector('[data-choice="cancel"]'),accept=f.dialog.querySelector('[data-choice="accept"]');
+ cancel.onclick=()=>f.overlay.remove();
+ const settings=f.dialog.querySelector('[data-camp-settings]');
+ if(settings)settings.onclick=()=>{f.overlay.remove();PFnav("set")};
+ accept.onclick=async()=>{
+  const name=f.dialog.querySelector("#pfCampName").value.trim();
+  const subject=f.dialog.querySelector("#pfCampSubject").value.trim();
+  const body=f.dialog.querySelector("#pfCampBody").value.trim();
+  const connectionId=f.dialog.querySelector("#pfCampMailbox").value||null;
+  const chosenIds=[...f.dialog.querySelectorAll(".pf-camp-lead-check:checked")].map(x=>x.value);
+  const chosen=PFpros.filter(p=>chosenIds.includes(p.id));
+  const error=f.dialog.querySelector("#pfCampFormError");
+  if(!name||!subject||!body){error.textContent="Enter a campaign name, email subject and message context.";return}
+  if(!chosen.length){error.textContent="Select at least one contact.";return}
+  accept.disabled=true;accept.textContent="Preparing…";
+  try{f.overlay.remove();await PFpersistCampaign(id,name,subject,body,chosen,connectionId)}
+  catch(x){notify(x?.message||"Could not save this campaign. Try again.","error")}
+ };
+}
+async function PFsend(id){
+ try{
+  const c=PFcamps.find(x=>x.id===id);
+  if(!c)throw Error("Campaign not found. Refresh the page and try again.");
+  if(!c.subject||!c.body)throw Object.assign(new Error("Add an email subject and message before sending."),{action:"edit"});
+  const {mailbox,connections}=await PFgetActiveMailbox(c.connection_id,true);
+  if(!mailbox)throw Object.assign(new Error("No mailbox is linked to this campaign. Choose one in Send from or connect a mailbox in Settings."),{action:"settings"});
+  const chosenMailbox=mailbox;
+  const recipients=await PFgetCampaignRecipients(id);
+  const eligible=recipients.filter(x=>x.link.status!=="failed"&&x.lead.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.lead.email));
+  if(!eligible.length)throw Object.assign(new Error("No contacts have a valid email. Edit this campaign and select contacts with valid email addresses."),{action:"edit"});
+  const unresolved=eligible.find(x=>{
+   const subject=PFrenderCampaignText(x.link.personalized_subject||c.subject,x.lead);
+   const body=PFrenderCampaignText(x.link.personalized_body||c.body,x.lead);
+   return /\{\{[^}]*\}\}/.test(subject+" "+body)||!subject.trim()||!body.trim();
+  });
+  if(unresolved)throw Object.assign(new Error("A message still has an unfinished personalization field. Preview or edit the campaign before sending."),{action:"edit"});
+  if(c.connection_id!==chosenMailbox.id){
+   const save=await PFdb.from("campaigns").update({connection_id:chosenMailbox.id,updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",PFuser.id);
+   if(save.error)throw save.error;c.connection_id=chosenMailbox.id;
+  }
+  const label=PFproviderLabel(chosenMailbox.provider);
+  if(!await confirmDialog("Send to "+eligible.length+" contacts from your "+label+" mailbox?","The campaign will send up to 50 personalized emails in this batch. You can continue with the next batch afterward.","Confirm",false))return;
+  delete PFcampaignErrors[id];
+  const d=await PFapi("send-email-campaign",{campaign_id:id,connection_id:chosenMailbox.id,job_id:PFjobs[id]||undefined});
+  if(d.complete)delete PFjobs[id];else PFjobs[id]=d.job_id;
+  await PFload();render();
+  notify("Batch processed. Sent: "+Number(d.sent||0)+", failed: "+Number(d.failed||0)+", remaining: "+Number(d.remaining||0),d.failed?"error":"success");
+ }catch(x){
+  const message=String(x?.message||"The campaign could not be sent. Try again.");
+  let action=x?.action||"retry",actionLabel=action==="settings"?"Open Settings":action==="edit"?"Edit campaign":"Try again";
+  if(/authorization|expired|reconnect|provider key|not connected|mailbox connection/i.test(message)){action="settings";actionLabel="Reconnect in Settings"}
+  if(/valid email|valid recipient|no contacts|suppressed/i.test(message)){action="edit";actionLabel="Edit contacts"}
+  PFcampaignErrors[id]={message,action,actionLabel};
+  render();
+ }
+}
+async function PFdeleteCampaign(id){
+ if(!await confirmDialog("Delete this campaign?","Only this campaign and its recipient links will be removed. Your saved prospects and shared search data will remain untouched.","Delete",true))return;
+ const [campaign,links,jobs,messages]=await Promise.all([
+  PFdb.from("campaigns").select("*").eq("id",id).eq("user_id",PFuser.id).single(),
+  PFdb.from("campaign_prospects").select("*").eq("campaign_id",id).eq("user_id",PFuser.id),
+  PFdb.from("email_campaign_jobs").select("*").eq("campaign_id",id).eq("user_id",PFuser.id),
+  PFdb.from("inbox_messages").select("*").eq("campaign_id",id).eq("user_id",PFuser.id)
+ ]);
+ for(const q of [campaign,links,jobs,messages])if(q.error)throw q.error;
+ if(!campaign.data)throw Error("Campaign not found or it does not belong to your account.");
+ const del=await PFdb.from("campaigns").delete().eq("id",id).eq("user_id",PFuser.id).select("id");
+ if(del.error)throw del.error;
+ if(!del.data||!del.data.length)throw Error("Campaign could not be deleted. Check that it belongs to your account.");
+ PFcampaignUndo={campaign:campaign.data,links:links.data||[],jobs:jobs.data||[],messages:messages.data||[]};
+ if(PFcampaignUndoTimer)clearTimeout(PFcampaignUndoTimer);
+ PFcampaignUndoTimer=setTimeout(()=>{PFcampaignUndo=null;PFcampaignUndoTimer=null;if(S.v==="camps")render()},8000);
+ await PFload();render();
+}
+async function PFundoCampaignDelete(){
+ const snap=PFcampaignUndo;if(!snap)return;
+ const restored=await PFdb.from("campaigns").insert(snap.campaign);
+ if(restored.error)throw restored.error;
+ if(snap.links.length){const r=await PFdb.from("campaign_prospects").insert(snap.links);if(r.error)throw r.error}
+ if(snap.jobs.length){const r=await PFdb.from("email_campaign_jobs").update({campaign_id:snap.campaign.id}).eq("user_id",PFuser.id).in("id",snap.jobs.map(x=>x.id));if(r.error)throw r.error}
+ if(snap.messages.length){const r=await PFdb.from("inbox_messages").update({campaign_id:snap.campaign.id}).eq("user_id",PFuser.id).in("id",snap.messages.map(x=>x.id));if(r.error)throw r.error}
+ if(PFcampaignUndoTimer)clearTimeout(PFcampaignUndoTimer);
+ PFcampaignUndo=null;PFcampaignUndoTimer=null;
+ await PFload();render();notify("Campaign restored.","success");
+}
+async function PFcampaignErrorAction(id){
+ const err=PFcampaignErrors[id];if(!err)return;
+ if(err.action==="settings"){PFnav("set");return}
+ if(err.action==="edit"){await PFsaveCampaign(id);return}
+ await PFsend(id);
+}
 async function PFcustomMailRequest(payload){let r;try{r=await fetch(PF_URL+"/functions/v1/email-imap-smtp",{method:"POST",mode:"cors",cache:"no-store",headers:{apikey:PF_KEY,Authorization:"Bearer "+PFsession.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}catch(_){throw Error("Could not reach the mailbox service. Check your connection and try again.")}let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||d.message||("Mailbox request failed ("+r.status+")"));return d}
 async function PFconnectList(){let host=document.getElementById("pfConnections");if(!host)return;try{let d=await PFapi("email-provider-connections",{action:"list"}),list=d.connections||[];let custom=list.find(x=>x.provider==="custom_imap_smtp");PFcustomConnectionId=custom?.id||null;let hasMailbox=list.some(x=>x.status==="connected"&&["outlook","gmail","custom_imap_smtp"].includes(x.provider));let advanced=document.getElementById("pfAdvancedMailbox");if(advanced)advanced.open=!hasMailbox;let customButton=x=>x.provider==="custom_imap_smtp"?' <button class="btn g" style="min-height:36px;padding:0 10px" data-pfmail-sync="'+PFesc(x.id)+'">Sync inbox</button> ':"";host.innerHTML=list.map(x=>'<div class="row" style="padding:8px 0;border-top:1px solid var(--bd)"><b style="margin-right:auto">'+PFesc(String(x.provider||"").toUpperCase())+' · '+PFesc(x.account_email||"")+'</b><span>'+PFesc(x.status||"")+'</span>'+customButton(x)+'<button class="btn g" style="min-height:36px;padding:0 10px" data-act="pfdisconnect" data-pfdisconnect="'+PFesc(x.id)+'">Disconnect</button></div>').join("")||PFmsg("No providers connected.")}catch(x){host.textContent="Could not load connected providers. Try again.";notify("Could not load your email settings. Try again.","error")}}
 async function PFsubmitAuth(ev){ev.preventDefault();let msg=document.getElementById("pfAuthMsg"),email=document.getElementById("pfEmail").value.trim(),password=document.getElementById("pfPassword").value;msg.textContent="Working…";try{let r=S.mode==="up"?await PFdb.auth.signUp({email,password,options:{data:{full_name:document.getElementById("pfName").value.trim()}}}):await PFdb.auth.signInWithPassword({email,password});if(r.error)throw r.error;if(!r.data.session){msg.textContent="Check your email to confirm your account, then sign in.";return}PFsession=r.data.session;PFuser=r.data.user;await PFcheck();await PFloadAdmin();render()}catch(x){msg.textContent="Could not sign in. Check your details and try again."}}
@@ -640,7 +955,7 @@ var PFshellBase=shell;shell=function(t,a,b){return PFshellBase(t,a,b).replaceAll
 function render(){document.getElementById("app").innerHTML=({landing:landing2,auth:PFauth,pay:PFpay,dash:PFdash,finder:PFfinder,pros:PFprosView,camps:PFcampaigns,inbox:PFinbox,stats:PFstats,set:PFsettings,admin:PFadminView})[S.v]();setTimeout(fx,0);if(S.v==="set")PFconnectList()}
 function PFnav(v){PFnClearNotices();if(v==="admin"&&!PFisAdmin){PFloadAdmin().then(()=>{if(!PFisAdmin){notify("Administrator access is unavailable for this account.","error");return}S.v="admin";S.drawer=false;render()}).catch(x=>notify("Could not load the admin page. Try again.","error"));return}if(v==="finder")PFloadLeads().then(render).catch(x=>notify("Could not load your saved leads. Try again.","error"));S.v=v;S.drawer=false;window.scrollTo(0,0);render()}
 document.addEventListener("submit",async ev=>{if(ev.target.id==="pfAuth"){await PFsubmitAuth(ev);return}if(ev.target.id==="pfLeadForm"){await PFsearchLeads(ev);return}});
-document.addEventListener("click",async ev=>{let t=ev.target.closest("[data-go],[data-act],[data-pfdisconnect],[data-plan],[data-cur],[data-th],[data-camp],[data-sc],[data-pffilter],[data-pfstatus],[data-pfdeletepros],[data-pfprice],[data-pfcurrency],[data-pfperiod],[data-pfsend],[data-pfeditcamp],[data-pfdelcamp],[data-pfopenmsg],[data-pfreply],[data-pfsources],[data-pfmail-sync], [data-pfpreview],[data-pfhidelead],[data-pfhide-search],[data-pfhide-msg],[data-pfrestore-search],[data-pfrestore-lead],[data-pfrestore-msg],[data-pfrestore-prospect]");if(!t)return;let d=t.dataset;if(d.pfsources){document.querySelectorAll('input[name="pfSource"]').forEach(x=>x.checked=d.pfsources==="all");return}if(d.sc){document.getElementById(d.sc)?.scrollIntoView({behavior:"smooth"});return}if(d.go){if(d.m)S.mode=d.m;if(d.go==="auth"&&PFsession){await PFcheck()}else if(d.go==="pay"&&!PFuser){S.v="auth";S.mode="up"}else PFnav(d.go);return}if(d.pffilter){S.pf=d.pffilter;render();return}if(d.pfprice){S.selectedPrice=d.pfprice;render();return}if(d.pfcurrency){PFcurrency=d.pfcurrency;render();return}if(d.pfperiod){S.per=+d.pfperiod;render();return}try{if(d.pfhidelead){let lead=PFleads.find(x=>x.id===d.pfhidelead);if(lead)await PFhideItem("lead",await PFleadHideKey(lead))}else if(d.pfhideSearch){await PFhideItem("search",d.pfhideSearch)}else if(d.pfhideMsg){await PFhideItem("message",d.pfhideMsg)}else if(d.pfrestoreSearch){await PFrestoreItem("search",d.pfrestoreSearch)}else if(d.pfrestoreLead){await PFrestoreItem("lead",d.pfrestoreLead)}else if(d.pfrestoreMsg){await PFrestoreItem("message",d.pfrestoreMsg)}else if(d.pfrestoreProspect){await PFrestoreItem("prospect",d.pfrestoreProspect)}else if(d.act==="menu"){S.drawer=!S.drawer;render()}else if(d.act==="pfdisconnect"||d.pfdisconnect){if(!await confirmDialog("Disconnect email provider","This disconnects the selected email account from ProspectFlow. You can reconnect it later in Settings.","Disconnect",true))return;await PFapi("email-provider-connections",{action:"disconnect",connection_id:d.pfdisconnect});await PFconnectList();notify("Email provider disconnected.","success")}else if(d.act==="pfadminrefresh"){await PFloadAdmin();if(!PFisAdmin){notify("Administrator access is unavailable for this account.","error");return}render();notify("Admin data refreshed.","success")}else if(d.act==="pflogout"){await PFdb.auth.signOut();PFsession=PFuser=null;S.v="landing";render()}else if(d.act==="pfaddprospect"){await PFaddProspect();notify("Prospect added.","success")}else if(d.act==="pfimportleads"){await PFimportLeads();notify("Selected leads added to Prospects.","success")}else if(d.act==="pfimportleads"){await PFimportLeads();notify("Selected leads added to Prospects.","success")}else if(d.act==="pfnewcampaign")await PFsaveCampaign();else if(d.act==="pfcheckout"){let r=await PFapi("flutterwave-billing",{price_id:S.selectedPrice,currency:PFcurrency});if(!r.checkout_url){notify("Could not open checkout. Try again.","error");return}location.href=r.checkout_url}else if(d.act==="pfconnectprovider"){await PFapi("email-provider-connections",{action:"connect",provider:document.getElementById("pfProvider").value,api_key:document.getElementById("pfApiKey").value.trim(),sender_email:document.getElementById("pfSender").value.trim()});document.getElementById("pfApiKey").value="";document.getElementById("pfProviderMsg").textContent="Provider connected.";await PFconnectList();notify("Email sending provider connected.","success")}else if(d.act==="pfgmail")await PFoauth("gmail");else if(d.act==="pfoutlook")await PFoauth("outlook");else if(d.act==="pfconnectcustom"){let msg=document.getElementById("pfCustomMailMsg");let mailboxUsername=document.getElementById("pfCustomUsername").value.trim();if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(mailboxUsername))throw Error("Mailbox username must be your full email address.");let result=await PFcustomMailRequest({action:"connect",email:document.getElementById("pfCustomEmail").value.trim(),username:mailboxUsername,password:document.getElementById("pfCustomPassword").value,imap_host:document.getElementById("pfImapHost").value.trim(),smtp_host:document.getElementById("pfSmtpHost").value.trim()});PFcustomConnectionId=result.connection?.id||null;document.getElementById("pfCustomPassword").value="";if(msg)msg.textContent="Mailbox connected. Send a test email to verify outgoing delivery.";await PFconnectList();notify("Other Email mailbox connected.","success")}else if(d.act==="pftestcustom"){if(S.v!=="set")return;let to=document.getElementById("pfCustomTestTo")?.value.trim()||"";let subject=document.getElementById("pfCustomTestSubject")?.value.trim()||"";let body=document.getElementById("pfCustomTestBody")?.value.trim()||"";if(!to||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))throw Error("Enter a valid test recipient email address.");if(!subject||!body)throw Error("Enter both a subject and a message.");let mailbox=await PFgetActiveMailbox();if(!mailbox)throw Error("No connected mailbox found. Connect Outlook, Gmail, or IMAP/SMTP in Settings.");let result;if(mailbox.provider==="custom_imap_smtp"){PFcustomConnectionId=mailbox.id;result=await PFcustomMailRequest({action:"send",connection_id:mailbox.id,to,subject,body})}else if(mailbox.provider==="outlook"||mailbox.provider==="gmail"){result=await PFapi("send-test-email",{connection_id:mailbox.id,to,subject,body})}else{throw Error("Test sending is not supported for the selected provider. Connect Outlook, Gmail, or IMAP/SMTP.")}if(result.success===false)throw Error(result.error||"The mail provider did not confirm the test email.");notify(result.message||"Test email sent through your connected mailbox.","success")}else if(d.pfmailSync){let mailbox=await PFgetActiveMailbox();if(!mailbox)throw Error("No connected mailbox found. Connect Outlook, Gmail, or IMAP/SMTP in Settings.");let result=mailbox.provider==="custom_imap_smtp"?await PFcustomMailRequest({action:"sync",connection_id:mailbox.id}):await PFapi("sync-external-inbox",{connection_id:mailbox.id});await PFload();PFnav("inbox");notify(Number(result.synced||0)===0?{title:"No new messages",body:"No recent messages were found in this mailbox."}:"Synced "+Number(result.synced||0)+" messages.",Number(result.synced||0)===0?"info":"success")}else if(d.act==="pfsyncall"){let x=await PFgetActiveMailbox();if(!x){notify("Connect an email mailbox in Settings to start syncing.","info");return}let z=x.provider==="custom_imap_smtp"?await PFcustomMailRequest({action:"sync",connection_id:x.id}):await PFapi("sync-external-inbox",{connection_id:x.id});await PFload();render();notify(Number(z.synced||0)===0?{title:"No new messages",body:"No recent messages were found in this mailbox."}:"Synced "+Number(z.synced||0)+" new messages",Number(z.synced||0)===0?"info":"success")}else if(d.pfstatus){let r=await PFdb.from("prospects").update({status:t.value,updated_at:new Date().toISOString()}).eq("id",d.pfstatus);if(r.error)throw r.error;await PFload();render();notify("Prospect status saved.","success")}else if(d.pfdeletepros){if(await confirmDialog("Hide this prospect","This removes the prospect from your view only. Your saved prospect record and campaign links remain unchanged.","Hide",false)){await PFhideItem("prospect",d.pfdeletepros)}}else if(d.pfpreview)await PFshowCampaignPreview(d.pfpreview);else if(d.pfsend)await PFsend(d.pfsend);else if(d.pfeditcamp)await PFsaveCampaign(d.pfeditcamp);else if(d.pfdelcamp){if(await confirmDialog("Delete this campaign","This deletes the campaign and its linked recipient list. Your saved prospects and sent messages remain.","Delete campaign",true)){let r=await PFdb.from("campaigns").delete().eq("id",d.pfdelcamp);if(r.error)throw r.error;await PFload();render();notify("Campaign deleted.","success")}}else if(d.pfopenmsg){let m=PFmsgs.find(x=>x.id===d.pfopenmsg);if(!m)return;if(m.direction==="inbound"&&m.status==="unread"){let upd=await PFdb.from("inbox_messages").update({status:"read"}).eq("id",m.id);if(upd.error)throw upd.error;m.status="read"}PFshowMessage(m)}else if(d.pfreply){let m=PFmsgs.find(x=>x.id===d.pfreply);if(m)await PFreplyMessage(m)}}catch(x){console.error("ProspectFlow action failed:",x);let message=x&&x.message?String(x.message):"That action could not be completed. Please try again.";let inlineAction=["pfconnectprovider","pfconnectcustom","pftestcustom"].includes(d.act);if(inlineAction){let old=t.parentElement?.querySelector(":scope > .pf-action-error");if(old)old.remove();PFshowActionError(t,message)}else{notify(message,"error")}}});
+document.addEventListener("click",async ev=>{let t=ev.target.closest("[data-go],[data-act],[data-pfdisconnect],[data-plan],[data-cur],[data-th],[data-camp],[data-sc],[data-pffilter],[data-pfstatus],[data-pfdeletepros],[data-pfprice],[data-pfcurrency],[data-pfperiod],[data-pfsend],[data-pfeditcamp],[data-pfdelcamp],[data-pfopenmsg],[data-pfreply],[data-pfcampundo],[data-pfcamp-error],[data-pfsources],[data-pfmail-sync], [data-pfpreview],[data-pfhidelead],[data-pfhide-search],[data-pfhide-msg],[data-pfrestore-search],[data-pfrestore-lead],[data-pfrestore-msg],[data-pfrestore-prospect]");if(!t)return;let d=t.dataset;if(d.pfsources){document.querySelectorAll('input[name="pfSource"]').forEach(x=>x.checked=d.pfsources==="all");return}if(d.sc){document.getElementById(d.sc)?.scrollIntoView({behavior:"smooth"});return}if(d.go){if(d.m)S.mode=d.m;if(d.go==="auth"&&PFsession){await PFcheck()}else if(d.go==="pay"&&!PFuser){S.v="auth";S.mode="up"}else PFnav(d.go);return}if(d.pffilter){S.pf=d.pffilter;render();return}if(d.pfprice){S.selectedPrice=d.pfprice;render();return}if(d.pfcurrency){PFcurrency=d.pfcurrency;render();return}if(d.pfperiod){S.per=+d.pfperiod;render();return}try{if(d.pfhidelead){let lead=PFleads.find(x=>x.id===d.pfhidelead);if(lead)await PFhideItem("lead",await PFleadHideKey(lead))}else if(d.pfhideSearch){await PFhideItem("search",d.pfhideSearch)}else if(d.pfhideMsg){await PFhideItem("message",d.pfhideMsg)}else if(d.pfrestoreSearch){await PFrestoreItem("search",d.pfrestoreSearch)}else if(d.pfrestoreLead){await PFrestoreItem("lead",d.pfrestoreLead)}else if(d.pfrestoreMsg){await PFrestoreItem("message",d.pfrestoreMsg)}else if(d.pfrestoreProspect){await PFrestoreItem("prospect",d.pfrestoreProspect)}else if(d.act==="menu"){S.drawer=!S.drawer;render()}else if(d.act==="pfdisconnect"||d.pfdisconnect){if(!await confirmDialog("Disconnect email provider","This disconnects the selected email account from ProspectFlow. You can reconnect it later in Settings.","Disconnect",true))return;await PFapi("email-provider-connections",{action:"disconnect",connection_id:d.pfdisconnect});await PFconnectList();notify("Email provider disconnected.","success")}else if(d.act==="pfadminrefresh"){await PFloadAdmin();if(!PFisAdmin){notify("Administrator access is unavailable for this account.","error");return}render();notify("Admin data refreshed.","success")}else if(d.act==="pflogout"){await PFdb.auth.signOut();PFsession=PFuser=null;S.v="landing";render()}else if(d.act==="pfaddprospect"){await PFaddProspect();notify("Prospect added.","success")}else if(d.act==="pfimportleads"){await PFimportLeads();notify("Selected leads added to Prospects.","success")}else if(d.act==="pfimportleads"){await PFimportLeads();notify("Selected leads added to Prospects.","success")}else if(d.act==="pfnewcampaign")await PFsaveCampaign();else if(d.act==="pfcheckout"){let r=await PFapi("flutterwave-billing",{price_id:S.selectedPrice,currency:PFcurrency});if(!r.checkout_url){notify("Could not open checkout. Try again.","error");return}location.href=r.checkout_url}else if(d.act==="pfconnectprovider"){await PFapi("email-provider-connections",{action:"connect",provider:document.getElementById("pfProvider").value,api_key:document.getElementById("pfApiKey").value.trim(),sender_email:document.getElementById("pfSender").value.trim()});document.getElementById("pfApiKey").value="";document.getElementById("pfProviderMsg").textContent="Provider connected.";await PFconnectList();notify("Email sending provider connected.","success")}else if(d.act==="pfgmail")await PFoauth("gmail");else if(d.act==="pfoutlook")await PFoauth("outlook");else if(d.act==="pfconnectcustom"){let msg=document.getElementById("pfCustomMailMsg");let mailboxUsername=document.getElementById("pfCustomUsername").value.trim();if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(mailboxUsername))throw Error("Mailbox username must be your full email address.");let result=await PFcustomMailRequest({action:"connect",email:document.getElementById("pfCustomEmail").value.trim(),username:mailboxUsername,password:document.getElementById("pfCustomPassword").value,imap_host:document.getElementById("pfImapHost").value.trim(),smtp_host:document.getElementById("pfSmtpHost").value.trim()});PFcustomConnectionId=result.connection?.id||null;document.getElementById("pfCustomPassword").value="";if(msg)msg.textContent="Mailbox connected. Send a test email to verify outgoing delivery.";await PFconnectList();notify("Other Email mailbox connected.","success")}else if(d.act==="pftestcustom"){if(S.v!=="set")return;let to=document.getElementById("pfCustomTestTo")?.value.trim()||"";let subject=document.getElementById("pfCustomTestSubject")?.value.trim()||"";let body=document.getElementById("pfCustomTestBody")?.value.trim()||"";if(!to||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))throw Error("Enter a valid test recipient email address.");if(!subject||!body)throw Error("Enter both a subject and a message.");let mailbox=await PFgetActiveMailbox();if(!mailbox)throw Error("No connected mailbox found. Connect Outlook, Gmail, or IMAP/SMTP in Settings.");let result;if(mailbox.provider==="custom_imap_smtp"){PFcustomConnectionId=mailbox.id;result=await PFcustomMailRequest({action:"send",connection_id:mailbox.id,to,subject,body})}else if(mailbox.provider==="outlook"||mailbox.provider==="gmail"){result=await PFapi("send-test-email",{connection_id:mailbox.id,to,subject,body})}else{throw Error("Test sending is not supported for the selected provider. Connect Outlook, Gmail, or IMAP/SMTP.")}if(result.success===false)throw Error(result.error||"The mail provider did not confirm the test email.");notify(result.message||"Test email sent through your connected mailbox.","success")}else if(d.pfmailSync){let mailbox=await PFgetActiveMailbox();if(!mailbox)throw Error("No connected mailbox found. Connect Outlook, Gmail, or IMAP/SMTP in Settings.");let result=mailbox.provider==="custom_imap_smtp"?await PFcustomMailRequest({action:"sync",connection_id:mailbox.id}):await PFapi("sync-external-inbox",{connection_id:mailbox.id});await PFload();PFnav("inbox");notify(Number(result.synced||0)===0?{title:"No new messages",body:"No recent messages were found in this mailbox."}:"Synced "+Number(result.synced||0)+" messages.",Number(result.synced||0)===0?"info":"success")}else if(d.act==="pfsyncall"){let x=await PFgetActiveMailbox();if(!x){notify("Connect an email mailbox in Settings to start syncing.","info");return}let z=x.provider==="custom_imap_smtp"?await PFcustomMailRequest({action:"sync",connection_id:x.id}):await PFapi("sync-external-inbox",{connection_id:x.id});await PFload();render();notify(Number(z.synced||0)===0?{title:"No new messages",body:"No recent messages were found in this mailbox."}:"Synced "+Number(z.synced||0)+" new messages",Number(z.synced||0)===0?"info":"success")}else if(d.pfstatus){let r=await PFdb.from("prospects").update({status:t.value,updated_at:new Date().toISOString()}).eq("id",d.pfstatus);if(r.error)throw r.error;await PFload();render();notify("Prospect status saved.","success")}else if(d.pfdeletepros){if(await confirmDialog("Hide this prospect","This removes the prospect from your view only. Your saved prospect record and campaign links remain unchanged.","Hide",false)){await PFhideItem("prospect",d.pfdeletepros)}}else if(d.pfpreview)await PFshowCampaignPreview(d.pfpreview);else if(d.pfsend)await PFsend(d.pfsend);else if(d.pfeditcamp)await PFsaveCampaign(d.pfeditcamp);else if(d.pfcampundo)await PFundoCampaignDelete();else if(d.pfcampError)await PFcampaignErrorAction(d.pfcampError);else if(d.pfdelcamp)await PFdeleteCampaign(d.pfdelcamp)else if(d.pfopenmsg){let m=PFmsgs.find(x=>x.id===d.pfopenmsg);if(!m)return;if(m.direction==="inbound"&&m.status==="unread"){let upd=await PFdb.from("inbox_messages").update({status:"read"}).eq("id",m.id);if(upd.error)throw upd.error;m.status="read"}PFshowMessage(m)}else if(d.pfreply){let m=PFmsgs.find(x=>x.id===d.pfreply);if(m)await PFreplyMessage(m)}}catch(x){console.error("ProspectFlow action failed:",x);let message=x&&x.message?String(x.message):"That action could not be completed. Please try again.";let inlineAction=["pfconnectprovider","pfconnectcustom","pftestcustom"].includes(d.act);if(inlineAction){let old=t.parentElement?.querySelector(":scope > .pf-action-error");if(old)old.remove();PFshowActionError(t,message)}else{notify(message,"error")}}});
 
 var V={landing:landing2,auth:PFauth,pay:PFpay,dash:PFdash,finder:PFfinder,pros:PFprosView,camps:PFcampaigns,inbox:PFinbox,stats:PFstats,set:PFsettings,admin:PFadminView};
 S.pros=[];S.camps=[];S.ths=[];
