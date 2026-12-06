@@ -284,7 +284,7 @@ td::before{content:attr(data-label);color:var(--mu);font-weight:400;font-size:13
  .pf-head-actions>.btn{height:42px;min-height:42px;flex:1;padding:0 12px;white-space:nowrap}
  .pf-head-icon{height:42px;width:42px;min-width:42px;border:1px solid #6a4931;border-radius:11px;background:transparent;color:#F97316;display:grid;place-items:center}
  .pf-head-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
- .pf-head-periods{display:flex;gap:7px;margin-top:5px}
+ .pf-head-periods{display:flex;gap:7px;margin:10px 14px 0}
  .pf-head-periods button{height:32px;min-width:54px;padding:0 13px;border:1px solid #514943;border-radius:999px;background:transparent;color:#bdb5ae;font-size:12px}
  .pf-head-periods button.on{background:#F97316;border-color:#F97316;color:#1a1005;font-weight:700}
  .top{display:none!important}
@@ -746,7 +746,7 @@ function PFmobileWorkspaceHead(title){
  else if(title==="Inbox"){action='<button class="btn" data-act="pfsyncall">Sync inbox</button>'}
  var periods=title==="Overview"?'<div class="pf-head-periods"><button data-pfperiod="7" class="'+((S.per||30)===7?"on":"")+'">7d</button><button data-pfperiod="30" class="'+((S.per||30)===30?"on":"")+'">30d</button><button data-pfperiod="90" class="'+((S.per||30)===90?"on":"")+'">90d</button></div>':"";
  var safeTitle=String(title).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]});
- return '<section class="pf-mobile-page-head"><div class="pf-head-eyebrow">'+(title==="Lead Finder"?"FIND LEADS":title==="Prospects"?"YOUR LEADS":title==="Campaigns"?"CAMPAIGNS":title==="Inbox"?"YOUR INBOX":"YOUR WORKSPACE")+'</div><div class="pf-head-title">'+safeTitle+'</div><div class="pf-head-summary">'+summary+'</div>'+(action?'<div class="pf-head-actions">'+action+secondary+'</div>':"")+periods+'</section>';
+ return '<section class="pf-mobile-page-head"><div class="pf-head-eyebrow">'+(title==="Lead Finder"?"FIND LEADS":title==="Prospects"?"YOUR LEADS":title==="Campaigns"?"CAMPAIGNS":title==="Inbox"?"YOUR INBOX":"YOUR WORKSPACE")+'</div><div class="pf-head-title">'+safeTitle+'</div><div class="pf-head-summary">'+summary+'</div>'+(action?'<div class="pf-head-actions">'+action+secondary+'</div>':"")+'</section>'+periods;
 }
 shell=function(t,a,b){
  var html=PFshellBase(t,a,b).replaceAll('data-go="landing">Sign out','data-act="pflogout">Sign out');
