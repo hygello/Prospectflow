@@ -794,11 +794,14 @@ async function PFsend(id){
   if(!mailbox)throw Object.assign(new Error("No mailbox is linked to this campaign. Choose one in Send from or connect a mailbox in Settings."),{action:"settings"});
   const chosenMailbox=mailbox;
   const recipients=await PFgetCampaignRecipients(id);
-  const eligible=recipients.filter(x=>x.link.status!=="failed"&&x.lead.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.lead.email));
-  if(!eligible.length)throw Object.assign(new Error("No contacts have a valid email. Edit this campaign and select contacts with valid email addresses."),{action:"edit"});
+  const validEmailRecipients=recipients.filter(x=>x.lead.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.lead.email));
+  if(!validEmailRecipients.length)throw Object.assign(new Error("No contacts have a valid email. Edit this campaign and select contacts with valid email addresses."),{action:"edit"});
+  const eligible=validEmailRecipients.filter(x=>x.link.status!=="failed");
+  if(!eligible.length)throw Object.assign(new Error("No personalized messages are ready for these contacts. Review or edit the campaign before sending."),{action:"edit"});
+  if(eligible.some(x=>!x.link.personalized_subject||!x.link.personalized_body))throw Object.assign(new Error("A personalized email is not ready. Review the campaign preview and edit the campaign before sending."),{action:"edit"});
   const unresolved=eligible.find(x=>{
-   const subject=PFrenderCampaignText(x.link.personalized_subject||c.subject,x.lead);
-   const body=PFrenderCampaignText(x.link.personalized_body||c.body,x.lead);
+   const subject=PFrenderCampaignText(x.link.personalized_subject,x.lead);
+   const body=PFrenderCampaignText(x.link.personalized_body,x.lead);
    return /\{\{[^}]*\}\}/.test(subject+" "+body)||!subject.trim()||!body.trim();
   });
   if(unresolved)throw Object.assign(new Error("A message still has an unfinished personalization field. Preview or edit the campaign before sending."),{action:"edit"});
