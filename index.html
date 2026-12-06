@@ -555,6 +555,7 @@ function PFmsg(v){return '<div class="mu" style="padding:16px 0">'+PFesc(v)+'</d
 function PFstat(label,value,detail){return stat(PFesc(label),String(value),PFesc(detail||"From your workspace"))}
 async function PFapi(path,payload){let r;try{r=await fetch(PF_URL+"/functions/v1/"+path,{method:"POST",mode:"cors",cache:"no-store",headers:{apikey:PF_KEY,Authorization:"Bearer "+PFsession.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}catch(err){throw Error("Could not reach the email connection service. Check your connection and try again.")}let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||d.message||("Request failed ("+r.status+")"));return d}
 async function PFload(){
+ try{await PFapi("sync-external-inbox",{action:"redecode"})}catch(err){console.warn("Inbox message re-decoding deferred:",err)}
  const [p,c,m,a,h,cp,jobs,sentEvents]=await Promise.all([
   PFdb.from("prospects").select("*").order("created_at",{ascending:false}),
   PFdb.from("campaigns").select("*").order("created_at",{ascending:false}),
@@ -627,6 +628,9 @@ function PFdisplayMessageText(m,value){
  const company=String(prospect.company_name||prospect.company||"your team").trim()||"your team";
  return String(value==null?"":value).replace(/\\{\\{\\s*company\\s*\\}\\}/gi,company);
 }
+function PFsafeMessageHtml(value){
+ return String(value||"").replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,"").replace(/<(iframe|object|embed|form|base|meta|link)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,"").replace(/<(iframe|object|embed|form|base|meta|link)\b[^>]*\/?>/gi,"").replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,"").replace(/(href|src)\s*=\s*(["'])\s*javascript:[\s\S]*?\2/gi,'$1="#"').replace(/<img\b[^>]*>/gi,"");
+}
 function PFshowMessage(m){
  const old=document.getElementById("pfMessageDialog");if(old)old.remove();
  const from=m.direction==="inbound"?(m.from_email||"Unknown sender"):(m.from_email||"Your mailbox");
@@ -640,7 +644,8 @@ function PFshowMessage(m){
  const panel=document.createElement("section");panel.id="pfMessageDialog";panel.className="pf-message-panel";
  panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-label","Message");
  const reply=m.direction==="inbound"&&m.connection_id?'<button class="btn pf-message-reply" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"";
- panel.innerHTML='<header class="pf-message-head"><button type="button" class="pf-message-back" aria-label="Back to inbox">←</button><h2>Message</h2></header><div class="pf-message-content"><h3 class="pf-message-subject">'+PFesc(subject)+'</h3><div class="pf-message-meta"><div>From: '+PFesc(from)+'</div><div>To: '+PFesc(to)+'</div><div>Date: '+PFesc(PFdate(m.received_at||m.created_at))+'</div></div><hr class="pf-message-divider"><div class="pf-message-body">'+PFesc(body)+'</div><div class="pf-message-unsubscribe">'+PFesc(unsubscribe)+'</div><div class="pf-message-actions"><button type="button" class="btn g pf-message-close">Close</button>'+reply+'</div></div>';
+ const htmlView=m.html_body?'<div class="pf-message-html-label">HTML email</div><iframe title="Email content" sandbox="" referrerpolicy="no-referrer" style="width:100%;min-height:420px;border:1px solid var(--bd);border-radius:12px;background:#fff" srcdoc="'+PFesc(PFsafeMessageHtml(m.html_body))+'"></iframe>':'<div class="pf-message-body">'+PFesc(body)+'</div>';
+ panel.innerHTML='<header class="pf-message-head"><button type="button" class="pf-message-back" aria-label="Back to inbox">←</button><h2>Message</h2></header><div class="pf-message-content"><h3 class="pf-message-subject">'+PFesc(subject)+'</h3><div class="pf-message-meta"><div>From: '+PFesc(from)+'</div><div>To: '+PFesc(to)+'</div><div>Date: '+PFesc(PFdate(m.received_at||m.created_at))+'</div></div><hr class="pf-message-divider">'+htmlView+'<div class="pf-message-unsubscribe">'+PFesc(unsubscribe)+'</div><div class="pf-message-actions"><button type="button" class="btn g pf-message-close">Close</button>'+reply+'</div></div>';
  document.body.appendChild(panel);
  const previousBodyOverflow=document.body.style.overflow,previousHtmlOverflow=document.documentElement.style.overflow;document.body.dataset.pfPreviousOverflow=previousBodyOverflow;document.documentElement.dataset.pfPreviousOverflow=previousHtmlOverflow;document.body.style.overflow="hidden";document.documentElement.style.overflow="hidden";
  const restore=()=>{document.body.style.overflow=document.body.dataset.pfPreviousOverflow||"";document.documentElement.style.overflow=document.documentElement.dataset.pfPreviousOverflow||"";delete document.body.dataset.pfPreviousOverflow;delete document.documentElement.dataset.pfPreviousOverflow;panel.remove()};
