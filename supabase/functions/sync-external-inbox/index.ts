@@ -29,7 +29,7 @@ Deno.serve(async(req:Request)=>{
  let connectionId="";
  try{
   const b=await req.json();connectionId=String(b.connection_id||"");const mode=String(b.mode||"incremental");
-  const {data:conn,error:ce}=await db.from("email_connections").select("id,provider,account_email,status,last_synced_at").eq("id",connectionId).eq("user_id",uid).single();
+  const {data:conn,error:ce}=await db.from("email_connections").select("id,provider,account_email,status,last_synced_at,pipeline_backfilled_at").eq("id",connectionId).eq("user_id",uid).single();
   if(ce||!conn)return out(404,{error:"Mailbox connection not found."});
   if(!["gmail","outlook"].includes(conn.provider))return out(400,{error:"Choose a Gmail or Outlook mailbox."});
   const {data:secretCipher,error:se}=await db.rpc("read_email_provider_secret",{p_connection_id:connectionId,p_user_id:uid});
@@ -70,7 +70,7 @@ Deno.serve(async(req:Request)=>{
    const encrypted=await crypt(JSON.stringify(tokens),root,"encrypt"),{error:save}=await db.rpc("store_email_provider_secret",{p_connection_id:connectionId,p_user_id:uid,p_secret_ciphertext:encrypted});
    if(save)throw save;
   }
-  const after=mode==="last30"?new Date(Date.now()-30*86400000):(conn.last_synced_at?new Date(new Date(conn.last_synced_at).getTime()-86400000):null);
+  const after=mode==="last30"||!conn.pipeline_backfilled_at?new Date(Date.now()-30*86400000):(conn.last_synced_at?new Date(new Date(conn.last_synced_at).getTime()-86400000):null);
   let items:any[]=[];
   if(conn.provider==="outlook"){
    const folders=[{id:"inbox",label:"Inbox",junk:false},{id:"junkemail",label:"Junk / Spam",junk:true}];
@@ -115,7 +115,7 @@ Deno.serve(async(req:Request)=>{
   ]);
   if(prospectsResult.error)throw prospectsResult.error;if(eventsResult.error)throw eventsResult.error;if(hiddenResult.error)throw hiddenResult.error;
   const prospectByEmail=new Map<string,any>();for(const p of prospectsResult.data||[])if(p.email)prospectByEmail.set(String(p.email).trim().toLowerCase(),p);
-  const stageReplied=async(prospect:any)=>{if(!prospect)return;const st=String(prospect.status||"").trim().toLowerCase();if(st==="new"||st==="contacted"){const {error}=await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",prospect.id).eq("user_id",uid).in("status",["new","contacted","New","Contacted"]);if(error)throw error;prospect.status="replied";}};
+  const stageReplied=async(prospect:any)=>{if(!prospect)return;const st=String(prospect.status||"").trim().toLowerCase();if(st==="new"||st==="contacted"){const {error}=await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",prospect.id).eq("user_id",uid).eq("status",prospect.status);if(error)throw error;prospect.status="replied";}};
   const jobsIds=[...new Set((eventsResult.data||[]).map((x:any)=>x.job_id).filter(Boolean))];
   const jobsResult=jobsIds.length?await db.from("email_campaign_jobs").select("id,campaign_id").eq("user_id",uid).in("id",jobsIds):{data:[],error:null};
   if(jobsResult.error)throw jobsResult.error;
@@ -151,7 +151,7 @@ Deno.serve(async(req:Request)=>{
    if(insertError){if(insertError.code==="23505"){skippedDuplicate++;continue}throw insertError}
    added++;if(prospectId){matched++;const matchedProspect=(prospectsResult.data||[]).find((x:any)=>x.id===prospectId);await stageReplied(matchedProspect)}else unmatched++;
   }
-  await db.from("email_connections").update({last_synced_at:new Date().toISOString(),last_error:null}).eq("id",connectionId).eq("user_id",uid);
+  await db.from("email_connections").update({last_synced_at:new Date().toISOString(),pipeline_backfilled_at:conn.pipeline_backfilled_at||new Date().toISOString(),last_error:null}).eq("id",connectionId).eq("user_id",uid);
   return out(200,{success:true,provider:conn.provider,mailbox:conn.account_email,mode,folders:conn.provider==="outlook"?["Inbox (Focused + Other)","Junk / Spam"]:["Inbox","Spam / Junk","Trash"],found:items.length,scanned:items.length,new:added,synced:added,skipped:{hidden_by_you:skippedHidden,sent_by_you:skippedSent,duplicates:skippedDuplicate},matched,unmatched});
  }catch(e){
   const message=e instanceof Error?e.message:"Mailbox synchronization failed.";
