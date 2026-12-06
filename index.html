@@ -549,7 +549,19 @@ var PF_URL="https://skwpjtbqanhfngvoniqh.supabase.co",PF_KEY="sb_publishable_UXB
 var PFdb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(PF_URL,PF_KEY):null,PFuser=null,PFsession=null,PFpros=[],PFcamps=[],PFmsgs=[],PFacts=[],PFleads=[],PFsearches=[],PFhiddenItems=[],PFhiddenLeadRecords=[],PFhiddenSearchRecords=[],PFhiddenMessageRecords=[],PFautomatedHiddenRecords=[],PFshowAutoHidden=false,PFhiddenProspectRecords=[],PFprices=[],PFjobs={},PFcurrency="NGN",PFadminData=null,PFisAdmin=false;
 var PFcampaignErrors={},PFconnectedMailboxes=[],PFcampaignLinks={},PFcampaignJobRows=[],PFcampaignUndo=null,PFcampaignUndoTimer=null,PFsentProspectIds=new Set(),PFsentEvents=[],PFactiveInboxView="inbox",PFselectInboxMode=false,PFselectedMessageIds=new Set();
 S.pros=[];S.camps=[];S.ths=[];S.active=false;S.pf="All";S.per=30;
-function PFesc(v){return e(v==null?"":String(v))}
+function PFplainText(v,fallback){
+ if(v==null)return fallback||"";
+ if(typeof v==="string"||typeof v==="number"||typeof v==="boolean"){var s=String(v).trim();return !s||s==="[object Object]"?(fallback||""):s}
+ if(Array.isArray(v))return v.map(x=>PFplainText(x,"")).filter(Boolean).join(", ")||(fallback||"");
+ if(typeof v==="object"){var x=v.text??v.value??v.formatted??v.address??v.email??v.name??v.displayName??v.label;return x==null?(fallback||""):PFplainText(x,fallback)}
+ return fallback||"";
+}
+function PFmessageSubject(m){return PFplainText(m&&m.subject,"(No subject)")}
+function PFsenderText(v,fallback){
+ if(v&&typeof v==="object"){var name=PFplainText(v.name||v.displayName,""),address=PFplainText(v.address||v.email,"");return address?(name?name+" <"+address+">":address):(name||fallback||"Unknown sender")}
+ return PFplainText(v,fallback||"Unknown sender");
+}
+function PFesc(v){return e(PFplainText(v,""))}
 function PFdate(v){return v?new Date(v).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"—"}
 function PFmsg(v){return '<div class="mu" style="padding:16px 0">'+PFesc(v)+'</div>'}
 function PFstat(label,value,detail){return stat(PFesc(label),String(value),PFesc(detail||"From your workspace"))}
@@ -626,16 +638,16 @@ function PFdash(){
 function PFdisplayMessageText(m,value){
  const prospect=PFmessageProspect(m)||{};
  const company=String(prospect.company_name||prospect.company||"your team").trim()||"your team";
- return String(value==null?"":value).replace(/\\{\\{\\s*company\\s*\\}\\}/gi,company);
+ return PFplainText(value,"(No subject)").replace(/\\{\\{\\s*company\\s*\\}\\}/gi,company);
 }
 function PFsafeMessageHtml(value){
  return String(value||"").replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,"").replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi,"").replace(/<(iframe|object|embed|form|base|meta|link)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,"").replace(/<(iframe|object|embed|form|base|meta|link)\b[^>]*\/?>/gi,"").replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,"").replace(/\s+style\s*=\s*(?:"[^"]*"|'[^']*')/gi,"").replace(/(href|src)\s*=\s*(["'])\s*javascript:[\s\S]*?\2/gi,'$1="#"').replace(/<img\b[^>]*>/gi,"");
 }
 function PFshowMessage(m){
  const old=document.getElementById("pfMessageDialog");if(old)old.remove();
- const from=m.direction==="inbound"?(m.from_email||"Unknown sender"):(m.from_email||"Your mailbox");
- const to=m.direction==="inbound"?(m.to_email||"Your mailbox"):(m.to_email||"Unknown recipient");
- const subject=PFdisplayMessageText(m,m.subject||"No subject");
+ const from=PFsenderText(m.from_email,"Unknown sender");
+ const to=PFsenderText(m.to_email,"Unknown recipient");
+ const subject=PFdisplayMessageText(m,PFmessageSubject(m));
  const rawBody=PFmessageText(m,"No message body was provided.");
  const cleanBody=PFdisplayMessageText(m,rawBody);
  const unsubMatch=cleanBody.match(/(?:^|\\n)\\s*(unsubscribe[^\\n]*|to stop receiving[^\\n]*|manage your preferences[^\\n]*)/i);
@@ -643,9 +655,9 @@ function PFshowMessage(m){
  const unsubscribe=unsubMatch?unsubMatch[1].trim():"";
  const panel=document.createElement("section");panel.id="pfMessageDialog";panel.className="pf-message-panel";
  panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-label","Message");
- const reply=m.direction==="inbound"&&m.connection_id?'<button class="btn pf-message-reply" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"";
+ const deleteButton='<button type="button" class="btn" data-pfdelete-message="'+PFesc(m.id)+'">Delete permanently</button>';\n const reply=m.direction==="inbound"&&m.connection_id?'<button class="btn pf-message-reply" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"";
  const htmlView=m.html_body?'<div class="pf-message-html-label">HTML email</div><iframe title="Email content" sandbox="" referrerpolicy="no-referrer" style="width:100%;min-height:420px;border:1px solid var(--bd);border-radius:12px;background:#fff" srcdoc="'+PFesc(PFsafeMessageHtml(m.html_body))+'"></iframe>':'<div class="pf-message-body">'+PFesc(body)+'</div>';
- panel.innerHTML='<header class="pf-message-head"><button type="button" class="pf-message-back" aria-label="Back to inbox">←</button><h2>Message</h2></header><div class="pf-message-content"><h3 class="pf-message-subject">'+PFesc(subject)+'</h3><div class="pf-message-meta"><div>From: '+PFesc(from)+'</div><div>To: '+PFesc(to)+'</div><div>Date: '+PFesc(PFdate(m.received_at||m.created_at))+'</div></div><hr class="pf-message-divider">'+htmlView+'<div class="pf-message-unsubscribe">'+PFesc(unsubscribe)+'</div><div class="pf-message-actions"><button type="button" class="btn g pf-message-close">Close</button>'+reply+'</div></div>';
+ panel.innerHTML='<header class="pf-message-head"><button type="button" class="pf-message-back" aria-label="Back to inbox">←</button><h2>Message</h2></header><div class="pf-message-content"><h3 class="pf-message-subject">'+PFesc(subject)+'</h3><div class="pf-message-meta"><div>From: '+PFesc(from)+'</div><div>To: '+PFesc(to)+'</div><div>Date: '+PFesc(PFdate(m.received_at||m.created_at))+'</div></div><hr class="pf-message-divider">'+htmlView+'<div class="pf-message-unsubscribe">'+PFesc(unsubscribe)+'</div><div class="pf-message-actions"><button type="button" class="btn g pf-message-close">Close</button>'+reply+deleteButton+'</div></div>';
  document.body.appendChild(panel);
  const previousBodyOverflow=document.body.style.overflow,previousHtmlOverflow=document.documentElement.style.overflow;document.body.dataset.pfPreviousOverflow=previousBodyOverflow;document.documentElement.dataset.pfPreviousOverflow=previousHtmlOverflow;document.body.style.overflow="hidden";document.documentElement.style.overflow="hidden";
  const restore=()=>{document.body.style.overflow=document.body.dataset.pfPreviousOverflow||"";document.documentElement.style.overflow=document.documentElement.dataset.pfPreviousOverflow||"";delete document.body.dataset.pfPreviousOverflow;delete document.documentElement.dataset.pfPreviousOverflow;panel.remove()};
@@ -682,7 +694,7 @@ async function PFreplyMessage(m){
  if(!m||m.direction!=="inbound"||!m.connection_id)throw Error("This message cannot be replied to from a connected mailbox.");
  const recipient=String(m.from_email||"").trim();
  if(!recipient||!/^\\S+@\\S+\\.\\S+$/.test(recipient))throw Error("The original sender address is missing or invalid.");
- const subject="Re: "+String(m.subject||"").replace(/[\\r\\n]/g," ").replace(/^Re:\\s*/i,"");
+ const subject="Re: "+PFmessageSubject(m).replace(/[\\r\\n]/g," ").replace(/^Re:\\s*/i,"");
  const body=await promptDialog("Reply to "+recipient,"Your reply","Write your reply here…","","Send reply",true);
  if(body===null)return;
  if(!String(body).trim())throw Error("Enter a message before sending your reply.");
