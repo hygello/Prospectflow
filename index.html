@@ -615,11 +615,11 @@ function PFmsg(v){return '<div class="mu" style="padding:16px 0">'+PFesc(v)+'</d
 function PFstat(label,value,detail){return stat(PFesc(label),String(value),PFesc(detail||"From your workspace"))}
 async function PFsearchProviderStatus(){
  const el=document.getElementById("pfSearchProviders");if(!el)return;
- el.textContent="Checking Tavily and Exa securely…";
+ el.textContent="Checking Tavily, Exa and AI securely…";
  try{
   const d=await PFapi("lead-finder",{action:"provider_status"});
   const p=d.providers||{};
-  [["Tavily",p.tavily],["Exa",p.exa]].forEach(([name,v])=>{
+  [["Tavily",p.tavily],["Exa",p.exa],["AI model",d.ai]].forEach(([name,v])=>{
    const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--bd)";
    const label=document.createElement("b");label.textContent=name+":";
    const value=document.createElement("span");value.textContent=v?.status==="working"?"working":"not working";
