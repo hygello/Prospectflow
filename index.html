@@ -654,14 +654,17 @@ function PFproviderLabel(provider){
 }
 async function PFgetActiveMailbox(preferredId,includeAll){
  const r=await PFapi("email-provider-connections",{action:"list"});
- const list=(r.connections||[]).filter(x=>x.status==="connected"&&["outlook","gmail","custom_imap_smtp","resend","brevo"].includes(x.provider));
+ const all=r.connections||[];
+ const list=all.filter(x=>x.status==="connected"&&["outlook","gmail","custom_imap_smtp","resend","brevo"].includes(x.provider));
+ const reauth=(preferredId?all.find(x=>x.id===preferredId&&x.status==="needs_reauth"):null)||all.find(x=>x.status==="needs_reauth"&&["outlook","gmail","custom_imap_smtp","resend","brevo"].includes(x.provider))||null;
  list.sort((a,b)=>{
   const rank={outlook:0,gmail:1,custom_imap_smtp:2,resend:3,brevo:4};
   return (rank[a.provider]??9)-(rank[b.provider]??9)||String(b.created_at||"").localeCompare(String(a.created_at||""));
  });
  PFconnectedMailboxes=list;
- const mailbox=list.find(x=>x.id===preferredId)||list[0]||null;
- return includeAll?{mailbox,connections:list}:mailbox;
+ const preferredNeedsReauth=!!(preferredId&&reauth&&reauth.id===preferredId);
+ const mailbox=list.find(x=>x.id===preferredId)||(preferredNeedsReauth?null:list[0])||null;
+ return includeAll?{mailbox,connections:list,reauth}:mailbox;
 }
 function PFcleanBusinessName(raw,website){
  const generic=/^(about( us)?|contact( us)?|home|homepage|welcome|services?|products?|shop|blog|faq)$/i;
@@ -744,7 +747,7 @@ async function PFpersistCampaign(id,name,subject,body,chosen,connectionId){
 }
 async function PFsaveCampaign(id){
  const old=id?PFcamps.find(x=>x.id===id):null;
- const {mailbox,connections}=await PFgetActiveMailbox(old?.connection_id,true);
+ const {mailbox,connections,reauth}=await PFgetActiveMailbox(old?.connection_id,true);
  let linkedIds=new Set((PFcampaignLinks[id]||[]).map(x=>x.prospect_id));
  if(id&&!PFcampaignLinks[id]){
   const q=await PFdb.from("campaign_prospects").select("prospect_id").eq("campaign_id",id).eq("user_id",PFuser.id);
@@ -759,7 +762,7 @@ async function PFsaveCampaign(id){
   '<label>Campaign name<input class="in" id="pfCampName" maxlength="100" value="'+PFesc(old?.name||"")+'" placeholder="e.g. Owerri cake shops"></label>'+
   '<label>Email subject<input class="in" id="pfCampSubject" maxlength="180" value="'+PFesc(editorSubject)+'" placeholder="Write an email subject"></label>'+
   '<label>Message context<textarea class="in" id="pfCampBody" rows="4" placeholder="Describe what you offer or want to discuss">'+PFesc(editorBody)+'</textarea></label>'+
-  '<label>Send from<select class="in" id="pfCampMailbox">'+(connections.length?connections.map(x=>'<option value="'+PFesc(x.id)+'" '+(x.id===(old?.connection_id||mailbox?.id)?"selected":"")+'>'+PFesc(PFproviderLabel(x.provider)+(x.account_email?" · "+x.account_email:""))+'</option>').join(""):'<option value="">No connected mailbox — connect in Settings</option>')+'</select></label>'+
+  '<label>Send from<select class="in" id="pfCampMailbox">'+(connections.length?connections.map(x=>'<option value="'+PFesc(x.id)+'" '+(x.id===(old?.connection_id||mailbox?.id)?"selected":"")+'>'+PFesc(PFproviderLabel(x.provider)+(x.account_email?" · "+x.account_email:""))+'</option>').join(""):'<option value="">No connected mailbox — '+PFesc(reauth?PFproviderLabel(reauth.provider)+" needs reconnection":"connect in Settings")+'</option>')+'</select></label>'+
   (!connections.length?'<button type="button" class="btn g" data-camp-settings="1">Connect a mailbox in Settings</button>':'')+
   '<label>Contacts <span class="mu">Select the prospects to include</span><div class="pf-camp-lead-list">'+PFpros.map(p=>'<label class="pf-camp-lead-option"><input type="checkbox" class="pf-camp-lead-check" value="'+PFesc(p.id)+'" '+(linkedIds.has(p.id)?"checked":"")+'><span><b>'+PFesc(PFcleanBusinessName(p.company_name,p.website)||"Business")+'</b><small>'+PFesc(p.email||"No email address")+'</small></span></label>').join("")+'</div></label>'+
   '<div class="pf-camp-form-error" id="pfCampFormError"></div>';
@@ -790,8 +793,8 @@ async function PFsend(id){
   const c=PFcamps.find(x=>x.id===id);
   if(!c)throw Error("Campaign not found. Refresh the page and try again.");
   if(!c.subject||!c.body)throw Object.assign(new Error("Add an email subject and message before sending."),{action:"edit"});
-  const {mailbox,connections}=await PFgetActiveMailbox(c.connection_id,true);
-  if(!mailbox)throw Object.assign(new Error("No mailbox is linked to this campaign. Choose one in Send from or connect a mailbox in Settings."),{action:"settings"});
+  const {mailbox,reauth}=await PFgetActiveMailbox(c.connection_id,true);
+  if(!mailbox){if(reauth)throw Object.assign(new Error(PFproviderLabel(reauth.provider)+" login expired. Reconnect it in Settings."),{action:"settings"});throw Object.assign(new Error("No mailbox is linked to this campaign. Choose one in Send from or connect a mailbox in Settings."),{action:"settings"})}
   const chosenMailbox=mailbox;
   const recipients=await PFgetCampaignRecipients(id);
   const validEmailRecipients=recipients.filter(x=>x.lead.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.lead.email));
