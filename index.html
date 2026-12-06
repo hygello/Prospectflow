@@ -270,6 +270,54 @@ td::before{content:attr(data-label);color:var(--mu);font-weight:400;font-size:13
 .pf-chart-wrap{position:relative}.pf-chart-tooltip{position:absolute;z-index:5;transform:translate(-50%,-115%);padding:7px 10px;border:1px solid #3a3a40;border-radius:8px;background:#19191b;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none}.pf-chart-wrap svg text{font-family:Inter,system-ui,sans-serif}
 .pf-chart-wrap svg circle[tabindex]{cursor:pointer;outline:none}
 .pf-chart-wrap svg circle[tabindex]:focus{stroke:#fff;stroke-width:3}
+
+/* Unslop by Damir Sokolovsky (@heydamir), CC BY 4.0
+   https://github.com/heydamir/unslop
+   Product direction: precise, grounded prospect research and email outreach.
+   Preserve ProspectFlow features, section order, data and navigation. */
+:root{
+ --bg:#141415;--sf:#19191b;--sf2:#0f0f10;--bd:rgba(237,237,237,.09);
+ --tx:#ededed;--mu:#a1a1a6;--ac:#F97316;--ak:#1a1005;
+ --a2:#232325;--ok:#4cc38a;--okb:#17271f;
+}
+body{background:var(--bg)!important;color:var(--tx)}
+h1,h2,h3,.sg{font-weight:500}
+.card,.plan,.pf-modal,.pf-dialog{background:var(--sf)!important;border-color:var(--bd);box-shadow:none}
+.card{border-radius:14px}
+.btn,.in,.nv,.th,.pf-source-pill,.pf-source-chip,.pf-pill-search{border-radius:9px}
+.btn{font-weight:500;transition:background-color 160ms,color 160ms,border-color 160ms}
+.btn:hover{filter:none}
+.btn.g{border-color:var(--bd);background:var(--sf);color:var(--tx)}
+.in{background:var(--sf);border-color:var(--bd)}
+.bd{border-radius:6px;background:var(--a2);color:var(--mu);font-weight:500}
+.bd.ok{background:#17271f;color:#8bd6aa}
+.bd.wn{background:var(--a2);color:#f5a46d}
+.bd.in2{background:var(--a2);color:var(--mu)}
+.nv{font-weight:400;border-radius:9px}
+.nv.on,.th.on,.plan.on{background:var(--a2);color:var(--tx);border-color:var(--bd)}
+.top,.lnav{background:var(--sf2);backdrop-filter:none;-webkit-backdrop-filter:none}
+body{background-image:none!important}
+.orb,#net,.chip{display:none!important}
+.card{background-image:none!important;transition:border-color 160ms,background-color 160ms}
+.grid>.card:hover{transform:none;border-color:var(--bd)}
+.mock{box-shadow:none!important;animation:none!important;transform:none!important}
+.marq>div{animation:none!important;width:100%;white-space:normal;justify-content:center;flex-wrap:wrap;gap:8px 20px;font:400 14px/20px Inter,system-ui,sans-serif;color:var(--mu)}
+.reveal{opacity:1;transform:none;transition:none}
+.mrow{opacity:1;animation:none}
+.kw{transform:none;animation:none}
+.cur::after{animation:none}
+.chap .n{font:500 16px/20px 'Space Grotesk',sans-serif;color:var(--mu);-webkit-text-stroke:0;letter-spacing:0}
+.pf-source-pill,.pf-source-chip{border-radius:9px}
+.pf-source-pill:has(input:checked),.pf-source-chip:has(input:checked){background:var(--a2);border-color:var(--ac);color:var(--tx)}
+.pf-pill-group-label{font-size:12px;letter-spacing:0;font-weight:500;color:var(--mu)}
+.pf-pill-count{color:var(--mu);font-weight:500}
+.pf-notice,.pf-dialog,.pf-modal{box-shadow:none}
+.pf-modal-backdrop,.pf-dialog-backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+table th{font-weight:500}
+.stat,.sg,[data-tabular],.pf-camp-metrics b{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -329,7 +377,7 @@ function stats(){var b=[60,110,90,160,130,70,40],d=["Mon","Tue","Wed","Thu","Fri
 function set(){return shell("Settings","",'<div class="grid g2"><div class="card" style="display:flex;flex-direction:column;gap:14px"><h2 style="font-size:20px">Profile</h2><label>Name<input class="in" placeholder="Your name"></label><label>Email<input class="in" placeholder="you@company.com"></label></div><div class="card" style="display:flex;flex-direction:column;gap:14px"><h2 style="font-size:20px">Message defaults</h2><label>Company<input class="in" placeholder="Your company"></label><label>What you offer<input class="in" placeholder="One line"></label></div><div class="card"><h2 style="font-size:20px;margin-bottom:10px">Plan and billing</h2><p class="mu">'+(S.active?"Active: "+DUR[S.plan]+".":"No active plan.")+'</p><button class="btn f" data-go="pay">'+(S.active?"Change plan":"Choose a plan")+'</button></div></div>')}
 function landing2(){
 var ni=["Real estate","Marketing agencies","Sales teams","Freelancers","Consultants","Creators","Entrepreneurs"];
-var mq=ni.concat(ni).map(function(n){return '<span>'+n+' <span style="color:var(--ac)">✦</span></span>'}).join("");
+var mq=ni.concat(ni).map(function(n){return '<span>'+n+'</span>'}).join("");
 var rows=[["Prospects","Live workspace data","Open workspace"],["Campaigns","Your saved drafts","Manage campaigns"],["Inbox","Connected replies","Open inbox"],["Analytics","Your activity","View analytics"]].map(function(r,i){return '<div class="mrow" style="animation-delay:'+(0.5+i*0.3)+'s"><span class="av" style="width:36px;height:36px">'+r[0][0]+'</span><b style="margin-right:auto">'+r[0]+'<div class="mu" style="font-size:13px;font-weight:500">'+r[2]+'</div></b>'+bd(r[1])+'</div>'}).join("");
 var chap=[["01","The problem","Generic outreach is easy to ignore.","A copied message gives the recipient little reason to reply. ProspectFlow helps you research a market and prepare a message for each business."],["02","The idea","Choose who you want to contact.","Choose a niche, location and keywords. ProspectFlow searches permitted public sources, records each result's source, and lets you review contacts before saving them."],["03","The product","Prepare a message for each contact.","Create a campaign, add company and contact details to each message, and send through your connected Resend or Brevo account. Replies stay in your inbox."]].map(function(c){return '<div class="chap reveal"><div class="n">'+c[0]+'</div><div><div class="bd wn" style="margin-bottom:12px">'+c[1]+'</div><h2 class="big" style="margin-bottom:14px">'+c[2]+'</h2><p class="mu" style="font-size:18px;max-width:640px;margin:0">'+c[3]+'</p></div></div>'}).join("");
 var vals=[["Public sources only","Only publicly published business contact details."],["Every lead has a source","We record where each contact came from."],["You approve first","Review leads before they enter a campaign."],["Unsubscribe built in","Suppression and opt-out checks before every send."]].map(function(v,i){return '<div class="card reveal" style="transition-delay:'+i*0.1+'s"><h3 style="font-size:20px;margin-bottom:8px">'+v[0]+'</h3><div class="mu">'+v[1]+'</div></div>'}).join("");
