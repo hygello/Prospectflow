@@ -840,7 +840,7 @@ async function PFsend(id){
  }catch(x){
   const message=String(x?.message||"The campaign could not be sent. Try again.");
   let action=x?.action||"retry",actionLabel=action==="settings"?"Open Settings":action==="edit"?"Edit contacts":"Try again";
-  if(/authorization|expired|reconnect|provider key|not connected|mailbox connection/i.test(message)){action="settings";actionLabel="Reconnect in Settings"}
+  if(/authorization|expired|reconnect|provider key|not connected|mailbox connection|no mailbox|mailbox.*linked|connect.*mailbox/i.test(message)){action="settings";actionLabel="Open mailbox Settings"}
   if(/valid email|valid recipient|no contacts|suppressed|unresolved email variables/i.test(message)){action="edit";actionLabel="Edit contacts or messages"}
   PFcampaignErrors[id]={message,action,actionLabel};
   render();
