@@ -655,7 +655,8 @@ function PFshowMessage(m){
  const unsubscribe=unsubMatch?unsubMatch[1].trim():"";
  const panel=document.createElement("section");panel.id="pfMessageDialog";panel.className="pf-message-panel";
  panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-label","Message");
- const deleteButton='<button type="button" class="btn" data-pfdelete-message="'+PFesc(m.id)+'">Delete permanently</button>';\n const reply=m.direction==="inbound"&&m.connection_id?'<button class="btn pf-message-reply" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"";
+ const deleteButton='<button type="button" class="btn" data-pfdelete-message="'+PFesc(m.id)+'">Delete permanently</button>';
+ const reply=m.direction==="inbound"&&m.connection_id?'<button class="btn pf-message-reply" data-pfreply="'+PFesc(m.id)+'">Reply</button>':"";
  const htmlView=m.html_body?'<div class="pf-message-html-label">HTML email</div><iframe title="Email content" sandbox="" referrerpolicy="no-referrer" style="width:100%;min-height:420px;border:1px solid var(--bd);border-radius:12px;background:#fff" srcdoc="'+PFesc(PFsafeMessageHtml(m.html_body))+'"></iframe>':'<div class="pf-message-body">'+PFesc(body)+'</div>';
  panel.innerHTML='<header class="pf-message-head"><button type="button" class="pf-message-back" aria-label="Back to inbox">←</button><h2>Message</h2></header><div class="pf-message-content"><h3 class="pf-message-subject">'+PFesc(subject)+'</h3><div class="pf-message-meta"><div>From: '+PFesc(from)+'</div><div>To: '+PFesc(to)+'</div><div>Date: '+PFesc(PFdate(m.received_at||m.created_at))+'</div></div><hr class="pf-message-divider">'+htmlView+'<div class="pf-message-unsubscribe">'+PFesc(unsubscribe)+'</div><div class="pf-message-actions"><button type="button" class="btn g pf-message-close">Close</button>'+reply+deleteButton+'</div></div>';
  document.body.appendChild(panel);
