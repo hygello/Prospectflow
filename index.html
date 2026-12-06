@@ -496,7 +496,7 @@ function PFprosView(){
  const rows=PFpros.filter(p=>S.pf==="All"||status(p)===S.pf);
  const count=t=>t==="All"?PFpros.length:PFpros.filter(p=>status(p)===t).length;
  const filters=T.map(t=>'<button class="btn'+(S.pf===t?"":" g")+'" style="min-height:40px;padding:0 14px" data-pffilter="'+t+'">'+t+' <span style="opacity:.7">'+count(t)+'</span></button>').join("");
- const table=rows.length?rows.map(p=>'<tr><td>'+PFesc(p.company_name)+'</td><td>'+PFesc(p.contact_name||"—")+'</td><td>'+ (p.email?'<a href="mailto:'+PFesc(p.email)+'">'+PFesc(p.email)+'</a>':"—")+'</td><td>'+PFesc(p.source||"Manual")+'</td><td>'+bd(status(p))+'</td><td><button class="btn g" data-pfdeletepros="'+PFesc(p.id)+'">Delete</button></td></tr>').join(""):'<tr><td colspan="6" class="mu">No prospects with this status.</td></tr>';
+ const table=rows.length?rows.map(p=>'<tr><td>'+PFesc(p.company_name)+'</td><td>'+PFesc(p.contact_name||"—")+'</td><td>'+ (p.email?'<a href="mailto:'+PFesc(p.email)+'">'+PFesc(p.email)+'</a>':"—")+'</td><td>'+PFesc(p.source||"Manual")+'</td><td>'+bd(status(p))+'</td><td><button class="btn g" data-pfdeletepros="'+PFesc(p.id)+'">Hide</button></td></tr>').join(""):'<tr><td colspan="6" class="mu">No prospects with this status.</td></tr>';
  const cards=rows.length?rows.map(PFprospectCard).join(""):'<div class="pf-inbox-empty"><h2>No prospects yet</h2><p>Your saved prospects will appear here.</p></div>';
  const qualified=count("Qualified"),contacted=count("Contacted"),replied=count("Replied"),withEmail=PFpros.filter(p=>!!p.email).length;
  return shell("Prospects",'<button class="btn g" data-act="pfexport">Export CSV</button>',
