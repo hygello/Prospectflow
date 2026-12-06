@@ -2,6 +2,8 @@ import http from "node:http";
 
 const PORT = Number(process.env.PORT || 10000);
 const ALLOWED_ORIGIN = "https://prospectflow-solutions.onrender.com";
+const SUPABASE_URL = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "";
 const cache = new Map();
 const hits = new Map();
 const WINDOW_MS = 60_000;
@@ -12,7 +14,14 @@ function send(res, status, body) {
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": ALLOWED_ORIGIN,
     "access-control-allow-methods": "GET, OPTIONS",
-    "access-control-allow-headers": "content-type",
+    "access-control-allow-headers": "authorization, apikey, content-type",
+    "vary": "Origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
+    "permissions-policy": "camera=(), microphone=(), geolocation=()",
+    "strict-transport-security": "max-age=31536000",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
     "cache-control": "no-store"
   });
   res.end(JSON.stringify(body));
@@ -63,11 +72,24 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/health") return send(res, 200, { ok: true, service: "prospectflow-google-public-search", mode: "public-html-only-selected-market", locale_aware: true, safe_search: true });
   if (url.pathname !== "/google-search" || req.method !== "GET") return send(res, 404, { error: "Not found" });
 
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return send(res, 503, { error: "Search service is not configured." });
+  const authHeader = String(req.headers.authorization || "");
+  const token = authHeader.match(/^Bearer\\s+(.+)$/i)?.[1] || "";
+  if (!token) return send(res, 401, { error: "Sign in required." });
+  let user = null;
+  try {
+    const authResponse = await fetch(SUPABASE_URL + "/auth/v1/user", {
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: "Bearer " + token },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (authResponse.ok) user = await authResponse.json();
+  } catch {}
+  if (!user?.id) return send(res, 401, { error: "Your session is invalid or expired." });
+  const rateKey = String(user.id);
   const now = Date.now();
-  const bucket = hits.get(ip) || { start: now, count: 0 };
+  const bucket = hits.get(rateKey) || { start: now, count: 0 };
   if (now - bucket.start >= WINDOW_MS) { bucket.start = now; bucket.count = 0; }
-  bucket.count += 1; hits.set(ip, bucket);
+  bucket.count += 1; hits.set(rateKey, bucket);
   if (bucket.count > MAX_PER_WINDOW) return send(res, 429, { provider: "Google public search", status: "rate_limited", results: [] });
 
   const q = (url.searchParams.get("q") || "").trim().slice(0, 350);
