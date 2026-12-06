@@ -599,7 +599,7 @@ function PFprosView(){
 function PFcampaigns(){
  const sentTotal=Math.max(PFmsgs.filter(m=>m.direction==="outbound").length,PFcampaignJobRows.reduce((n,j)=>n+Number(j.sent_count||0),0));
  const replyTotal=PFmsgs.filter(m=>m.direction==="inbound").length;
- const validContacts=PFpros.filter(p=>p.email&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(p.email)).length;
+ const validContacts=PFpros.filter(p=>p.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)).length;
  const cards=PFcamps.map(c=>{
   const links=PFcampaignLinks[c.id]||[];
   const sent=Math.max(PFmsgs.filter(m=>m.direction==="outbound"&&m.campaign_id===c.id).length,PFcampaignJobRows.filter(j=>j.campaign_id===c.id).reduce((n,j)=>n+Number(j.sent_count||0),0));
@@ -617,7 +617,7 @@ function PFcampaigns(){
   const errorHtml=err?'<div class="pf-camp-error" role="alert"><div>'+PFesc(err.message)+'</div><button class="btn g" data-pfcamp-error="'+PFesc(c.id)+'">'+PFesc(err.actionLabel||"Fix this")+'</button></div>':"";
   return '<article class="card pf-camp-card"><div class="pf-camp-head"><h3>'+PFesc(c.name)+'</h3><span class="bd '+(status==="sent"?"ok":status==="sending"?"wn":"")+'">'+PFesc(status)+'</span></div>'+
    '<div class="pf-camp-subject" title="'+PFesc(filled.subject)+'">'+PFesc(filled.subject)+'</div>'+
-   (filled.body?'<div class="pf-camp-message-preview">'+PFesc(filled.body.replace(/\\s+/g," ").slice(0,150)+(filled.body.length>150?"…":""))+'</div>':"")+
+   (filled.body?'<div class="pf-camp-message-preview">'+PFesc(filled.body.replace(/\s+/g," ").slice(0,150)+(filled.body.length>150?"…":""))+'</div>':"")+
    '<div class="pf-camp-metrics"><div><b>'+sent+'</b><span>Sent</span></div><div><b>'+replies+'</b><span>Replies</span></div><div><b>'+PFesc(providerName)+'</b><span>Provider</span></div></div>'+
    '<div class="pf-camp-progress"><div class="pf-camp-progress-track"><i style="width:'+progress+'%"></i></div><span>'+sent+' / '+total+' contacts</span></div>'+
    '<button class="btn pf-camp-send" data-pfsend="'+PFesc(c.id)+'">'+(PFjobs[c.id]?"Send next 50":"Send campaign")+'</button>'+errorHtml+
@@ -673,17 +673,17 @@ async function PFgetActiveMailbox(preferredId,includeAll){
 function PFcleanBusinessName(raw,website){
  const junk=/^(about(?: us)?|contact(?: us)?|home(?:page)?|welcome|services?|products?|shop|blog|faq|privacy policy|terms(?: of service)?)$/i;
  const invalid=v=>!v||/^(undefined|null|nan)$/i.test(String(v).trim());
- const source=invalid(raw)?"":String(raw).replace(/\\s+/g," ").trim();
- const parts=source.split(/\\s*(?:\\||·|—|–)\\s*|\\s+-\\s+/).map(x=>x.trim()).filter(Boolean);
- let candidate=parts.find(x=>!junk.test(x)&&!/^about\\b|^contact\\b/i.test(x)&&x.length>1&&x.length<=70)||"";
- candidate=candidate.replace(/^(?:about(?: us)?|contact(?: us)?|home|welcome)\\s*[:|–—-]\\s*/i,"").trim();
+ const source=invalid(raw)?"":String(raw).replace(/\s+/g," ").trim();
+ const parts=source.split(/\s*(?:\||·|—|–)\s*|\s+-\s+/).map(x=>x.trim()).filter(Boolean);
+ let candidate=parts.find(x=>!junk.test(x)&&!/^about\b|^contact\b/i.test(x)&&x.length>1&&x.length<=70)||"";
+ candidate=candidate.replace(/^(?:about(?: us)?|contact(?: us)?|home|welcome)\s*[:|–—-]\s*/i,"").trim();
  if(invalid(candidate)||junk.test(candidate))candidate="";
  if(candidate&&/^(?:tagline|welcome to|we are|your trusted|official website)/i.test(candidate))candidate="";
  if(candidate)return candidate;
  try{
-  const host=new URL(/^https?:\\/\\//i.test(String(website||""))?String(website):"https://"+String(website||"")).hostname.toLowerCase().replace(/^www\\./,"");
+  const host=new URL(/^https?:\/\//i.test(String(website||""))?String(website):"https://"+String(website||"")).hostname.toLowerCase().replace(/^www\./,"");
   const label=host.split(".")[0].replace(/[-_]+/g," ").trim();
-  if(label&&!invalid(label)&&!["about","contact","home","www"].includes(label))return label.replace(/\\b\\w/g,x=>x.toUpperCase());
+  if(label&&!invalid(label)&&!["about","contact","home","www"].includes(label))return label.replace(/\b\w/g,x=>x.toUpperCase());
  }catch{}
  return "your team";
 }
@@ -691,16 +691,16 @@ function PFfillCampaignVariables(subjectInput,bodyInput,lead){
  const p=lead||{};
  const company=PFcleanBusinessName(p.company_name||p.business_name||p.business||p.organization_name||p.name,p.website||p.url);
  const contact=String(p.contact_name||p.full_name||"").trim();
- const first=contact?contact.split(/\\s+/)[0]:"there";
+ const first=contact?contact.split(/\s+/)[0]:"there";
  const values={company,company_name:company,business:company,business_name:company,organization:company,organization_name:company,contact:contact||"there",contact_name:contact||"there",name:contact||"there",full_name:contact||"there",first_name:first,firstname:first,email:String(p.email||"your team"),recipient_email:String(p.email||"your team"),website:String(p.website||"your team"),url:String(p.website||"your team"),industry:String(p.industry||"your team"),category:String(p.industry||"your team"),location:String(p.location||"your team")};
  const fill=input=>String(input==null?"":input)
-  .replace(/\\{\\{\\s*([a-zA-Z0-9_.-]*)\\s*\\}\\}/g,(_m,key)=>values[String(key||"").toLowerCase().replace(/[ -]+/g,"_")]||"your team")
-  .replace(/\\b(undefined|null|NaN)\\b/gi,company)
-  .replace(/\\{\\{[\\s\\S]*?\\}\\}/g,company)
-  .replace(/\\{\\{\\s*\\}\\}/g,company)
+  .replace(/\{\{\s*([a-zA-Z0-9_.-]*)\s*\}\}/g,(_m,key)=>values[String(key||"").toLowerCase().replace(/[ -]+/g,"_")]||"your team")
+  .replace(/\b(undefined|null|NaN)\b/gi,company)
+  .replace(/\{\{[\s\S]*?\}\}/g,company)
+  .replace(/\{\{\s*\}\}/g,company)
   .trim();
  const subject=fill(subjectInput),body=fill(bodyInput);
- const invalidText=value=>!value||/\\b(?:undefined|null|NaN)\\b|\\{\\{[\\s\\S]*?\\}\\}|\\{\\{\\s*\\}\\}/i.test(value);
+ const invalidText=value=>!value||/\b(?:undefined|null|NaN)\b|\{\{[\s\S]*?\}\}|\{\{\s*\}\}/i.test(value);
  return {company,subject,body,valid:!invalidText(subject)&&!invalidText(body),problem:invalidText(subject)||invalidText(body)?"unresolved email variables":""};
 }
 function PFrenderCampaignText(input,lead){
@@ -717,7 +717,7 @@ async function PFgetCampaignRecipients(id){
 }
 async function PFshowCampaignPreview(id){
  const c=PFcamps.find(x=>x.id===id);
- const samples=(await PFgetCampaignRecipients(id)).filter(x=>x.link.status!=="failed"&&x.lead.email&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(x.lead.email)).slice(0,3);
+ const samples=(await PFgetCampaignRecipients(id)).filter(x=>x.link.status!=="failed"&&x.lead.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.lead.email)).slice(0,3);
  const frame=PFdialogFrame("Campaign preview","Real, filled-in examples from your selected contacts.","Close preview",false);
  const message=frame.dialog.querySelector(".pf-dialog-message");
  message.style.maxHeight="62vh";message.style.overflowY="auto";
@@ -729,7 +729,7 @@ async function PFshowCampaignPreview(id){
  const accept=frame.dialog.querySelector('[data-choice="accept"]');accept.textContent="Close preview";accept.onclick=()=>frame.overlay.remove();
 }
 async function PFpersistCampaign(id,name,subject,body,chosen,connectionId){
- const validChosen=(chosen||[]).filter(p=>p&&p.id&&p.email&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(p.email).trim()));
+ const validChosen=(chosen||[]).filter(p=>p&&p.id&&p.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(p.email).trim()));
  if(!validChosen.length)throw Error("No contacts have a valid email address. Add contacts with valid email addresses.");
  let selectedMailbox=connectionId?PFconnectedMailboxes.find(x=>x.id===connectionId):null;
  if(!selectedMailbox){try{selectedMailbox=await PFgetActiveMailbox()}catch{}}
@@ -756,7 +756,7 @@ async function PFpersistCampaign(id,name,subject,body,chosen,connectionId){
 async function PFsaveCampaign(id){
  const old=id?PFcamps.find(x=>x.id===id):null;
  const {mailbox,connections,reauth}=await PFgetActiveMailbox(old?.connection_id,true);
- const available=PFpros.filter(p=>p.email&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(p.email).trim()));
+ const available=PFpros.filter(p=>p.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(p.email).trim()));
  let linkedIds=new Set((PFcampaignLinks[id]||[]).map(x=>x.prospect_id));
  if(id&&!PFcampaignLinks[id]){
   const q=await PFdb.from("campaign_prospects").select("prospect_id").eq("campaign_id",id).eq("user_id",PFuser.id);
@@ -801,7 +801,7 @@ async function PFsaveCampaign(id){
   if(!name||!subject||!body){error.textContent="Enter a campaign name, email subject and message.";return}
   if(!chosen.length){error.textContent="No contacts with a valid email are available. Add or import leads first.";return}
   accept.disabled=true;accept.textContent="Saving…";
-  try{f.overlay.remove();await PFpersistCampaign(id,name,subject,body,chosen,connectionId)}
+  try{await PFpersistCampaign(id,name,subject,body,chosen,connectionId);f.overlay.remove()}
   catch(x){accept.disabled=false;accept.textContent="Save campaign";error.textContent=x?.message||"Could not save this campaign. Try again."}
  };
 }
@@ -813,7 +813,7 @@ async function PFsend(id){
   const {mailbox,reauth}=await PFgetActiveMailbox(c.connection_id,true);
   if(!mailbox){if(reauth)throw Object.assign(new Error(PFproviderLabel(reauth.provider)+" login expired. Reconnect it in Settings."),{action:"settings"});throw Object.assign(new Error("No mailbox is linked. Connect Outlook or another mailbox in Settings."),{action:"settings"})}
   const recipients=await PFgetCampaignRecipients(id);
-  const validEmailRecipients=recipients.filter(x=>x.lead.email&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(x.lead.email));
+  const validEmailRecipients=recipients.filter(x=>x.lead.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.lead.email));
   if(!validEmailRecipients.length)throw Object.assign(new Error("No contacts have a valid email. Edit this campaign and add contacts with valid email addresses."),{action:"edit"});
   const eligible=validEmailRecipients.filter(x=>x.link.status!=="failed");
   if(!eligible.length)throw Object.assign(new Error("No personalized messages are ready. Edit the campaign and review its contacts."),{action:"edit"});
