@@ -365,7 +365,7 @@ var oldRender=render;render=function(){oldRender();lbl()};
 
 /* LIVE APP LAYER — original prototype layout retained; demo records/actions replaced. */
 var PF_URL="https://skwpjtbqanhfngvoniqh.supabase.co",PF_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
-var PFdb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(PF_URL,PF_KEY):null,PFuser=null,PFsession=null,PFpros=[],PFcamps=[],PFmsgs=[],PFacts=[],PFleads=[],PFsearches=[],PFhiddenItems=[],PFhiddenLeadRecords=[],PFhiddenSearchRecords=[],PFhiddenMessageRecords=[],PFhiddenProspectRecords=[],PFprices[],PFjobs={},PFcurrency="NGN",PFadminData=null,PFisAdmin=false;
+var PFdb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(PF_URL,PF_KEY):null,PFuser=null,PFsession=null,PFpros=[],PFcamps=[],PFmsgs=[],PFacts=[],PFleads=[],PFsearches=[],PFhiddenItems=[],PFhiddenLeadRecords=[],PFhiddenSearchRecords=[],PFhiddenMessageRecords=[],PFhiddenProspectRecords=[],PFprices=[],PFjobs={},PFcurrency="NGN",PFadminData=null,PFisAdmin=false;
 S.pros=[];S.camps=[];S.ths=[];S.active=false;S.pf="All";S.per=30;
 function PFesc(v){return e(v==null?"":String(v))}
 function PFdate(v){return v?new Date(v).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"—"}
