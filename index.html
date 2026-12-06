@@ -629,7 +629,7 @@ async function PFsearchProviderStatus(){
   });
  }catch(err){el.textContent="Provider status unavailable: "+String(err?.message||"Could not check server settings")}
 }
-async function PFapi(path,payload){let r;try{r=await fetch(PF_URL+"/functions/v1/"+path,{method:"POST",mode:"cors",cache:"no-store",headers:{apikey:PF_KEY,Authorization:"Bearer "+PFsession.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}catch(err){throw Error("Could not reach the email connection service. Check your connection and try again.")}let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||d.message||("Request failed ("+r.status+")"));return d}
+async function PFapi(path,payload){let r;try{r=await fetch(PF_URL+"/functions/v1/"+path,{method:"POST",mode:"cors",cache:"no-store",headers:{apikey:PF_KEY,Authorization:"Bearer "+PFsession.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}catch(err){throw Error(path==="lead-finder"?"Could not reach Lead Finder. Check your connection and try again.":"Could not reach the email connection service. Check your connection and try again.")}let d=await r.json().catch(()=>({}));if(!r.ok){let error=Error(d.error||d.message||("Request failed ("+r.status+")"));error.status=r.status;throw error}return d}
 async function PFload(){
  try{await PFapi("sync-external-inbox",{action:"redecode"})}catch(err){console.warn("Inbox message re-decoding deferred:",err)}
  const [p,c,m,a,h,cp,jobs,sentEvents]=await Promise.all([
