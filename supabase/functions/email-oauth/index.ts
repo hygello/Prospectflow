@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2.120.0";
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!,ANON=Deno.env.get("SUPABASE_ANON_KEY")!,ROOT=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,BASE=SUPABASE_URL+"/functions/v1/email-oauth";
 const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","Access-Control-Allow-Methods":"POST, GET, OPTIONS","Access-Control-Max-Age":"86400","Vary":"Origin"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -45,8 +45,8 @@ Deno.serve(async(req:Request)=>{
    const encrypted=await encrypt(JSON.stringify({access_token:tokens.access_token,refresh_token:refreshToken,expires_at:Date.now()+Number(tokens.expires_in||3600)*1000,token_type:tokens.token_type||prior.token_type,scope:tokens.scope||prior.scope}));
    const {error:se}=await admin.rpc("store_email_provider_secret",{p_connection_id:conn.id,p_user_id:payload.uid,p_secret_ciphertext:encrypted});if(se)throw se;
    return returnToApp({pf_email_connection:"success",provider,email});
-  }catch(e){return returnToApp({pf_email_connection:"error",message:e instanceof Error?e.message:"Please try again."})}
+  }catch(e){return returnToApp({pf_email_connection:"error",message:"Email connection failed. Please try again from Settings."})}
  }
- if(u.searchParams.has("error"))return returnToApp({pf_email_connection:"error",message:u.searchParams.get("error_description")||"Email connection was cancelled or denied."});
+ if(u.searchParams.has("error"))return returnToApp({pf_email_connection:"error",message:"Email connection was cancelled or denied. Please try again."});
  return new Response("ProspectFlow email OAuth callback",{status:200});
 });
