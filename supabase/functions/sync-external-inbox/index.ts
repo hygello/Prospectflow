@@ -109,12 +109,13 @@ Deno.serve(async(req:Request)=>{
   const own=new Set([conn.account_email,tokens.email,tokens.user_email,tokens.mailbox_email,tokens.sender_email,tokens.preferred_username,tokens.upn].flatMap((x:any)=>emails(String(x||""))));
   const senderAddresses=[...new Set(items.flatMap(m=>emails(m.from_email)).filter((x:string)=>!own.has(x)))];
   const [prospectsResult,eventsResult,hiddenResult]=await Promise.all([
-   senderAddresses.length?db.from("prospects").select("id,email,status").eq("user_id",uid).in("email",senderAddresses):Promise.resolve({data:[],error:null}),
-   senderAddresses.length?db.from("email_delivery_events").select("job_id,recipient_email,provider_message_id,event_data,occurred_at").eq("user_id",uid).eq("status","sent").in("recipient_email",senderAddresses).order("occurred_at",{ascending:false}):Promise.resolve({data:[],error:null}),
+   db.from("prospects").select("id,email,status").eq("user_id",uid),
+   senderAddresses.length?db.from("email_delivery_events").select("job_id,recipient_email,provider_message_id,event_data,occurred_at").eq("user_id",uid).eq("status","sent").order("occurred_at",{ascending:false}):Promise.resolve({data:[],error:null}),
    db.from("user_hidden_items").select("item_key").eq("user_id",uid).eq("item_type","message")
   ]);
   if(prospectsResult.error)throw prospectsResult.error;if(eventsResult.error)throw eventsResult.error;if(hiddenResult.error)throw hiddenResult.error;
-  const prospectByEmail=new Map<string,any>();for(const p of prospectsResult.data||[])if(p.email)prospectByEmail.set(String(p.email).toLowerCase(),p);
+  const prospectByEmail=new Map<string,any>();for(const p of prospectsResult.data||[])if(p.email)prospectByEmail.set(String(p.email).trim().toLowerCase(),p);
+  const stageReplied=async(prospect:any)=>{if(!prospect)return;const st=String(prospect.status||"").trim().toLowerCase();if(st==="new"||st==="contacted"){const {error}=await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",prospect.id).eq("user_id",uid).in("status",["new","contacted","New","Contacted"]);if(error)throw error;prospect.status="replied";}};
   const jobsIds=[...new Set((eventsResult.data||[]).map((x:any)=>x.job_id).filter(Boolean))];
   const jobsResult=jobsIds.length?await db.from("email_campaign_jobs").select("id,campaign_id").eq("user_id",uid).in("id",jobsIds):{data:[],error:null};
   if(jobsResult.error)throw jobsResult.error;
@@ -134,9 +135,10 @@ Deno.serve(async(req:Request)=>{
    const sender=emails(m.from_email)[0]||"",recipients=emails(m.to_email),fromOwn=!!sender&&own.has(sender),toOwn=recipients.some((x:string)=>own.has(x));
    if(!sender)continue;
    if(fromOwn&&!toOwn){skippedSent++;continue}
+   const prospect=prospectByEmail.get(sender)||null;
+   await stageReplied(prospect);
    const existing=existingByExternal.get(m.external_message_id);
    if(existing){if(hiddenKeys.has(existing.id))skippedHidden++;else skippedDuplicate++;continue}
-   const prospect=prospectByEmail.get(sender)||null;
    const candidates=(eventsByRecipient.get(sender)||[]).filter((e:any)=>new Date(e.occurred_at).getTime()<=new Date(m.received_at).getTime());
    const headerIds=[normId(m.in_reply_to),...String(m.references_header||"").split(/\s+/).map(normId)].filter(Boolean);
    let event=candidates.find((e:any)=>headerIds.includes(normId(e.provider_message_id))||headerIds.includes(normId(e.event_data?.internet_message_id)));
@@ -147,10 +149,10 @@ Deno.serve(async(req:Request)=>{
    const row={user_id:uid,connection_id:connectionId,provider:conn.provider,direction:"inbound",from_email:m.from_email,to_email:m.to_email,subject:m.subject,body:m.body,status:m.is_junk?"unread":m.status,received_at:m.received_at,external_message_id:m.external_message_id,external_thread_id:m.external_thread_id,synced_at:new Date().toISOString(),prospect_id:prospectId,campaign_id:campaignId,internet_message_id:m.internet_message_id||null,in_reply_to:m.in_reply_to||null,references_header:m.references_header||null,folder_label:m.folder_label||"Inbox",is_junk:!!m.is_junk};
    const {error:insertError}=await db.from("inbox_messages").insert(row);
    if(insertError){if(insertError.code==="23505"){skippedDuplicate++;continue}throw insertError}
-   added++;if(prospectId){matched++;await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",prospectId).eq("user_id",uid)}else unmatched++;
+   added++;if(prospectId){matched++;const matchedProspect=(prospectsResult.data||[]).find((x:any)=>x.id===prospectId);await stageReplied(matchedProspect)}else unmatched++;
   }
   await db.from("email_connections").update({last_synced_at:new Date().toISOString(),last_error:null}).eq("id",connectionId).eq("user_id",uid);
-  return out(200,{success:true,provider:conn.provider,mailbox:conn.account_email,mode,folders:conn.provider==="outlook"?["Inbox (Focused + Other)","Junk / Spam"]:["Inbox","Spam"],found:items.length,scanned:items.length,new:added,synced:added,skipped:{hidden_by_you:skippedHidden,sent_by_you:skippedSent,duplicates:skippedDuplicate},matched,unmatched});
+  return out(200,{success:true,provider:conn.provider,mailbox:conn.account_email,mode,folders:conn.provider==="outlook"?["Inbox (Focused + Other)","Junk / Spam"]:["Inbox","Spam / Junk","Trash"],found:items.length,scanned:items.length,new:added,synced:added,skipped:{hidden_by_you:skippedHidden,sent_by_you:skippedSent,duplicates:skippedDuplicate},matched,unmatched});
  }catch(e){
   const message=e instanceof Error?e.message:"Mailbox synchronization failed.";
   if(connectionId)await db.from("email_connections").update({last_error:message}).eq("id",connectionId).eq("user_id",uid);
