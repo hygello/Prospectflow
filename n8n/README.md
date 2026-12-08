@@ -61,4 +61,4 @@ The workflow is configured not to save successful, failed or manual execution pa
 
 ## Current activation dependency
 
-The workflow cannot be imported or activated until the n8n service finishes its first successful start. The Render service currently has its Docker image built, but PostgreSQL startup is blocked until `DB_POSTGRESDB_PASSWORD` is set in Render. Do not put that password in this repository, a workflow, or a chat message.
+The workflow cannot be imported or activated until the n8n service finishes its first successful start. The Render service image builds, but PostgreSQL startup is currently rejected by Supabase authentication (`password authentication failed`). The `DB_POSTGRESDB_PASSWORD` key exists in Render, so its configured value or the matching database user/password pair must be corrected before n8n can start. Do not put that password in this repository, a workflow, or a chat message.
