@@ -324,7 +324,7 @@ function pfCampaignCompanyLabel(p){
  }
  return name||'Business name unverified';
 }
-function pfIsValidCampaignEmail(value){return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(value||'').trim());}
+function pfIsValidCampaignEmail(value){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value||'').trim());}
 async function pfOpenCampaignComposer(){
  var needs=P.filter(function(p){return p.website&&pfNeedsCompanyNameResolution(p.co);}).slice(0,50);
  if(needs.length){
