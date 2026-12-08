@@ -449,7 +449,9 @@ document.addEventListener('click',function(e){
   else if(a==='per'){S.per=+v;draw(1)}else if(a==='flt'){S.flt=v;draw(1)}else if(a==='inb'){S.inb=v;draw(1)}
   else if(a==='prov'){S.prov=v;draw(1)}else if(a==='conn'){pfConnectSendingProvider().catch(function(e){toast(String(e.message||e));})}
   else if(a==='oauth'){pfConnectOAuth(v).catch(function(e){toast(String(e.message||e));})}
-  else if(a==='sync'){pfSyncMailbox(v).catch(function(e){toast(String(e.message||e));})}\n  else if(a==='imap-connect'){pfOpenImapConnect()}else if(a==='imap-test'){pfTestImapSmtp().catch(function(e){var m=document.getElementById('pfImapMsg');if(m)m.textContent=String(e.message||e);})}else if(a==='imap-save'){pfConnectImapSmtp()}\n  else if(a==='draft-email'){pfGeneratePersonalizedEmail(v)}else if(a==='copy-draft'){pfCopyEmailDraft()}else if(a==='suggest-replies'){pfSuggestInboxReplies()}else if(a==='choose-suggestion'){pfOpenReplyComposer(pfReplySuggestions[Number(v)]?.text||'')}
+  else if(a==='sync'){pfSyncMailbox(v).catch(function(e){toast(String(e.message||e));})}
+  else if(a==='imap-connect'){pfOpenImapConnect()}else if(a==='imap-test'){pfTestImapSmtp().catch(function(e){var m=document.getElementById('pfImapMsg');if(m)m.textContent=String(e.message||e);})}else if(a==='imap-save'){pfConnectImapSmtp()}
+  else if(a==='draft-email'){pfGeneratePersonalizedEmail(v)}else if(a==='copy-draft'){pfCopyEmailDraft()}else if(a==='suggest-replies'){pfSuggestInboxReplies()}else if(a==='choose-suggestion'){pfOpenReplyComposer(pfReplySuggestions[Number(v)]?.text||'')}
   else if(a==='src'){var i=S.src.indexOf(v);i>-1?S.src.splice(i,1):S.src.push(v);draw(1)}
   else if(a==='find'){pfStartLeadSearch()}
   else if(a==='imp'){pfImportLead(v)}
