@@ -57,6 +57,10 @@ async def authenticated_user(authorization: str | None) -> dict:
     except httpx.HTTPError:
         raise HTTPException(status_code=503, detail="Authentication service is temporarily unavailable")
 
+@app.get("/")
+async def root():
+    return {"ok": True, "service": "pliko-scrapy-crawler", "health": "/health"}
+
 @app.get("/health")
 async def health():
     return {"ok": True, "service": "pliko-scrapy-crawler", "crawler": "Scrapy 2.20", "robots_txt": "obeyed"}
