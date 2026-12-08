@@ -122,7 +122,9 @@ button.row:active{background:var(--act)}
   <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script>if(!window.supabase){document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\\/script>')}</script>
 <script>
+if(!window.supabase){document.getElementById("main").innerHTML='<section class="card stack"><h2>ClickorFlow could not finish loading</h2><p class="body">The app could not load its secure connection library. Check your internet connection, then reload this page.</p><button class="btn f" onclick="location.reload()">Reload ClickorFlow</button></section>';throw new Error("Supabase client library unavailable");}
 var PF_SUPABASE_URL="https://skwpjtbqanhfngvoniqh.supabase.co";
 var PF_SUPABASE_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
 var pfDb=window.supabase.createClient(PF_SUPABASE_URL,PF_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
