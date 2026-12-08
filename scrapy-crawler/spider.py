@@ -5,7 +5,7 @@ from urllib.parse import urlparse, urljoin
 import scrapy
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.I)
-PHONE_RE = re.compile(r"(?:\+?\d[\d\s().-]{7,}\\d)")
+PHONE_RE = re.compile(r"(?:\+?\d[\d\s().-]{7,}\d)")
 SOCIAL_HOSTS = ("instagram.com", "facebook.com", "linkedin.com", "tiktok.com", "youtube.com", "x.com", "twitter.com")
 
 class BusinessSiteSpider(scrapy.Spider):
