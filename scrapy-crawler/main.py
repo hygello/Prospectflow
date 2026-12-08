@@ -3,7 +3,10 @@ import ipaddress
 import json
 import os
 import socket
+import sys
 import tempfile
+
+import scrapy
 from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlparse
@@ -63,7 +66,7 @@ async def root():
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "service": "pliko-scrapy-crawler", "crawler": "Scrapy 2.20", "robots_txt": "obeyed"}
+    return {"ok": True, "service": "pliko-scrapy-crawler", "crawler": "Scrapy " + scrapy.__version__, "python": sys.version.split()[0], "robots_txt": "obeyed"}
 
 @app.post("/crawl")
 async def crawl(payload: CrawlRequest, authorization: str | None = Header(default=None)):
