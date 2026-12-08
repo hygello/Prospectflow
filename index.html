@@ -324,7 +324,7 @@ function pfCampaignCompanyLabel(p){
  }
  return name||'Business name unverified';
 }
-function pfIsValidCampaignEmail(value){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value||'').trim());}
+function pfIsValidCampaignEmail(value){var email=String(value||'').trim();return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&!/@example\.(?:com|org|net)$/i.test(email);}
 async function pfOpenCampaignComposer(){
  var needs=P.filter(function(p){return p.website&&pfNeedsCompanyNameResolution(p.co);}).slice(0,50);
  if(needs.length){
@@ -611,7 +611,7 @@ document.addEventListener('click',function(e){
   else if(a==='oauth'){pfConnectOAuth(v).catch(function(e){toast(String(e.message||e));})}
   else if(a==='sync'){pfSyncMailbox(v).catch(function(e){toast(String(e.message||e));})}
   else if(a==='warmup-toggle'){pfToggleWarmup(v,el.dataset.enabled==='1').catch(function(e){toast(String(e.message||e));})}
-  else if(a==='campaign-select-all'){document.querySelectorAll('[data-pf-lead-row]').forEach(function(row){if(row.style.display!=='none'){var x=row.querySelector('input[name="pfCampProspect"]');if(x)x.checked=true;}});var count=document.querySelectorAll('input[name="pfCampProspect"]:checked').length,elc=document.getElementById('pfCampSelectedCount');if(elc)elc.textContent=count+' selected';}
+  else if(a==='campaign-select-all'){document.querySelectorAll('[data-pf-lead-row]').forEach(function(row){if(row.style.display!=='none'){var x=row.querySelector('input[name="pfCampProspect"]');if(x&&!x.disabled)x.checked=true;}});var count=document.querySelectorAll('input[name="pfCampProspect"]:checked').length,elc=document.getElementById('pfCampSelectedCount');if(elc)elc.textContent=count+' selected';}
   else if(a==='campaign-prepare'){pfPrepareAndSendCampaign().catch(function(e){sheet('<h2>Campaign could not be prepared</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
   else if(a==='campaign-review-send'){(async function(){try{if(await pfSaveCampaignReview()){var st=pfCampaignReview;close();await pfSendCampaignNow(st.campaignId,null,false);}}catch(e){var m=document.getElementById('pfReviewMsg');if(m)m.textContent=String(e.message||e);}})();}
   else if(a==='campaign-review-close'){(async function(){try{if(await pfSaveCampaignReview()){pfCampaignReview=null;close();await pfLoadWorkspaceData();draw(1);toast('Campaign saved as a draft.');}}catch(e){toast(String(e.message||e));}})();}
