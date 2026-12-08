@@ -114,14 +114,14 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
      const tag="H"+String(offset+1).padStart(3,"0")+String(headerRows.length+1).padStart(2,"0");
      const reselect=await imapCommand(c,rr,tag+"S","SELECT "+JSON.stringify(folder));
      if(!reselect.lines.some(x=>new RegExp("^"+tag+"S OK","i").test(x)))throw Error("Could not reopen "+folder);
-     syncStep="fetching message headers from "+folder;const fetch=await imapCommand(c,rr,tag+"F","UID FETCH "+inFolder.map(x=>x.uid).join(",")+" (UID INTERNALDATE BODY.PEEK[])");
+     syncStep="fetching message headers from "+folder;const gmailMailbox=/gmail\.com|googlemail\.com/i.test(String(co.account_email||""));const fetch=await imapCommand(c,rr,tag+"F","UID FETCH "+inFolder.map(x=>x.uid).join(",")+" (UID INTERNALDATE "+(gmailMailbox?"X-GM-MSGID ":"")+"BODY.PEEK[])");
      let lit=0;
      for(const line of fetch.lines){
       const um=line.match(/\bUID\s+(\d+)/i);
       if(line.startsWith("* ")&&um){
        const uidNum=Number(um[1]),literal=fetch.literals[lit++]||"";
        const candidate=inFolder.find(x=>x.uid===uidNum);
-       if(candidate)headerRows.push({...candidate,headers:await parseHeaders(literal)});
+       if(candidate){const gmailId=line.match(/\bX-GM-MSGID\s+(\d+)/i)?.[1]||null;headerRows.push({...candidate,gmail_message_id:gmailId,headers:await parseHeaders(literal)});}
       }
      }
      for(const item of inFolder)if(!headerRows.some(x=>x.uid===item.uid&&x.folder.name===item.folder.name))skippedBad++;
@@ -145,10 +145,16 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
   const events=new Map<string,any[]>();
   for(const x of ev.data||[]){const key=String(x.recipient_email||"").trim().toLowerCase();if(!events.has(key))events.set(key,[]);events.get(key)!.push(x);}
   const hidden=new Set((hi.data||[]).map((x:any)=>x.item_key));
-  const externalIds=headerRows.map(x=>"imap:"+id+":"+x.uid);
-  const ex=externalIds.length?await db.from("inbox_messages").select("id,external_message_id,prospect_id,campaign_id").eq("user_id",uid).in("external_message_id",externalIds):{data:[],error:null};
-  if(ex.error)throw ex.error;
-  const existing=new Map((ex.data||[]).map((x:any)=>[x.external_message_id,x]));
+  const externalIdFor=(x:any)=>x.gmail_message_id?"gmail:"+x.gmail_message_id:(x.headers?.messageId?"rfc822:"+normId(x.headers.messageId):"imap:"+id+":"+x.uid);
+  const externalIds=headerRows.map(externalIdFor);
+  const internetIds=[...new Set(headerRows.map(x=>normId(x.headers?.messageId)).filter(Boolean))];
+  const [ex,byInternet]=await Promise.all([
+   externalIds.length?db.from("inbox_messages").select("id,external_message_id,prospect_id,campaign_id,internet_message_id").eq("user_id",uid).eq("connection_id",id).in("external_message_id",externalIds):Promise.resolve({data:[],error:null}),
+   internetIds.length?db.from("inbox_messages").select("id,external_message_id,prospect_id,campaign_id,internet_message_id").eq("user_id",uid).eq("connection_id",id).in("internet_message_id",internetIds):Promise.resolve({data:[],error:null})
+  ]);
+  if(ex.error)throw ex.error;if(byInternet.error)throw byInternet.error;
+  const existing=new Map<string,any>();
+  for(const x of [...(byInternet.data||[]),...(ex.data||[])]){if(x.external_message_id)existing.set(x.external_message_id,x);if(x.internet_message_id)existing.set("rfc822:"+normId(x.internet_message_id),x);}
   const {data:deletedRows,error:deletedError}=await db.from("inbox_deleted_messages").select("external_message_id").eq("user_id",uid).eq("connection_id",id);
   if(deletedError)throw deletedError;const deletedExternal=new Set((deletedRows||[]).map((x:any)=>x.external_message_id));
   syncStep="saving incoming messages";for(let batchStart=0;batchStart<headerRows.length;batchStart+=20){
@@ -159,7 +165,7 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
      if(!sender){skippedBad++;continue;}
      const toAddresses=(to.match(/[a-z0-9.!#$%&'*+/=?^_{}~-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)||[]).map(x=>x.toLowerCase());
      if(sender===String(co.account_email||"").toLowerCase()&&!toAddresses.includes(sender)){skippedSent++;continue;}
-     const externalId="imap:"+id+":"+item.uid;if(deletedExternal.has(externalId))continue;const old=existing.get(externalId);
+     const externalId=externalIdFor(item);if(deletedExternal.has(externalId))continue;const old=existing.get(externalId)||(item.headers?.messageId?existing.get("rfc822:"+normId(item.headers.messageId)):null);
      const prospect=prospects.get(sender)||null;
      const can=(events.get(sender)||[]).filter((x:any)=>new Date(x.occurred_at).getTime()<=Date.now());
      const headerIds=[String(h.inReplyTo||"").replace(/[<>]/g,"").toLowerCase(),...String(h.references||"").split(/\s+/).map((x:string)=>x.replace(/[<>]/g,"").toLowerCase())].filter(Boolean);
@@ -175,7 +181,7 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
       if(stageError)throw stageError;replyProspect.status="replied";
      }
      const isCampaignReply=!!event&&headerIds.length>0,isLead=!!prospect;
-     if(old){const analysis=(prospectId||campaignId)?await analyzeReply(h.text||"",replyProspect?.contact_name||""):null;const patch:any={from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],automated_hidden:false,decoded_at:new Date().toISOString(),synced_at:new Date().toISOString(),status:"unread",folder_label:item.folder.label,is_junk:!!item.folder.junk,prospect_id:prospectId,campaign_id:campaignId};if(analysis){patch.reply_sentiment=analysis.sentiment;patch.sentiment_confidence=analysis.confidence;patch.ai_reply_draft=analysis.draft||null;patch.classified_at=new Date().toISOString();}const {error:updateError}=await db.from("inbox_messages").update(patch).eq("id",old.id).eq("user_id",uid);if(updateError)throw updateError;if(prospectId){matched++;await db.from("campaign_sequence_enrollments").update({status:"replied",stopped_reason:"Recipient replied",updated_at:new Date().toISOString()}).eq("prospect_id",prospectId).eq("user_id",uid).eq("status","active");}if(isCampaignReply)replies++;skippedDuplicate++;continue;}
+     if(old){const analysis=(prospectId||campaignId)?await analyzeReply(h.text||"",replyProspect?.contact_name||""):null;const patch:any={external_message_id:externalId,internet_message_id:h.messageId||null,from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],automated_hidden:false,decoded_at:new Date().toISOString(),synced_at:new Date().toISOString(),status:"unread",folder_label:item.folder.label,is_junk:!!item.folder.junk,prospect_id:prospectId,campaign_id:campaignId};if(analysis){patch.reply_sentiment=analysis.sentiment;patch.sentiment_confidence=analysis.confidence;patch.ai_reply_draft=analysis.draft||null;patch.classified_at=new Date().toISOString();}const {error:updateError}=await db.from("inbox_messages").update(patch).eq("id",old.id).eq("user_id",uid);if(updateError)throw updateError;if(prospectId){matched++;await db.from("campaign_sequence_enrollments").update({status:"replied",stopped_reason:"Recipient replied",updated_at:new Date().toISOString()}).eq("prospect_id",prospectId).eq("user_id",uid).eq("status","active");}if(isCampaignReply)replies++;skippedDuplicate++;continue;}
      const body=String(h.text||"").slice(0,204800);
      const received=h.date&&!Number.isNaN(Date.parse(h.date))?new Date(h.date).toISOString():new Date().toISOString();
      const row={user_id:uid,connection_id:id,provider:"custom_imap_smtp",direction:"inbound",from_email:h.from,to_email:h.to,subject:h.subject,body,text_body:body,html_body:String(h.html||"").slice(0,204800),raw_headers:h.raw_headers||[],automated_hidden:false,decoded_at:new Date().toISOString(),status:"unread",received_at:received,external_message_id:externalId,external_thread_id:"imap:"+id+":"+item.uid,synced_at:new Date().toISOString(),prospect_id:prospectId,campaign_id:campaignId,internet_message_id:h.messageId||null,in_reply_to:h.inReplyTo||null,references_header:h.references||null,folder_label:item.folder.label,is_junk:!!item.folder.junk};
