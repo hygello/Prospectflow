@@ -121,18 +121,23 @@ button.row:active{background:var(--act)}
   <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
   <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script>
+var PF_SUPABASE_URL="https://skwpjtbqanhfngvoniqh.supabase.co";
+var PF_SUPABASE_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
+var pfDb=window.supabase.createClient(PF_SUPABASE_URL,PF_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+var pfSession=null;
 var I={home:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6 6 0 0 1 3.5 5.5"/>',send:'<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 7.5L12 13l8.5-5.5"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',plus:'<path d="M12 5v14M5 12h14"/>',back:'<path d="M15 5l-7 7 7 7"/>',chk:'<path d="M5 12.5l4.5 4.5L19 7"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
 var ic=function(n){return '<svg class="ico" viewBox="0 0 24 24">'+I[n]+'</svg>'};
 var logo=function(z){return '<span class="logo" style="font-size:'+z+'px"><b>Prospect</b>Flow</span>'};
 var SC={new:['New','#8E8E93'],qualified:['Qualified','#AEAEB2'],contacted:['Contacted','var(--tx)'],replied:['Replied','#FF453A'],customer:['Customer','#FF453A'],not_interested:['Not interested','#636366']};
 var pill=function(s){return '<span class="pill" style="--c:'+SC[s][1]+'"><i></i>'+SC[s][0]+'</span>'};
-var P=[{id:1,co:'Lumen Dental Studio',ct:'Amaka Obi',em:'amaka@lumendental.com',st:'replied'},{id:2,co:'Northwind Logistics and Freight Partners',ct:'Tunde Bello',em:'tunde.bello@northwindfreight.example',st:'contacted'},{id:3,co:'Brightpath Academy',ct:'Sarah Mensah',em:'sarah@brightpath.example',st:'qualified'},{id:4,co:'Kora Fitness',ct:'David Eze',em:'david@korafit.example',st:'new'},{id:5,co:'Atlas Property Group',ct:'Ife Adeyemi',em:'ife@atlasproperty.example',st:'customer'},{id:6,co:'Pearl Bakery',ct:'Mina Okafor',em:'mina@pearlbakery.example',st:'not_interested'}];
+var P=[];
 var C=[{id:1,n:'Dentists in Lagos, round 1',m:'Gmail',tot:120,sent:84,rep:11,st:'sending'},{id:2,n:'Logistics follow-up',m:'Outlook',tot:60,sent:60,rep:7,st:'sent'},{id:3,n:'Gyms and fitness studios',m:'Gmail',tot:90,sent:0,rep:0,st:'draft'}];
 var M=[{id:1,f:'Amaka Obi',s:'Re: Quick idea for Lumen Dental',t:'9:41',u:1,b:'Hi, this looks interesting. Can we talk on Thursday afternoon? I would like to understand pricing before we decide.'},{id:2,f:'Tunde Bello',s:'Re: Faster dispatch for Northwind',t:'Yesterday',u:1,b:'Thanks for reaching out. Send over a short case study and I will share it with my operations lead.'},{id:3,f:'Sarah Mensah',s:'Out of office',t:'Mon',u:0,b:'I am away until the 14th and will reply when I am back.'}];
-var L=[{id:1,n:'Smile Hub Dental',c:'Dentist · Ikeja',sc:94},{id:2,n:'Bright Teeth Clinic',c:'Dentist · Lekki',sc:89},{id:3,n:'Harbor Dental Care',c:'Dentist · Yaba',sc:81},{id:4,n:'Prime Orthodontics',c:'Orthodontist · VI',sc:76}];
+var L=[];
 var PL=[[1,50,69102,0],[3,147,203160,2],[6,294,406320,2],[12,588,812640,2]];
-var S={scr:'landing',tab:'home',mode:'up',cur:'USD',plan:3,ren:0,agree:0,ok:0,prov:'Resend',gm:0,ol:0,per:30,flt:'all',q:'',inb:'inbox',src:['Websites','Directories'],found:0,load:0,added:{}};
+var S={scr:'landing',tab:'home',mode:'up',cur:'USD',plan:3,ren:0,agree:0,ok:0,prov:'Resend',gm:0,ol:0,per:30,flt:'all',q:'',inb:'inbox',src:['Websites','Directories'],found:0,load:0,added:{},searchText:'Dentists in Lagos',lastSearchId:null};
 var undo=null,tt,pend=null,ct;
 function chart(n){function ser(sd,a,b){var r=[];for(var i=0;i<n;i++)r.push(Math.max(1,b+a*Math.sin(i*.55+sd)+a*.6*Math.sin(i*1.3+sd*2)));return r}var a=ser(1,6,12),b=ser(3,2.2,4),mx=Math.max.apply(null,a)*1.15;function pt(d){return d.map(function(v,i){return[(i/(n-1))*320,130-(v/mx)*118]})}function ln(p){return p.map(function(x,i){return(i?'L':'M')+x[0].toFixed(1)+' '+x[1].toFixed(1)}).join('')}
 return '<svg class="chart" viewBox="0 0 320 135" preserveAspectRatio="none"><path d="'+ln(pt(a))+'" fill="none" style="stroke:var(--tx)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="'+ln(pt(b))+'" fill="none" style="stroke:var(--red)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>'}
@@ -173,7 +178,7 @@ function Home(){var k=S.per/30,f=function(x){return Math.round(x*k)},tot=f(143),
   '<section class="card"><div class="sec"><h2>Outreach activity</h2></div><div class="leg" style="margin-bottom:10px"><span><i style="background:var(--tx)"></i>Sent</span><span><i style="background:var(--red)"></i>Replies</span></div>'+chart(S.per===7?7:S.per===30?24:36)+'</section><section class="card"><div class="sec"><h2>Pipeline</h2></div><div class="stack">'+pipe+'</div></section>';}
 function Finder(){var srcs=['Websites','Directories','Instagram','LinkedIn','Facebook','X'];
   var res=S.load?'<div class="card"><div class="sp"></div></div>':S.found?'<section class="card flush"><div class="sec" style="padding:14px 14px 0"><h2>Qualified businesses</h2><span class="cap">'+L.length+' results</span></div>'+L.map(function(l){var ad=S.added[l.id];return '<div class="row"><div class="m"><div class="t">'+l.n+'</div><div class="s">'+l.c+' · '+l.sc+'/100 match</div></div><button class="btn sm'+(ad?' g':'')+'" data-a="imp" data-v="'+l.id+'" '+(ad?'disabled':'')+'>'+(ad?'Added':'Import')+'</button></div>'}).join('')+'</section>':'';
-  return head('Finder','Find businesses to contact')+'<div class="card stack"><label class="in">'+ic('find')+'<input id="fq" value="Dentists in Lagos" placeholder="Niche and location" autocomplete="off"></label><div class="cap">Sources</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+srcs.map(function(s){return '<button class="chip '+(S.src.indexOf(s)>-1?'on':'')+'" data-a="src" data-v="'+s+'">'+s+'</button>'}).join('')+'</div><button class="btn f" data-a="find">Find leads</button></div>'+res;}
+  return head('Finder','Find businesses to contact')+'<div class="card stack"><label class="in">'+ic('find')+'<input id="fq" value="'+String(S.searchText||'Dentists in Lagos').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'" placeholder="Niche and location" autocomplete="off"></label><div class="cap">Sources</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+srcs.map(function(s){return '<button class="chip '+(S.src.indexOf(s)>-1?'on':'')+'" data-a="src" data-v="'+s+'">'+s+'</button>'}).join('')+'</div><button class="btn f" data-a="find">Find leads</button></div>'+res;}
 function plist(){var rows=P.filter(function(p){return(S.flt==='all'||p.st===S.flt)&&(p.co+p.ct+p.em).toLowerCase().indexOf(S.q.toLowerCase())>-1});if(!rows.length)return '<div class="empty">No prospects match. Clear the filter or add a new one.</div>';return rows.map(function(p){return '<div class="row"><div class="ini">'+p.co.slice(0,2).toUpperCase()+'</div><div class="m"><div class="t">'+p.co+'</div><div class="s">'+p.ct+' · '+p.em+'</div><div style="margin-top:6px">'+pill(p.st)+'</div></div><button class="ib" data-a="del" data-v="'+p.id+'" aria-label="Delete '+p.co+'">'+ic('trash')+'</button></div>'}).join('')}
 function Pros(){var fl=['all','new','qualified','contacted','replied','customer'];return head('Prospects',P.length+' people in your pipeline','<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-a="add" aria-label="Add prospect" style="width:44px;min-height:44px;padding:0;border-radius:50%">'+ic('plus')+'</button><button class="av" data-a="acct" aria-label="Account">AO</button></div>')+'<label class="in">'+ic('find')+'<input id="pq" value="'+S.q+'" placeholder="Search prospects" autocomplete="off"></label><div class="chips">'+fl.map(function(f){var n=f==='all'?P.length:P.filter(function(p){return p.st===f}).length;return '<button class="chip '+(S.flt===f?'on':'')+'" data-a="flt" data-v="'+f+'">'+(f==='all'?'All':SC[f][0])+' <small>'+n+'</small></button>'}).join('')+'</div><section class="card flush" id="pl">'+plist()+'</section>'}
 function Camps(){return head('Campaigns','Email sequences and results','<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-a="newc" aria-label="New campaign" style="width:44px;min-height:44px;padding:0;border-radius:50%">'+ic('plus')+'</button><button class="av" data-a="acct" aria-label="Account">AO</button></div>')+C.map(function(c){var pc=Math.round(c.sent/c.tot*100),sx={sending:['Sending','var(--tx)'],sent:['Sent','#8E8E93'],draft:['Draft','#48484A'],paused:['Paused','#FF453A']}[c.st];return '<section class="card stack"><div class="sec" style="margin:0"><div class="m"><div class="t" style="font-size:17px">'+c.n+'</div><div class="s">Sending from '+c.m+'</div></div><span class="pill" style="--c:'+sx[1]+'"><i></i>'+sx[0]+'</span></div><div><div class="sec" style="margin:0 0 6px"><span class="cap">'+c.sent+' of '+c.tot+' sent</span><span class="cap">'+pc+'%</span></div><div class="bar"><i style="width:'+pc+'%"></i></div></div><div class="grid" style="gap:8px"><div><div class="cap">Replies</div><div class="t red">'+c.rep+'</div></div><div><div class="cap">Reply rate</div><div class="t">'+(c.sent?Math.round(c.rep/c.sent*100):0)+'%</div></div></div>'+(c.st==='sent'?'':'<button class="btn g f" data-a="pause" data-v="'+c.id+'">'+(c.st==='sending'?'Pause':c.st==='paused'?'Resume':'Start sending')+'</button>')+'</section>'}).join('')}
@@ -196,6 +201,75 @@ function draw(keep){var m=document.getElementById('main'),y=m.scrollTop,sc=S.scr
 function sheet(h){document.getElementById('sheet').innerHTML='<div class="grab"></div>'+h;document.getElementById('ov').classList.add('show')}
 function close(){document.getElementById('ov').classList.remove('show')}
 function toast(msg,u){var t=document.getElementById('toast'),b=document.getElementById('tundo');document.getElementById('tmsg').textContent=msg;b.hidden=!u;undo=u||null;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show');undo=null},4200)}
+function pfFunctionError(error){
+  return (async function(){
+    var message=error&&error.message?error.message:'The request failed.';
+    try{if(error&&error.context&&typeof error.context.clone==='function'){var body=await error.context.clone().json();if(body&&body.error)message=body.error;}}
+    catch(_){}
+    return message;
+  })();
+}
+async function pfLoadProspects(){
+  var result=await pfDb.from('prospects').select('id,company_name,contact_name,email,status').order('created_at',{ascending:false}).limit(500);
+  if(result.error)throw result.error;
+  P=(result.data||[]).map(function(p){return{id:p.id,co:p.company_name||'Unnamed business',ct:p.contact_name||'Not set',em:p.email||'No public email',st:p.status||'new'};});
+  return P;
+}
+function pfParseFinderQuery(value){
+  var q=String(value||'').trim(),at=q.lastIndexOf(' in ');
+  if(at>0&&at+4<q.length)return{niche:q.slice(0,at).trim(),location:q.slice(at+4).trim()};
+  var comma=q.indexOf(',');
+  if(comma>0&&comma<q.length-1)return{niche:q.slice(0,comma).trim(),location:q.slice(comma+1).trim()};
+  return{niche:q,location:''};
+}
+async function pfStartLeadSearch(){
+  var field=document.getElementById('fq'),query=String(field&&field.value||S.searchText||'').trim();
+  if(query.length<2){toast('Enter a niche and location first.');return;}
+  S.searchText=query;
+  var parsed=pfParseFinderQuery(query);
+  var sourceMap={Websites:'websites',Directories:'directories',Instagram:'instagram',LinkedIn:'linkedin',Facebook:'facebook',X:'x'};
+  var selectedSources=S.src.map(function(x){return sourceMap[x]||''}).filter(Boolean);
+  S.load=1;S.found=0;L=[];draw(1);
+  try{
+    var auth=await pfDb.auth.getSession();
+    pfSession=auth.data&&auth.data.session||null;
+    if(!pfSession){S.load=0;draw(1);toast('Please sign in before searching for leads.');go('in');return;}
+    var response=await pfDb.functions.invoke('lead-finder',{body:{
+      niche:parsed.niche,location:parsed.location,target_type:'businesses',keywords:[],sources:selectedSources,deep_search:true,minimum_score:60
+    }});
+    if(response.error)throw new Error(await pfFunctionError(response.error));
+    if(response.data&&response.data.error)throw new Error(response.data.error);
+    var payload=response.data||{};
+    S.lastSearchId=payload.search_id||null;
+    L=(payload.results||[]).map(function(r){
+      var score=Number(r.raw_result&&r.raw_result.score);
+      if(!score)score=Math.round(Number(r.confidence||0)*100);
+      return{id:r.id,n:r.business_name||'Unnamed business',c:[r.industry,r.location].filter(Boolean).join(' · ')||'Business lead',sc:score,email:r.email||'',website:r.website||'',source:r.source||'',imported:!!r.imported_to_prospects};
+    });
+    S.added={};L.forEach(function(l){if(l.imported)S.added[l.id]=1;});
+    S.found=1;S.load=0;draw(1);
+    if(!L.length)toast('No new matching leads were found for that search.');
+    else toast(L.length+' real leads found and saved.');
+  }catch(error){
+    S.load=0;S.found=0;draw(1);toast(await pfFunctionError(error));
+  }
+}
+async function pfImportLead(id){
+  var lead=L.find(function(x){return String(x.id)===String(id);});
+  if(!lead)return;
+  try{
+    var auth=await pfDb.auth.getSession();
+    pfSession=auth.data&&auth.data.session||null;
+    if(!pfSession)throw new Error('Please sign in again to import this lead.');
+    var response=await pfDb.functions.invoke('lead-finder',{body:{action:'import',lead_id:id}});
+    if(response.error)throw new Error(await pfFunctionError(response.error));
+    if(response.data&&response.data.error)throw new Error(response.data.error);
+    S.added[id]=1;
+    await pfLoadProspects();
+    draw(1);
+    toast((response.data&&response.data.prospect&&response.data.prospect.company_name||lead.n)+' added to Prospects.');
+  }catch(error){toast(await pfFunctionError(error));}
+}
 function go(v){close();var o={landing:['landing'],in:['auth','in'],up:['auth','up'],pay:['pay'],renew:['pay',1],check:['check'],app:['app'],stats:['stats'],set:['set']}[v];S.scr=o[0];if(v==='in'||v==='up')S.mode=v;if(v==='pay'||v==='renew')S.ren=v==='renew'?1:0;if(v==='pay'||v==='up'&&0)S.ren=0;
   if(v==='check'){S.ok=0;clearTimeout(ct);ct=setTimeout(function(){S.ok=1;if(S.scr==='check')draw()},2200)}draw();document.getElementById('main').scrollTop=0}
 document.addEventListener('click',function(e){
@@ -206,17 +280,34 @@ document.addEventListener('click',function(e){
   else if(a==='tab'){S.tab=v;draw();document.getElementById('main').scrollTop=0}
   else if(a==='sc'){var x=document.getElementById(v);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})}
   else if(a==='agree'){S.agree=S.agree?0:1;el.classList.toggle('on',!!S.agree)}
-  else if(a==='sub'){var em=document.getElementById('em').value,pw=document.getElementById('pw').value,m=document.getElementById('am');
+  else if(a==='sub'){var em=document.getElementById('em').value.trim(),pw=document.getElementById('pw').value,m=document.getElementById('am');
     if(em.indexOf('@')<1){m.textContent='Enter a valid email address.';return}if(pw.length<8){m.textContent='Password must be at least 8 characters.';return}
-    if(S.mode==='up'&&!S.agree){m.textContent='Accept the Terms and Privacy Policy to continue.';return}go(S.mode==='up'?'pay':'app')}
+    if(S.mode==='up'&&!S.agree){m.textContent='Accept the Terms and Privacy Policy to continue.';return}
+    el.disabled=true;
+    (async function(){try{
+      var result;
+      if(S.mode==='up'){
+        result=await pfDb.auth.signUp({email:em,password:pw,options:{data:{full_name:(document.getElementById('fn')||{}).value||''},emailRedirectTo:location.origin+'/' }});
+        if(result.error)throw result.error;
+        if(!result.data.session){m.textContent='Account created. Check your email to confirm your address, then sign in.';return;}
+      }else{
+        result=await pfDb.auth.signInWithPassword({email:em,password:pw});
+        if(result.error)throw result.error;
+      }
+      pfSession=result.data.session||null;
+      await pfLoadProspects();
+      S.scr='app';S.tab='find';S.found=0;S.load=0;draw();document.getElementById('main').scrollTop=0;
+    }catch(error){m.textContent=String(error&&error.message||'Could not sign in. Check your details and try again.');}
+    finally{el.disabled=false;}
+    })();}
   else if(a==='cur'){S.cur=v;draw(1)}else if(a==='plan'){S.plan=+v;draw(1)}
   else if(a==='pay')go('check');
   else if(a==='per'){S.per=+v;draw(1)}else if(a==='flt'){S.flt=v;draw(1)}else if(a==='inb'){S.inb=v;draw(1)}
   else if(a==='prov'){S.prov=v;draw(1)}else if(a==='conn'){toast(S.prov+' connected')}
   else if(a==='mb'){S[v]=S[v]?0:1;draw(1);toast((v==='gm'?'Gmail':'Outlook')+(S[v]?' connected':' disconnected'))}
   else if(a==='src'){var i=S.src.indexOf(v);i>-1?S.src.splice(i,1):S.src.push(v);draw(1)}
-  else if(a==='find'){S.load=1;S.found=0;draw(1);setTimeout(function(){S.load=0;S.found=1;draw(1)},800)}
-  else if(a==='imp'){S.added[v]=1;var l=L.filter(function(x){return x.id==v})[0];P.unshift({id:100+ +v,co:l.n,ct:'Not set',em:'info@'+l.n.split(' ')[0].toLowerCase()+'.example',st:'new'});draw(1);toast(l.n+' added to Prospects')}
+  else if(a==='find'){pfStartLeadSearch()}
+  else if(a==='imp'){pfImportLead(v)}
   else if(a==='del'){var p=P.filter(function(x){return x.id==v})[0];pend=p.id;sheet('<h2>Delete prospect?</h2><p class="body">'+p.co+' and its message history will be removed from your pipeline.</p><button class="btn r f" data-a="cdel">Delete</button><button class="btn g f" data-a="cancel">Cancel</button>')}
   else if(a==='cdel'){var ix=P.findIndex(function(x){return x.id===pend}),rm=P.splice(ix,1)[0];close();draw(1);toast('Prospect deleted',function(){P.splice(ix,0,rm);draw(1)})}
   else if(a==='cancel')close();
@@ -234,6 +325,16 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){if(e.target.id==='pq'){S.q=e.target.value;document.getElementById('pl').innerHTML=plist()}else if(e.target.id==='rt'){var b=document.getElementById('sd');if(b)b.disabled=!e.target.value.trim()}});
 draw();
+(async function(){
+  try{
+    var auth=await pfDb.auth.getSession();
+    pfSession=auth.data&&auth.data.session||null;
+    if(pfSession){
+      await pfLoadProspects();
+      S.scr='app';S.tab='find';draw();
+    }
+  }catch(error){console.warn('ProspectFlow session restore failed',error);}
+})();
 </script>
 </body>
 </html>
