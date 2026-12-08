@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ProspectFlow full redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--tx:#fff;--t2:rgba(235,235,245,.74);--t3:rgba(235,235,245,.42);--gl:rgba(255,255,255,.07);--act:rgba(255,255,255,.14);--ln:rgba(255,255,255,.07);--red:#FF453A;--ease:cubic-bezier(.34,1.45,.45,1);--b1:#fff;--b2:#ececf0;--b3:#cdcdd4;--bt:#000;--bi:#fff;--bar:rgba(26,26,28,.55);--bub:rgba(255,255,255,.15);--sheet:rgba(24,24,26,.82);--cs:rgba(0,0,0,.9);--s1:rgba(255,255,255,.36);--s2:rgba(255,255,255,.05);--s3:rgba(255,255,255,.2);--ov:rgba(0,0,0,.6);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+[data-theme="light"]{--bg:#f2f2f7;--tx:#000;--t2:rgba(60,60,67,.76);--t3:rgba(60,60,67,.44);--gl:rgba(255,255,255,.82);--act:rgba(120,120,128,.16);--ln:rgba(0,0,0,.08);--red:#FF3B30;--b1:#4a4a4e;--b2:#1c1c1e;--b3:#000;--bt:#fff;--bi:rgba(255,255,255,.3);--bar:rgba(255,255,255,.72);--bub:rgba(0,0,0,.08);--sheet:rgba(250,250,252,.9);--cs:rgba(0,0,0,.2);--s1:rgba(0,0,0,.16);--s2:rgba(0,0,0,.04);--s3:rgba(0,0,0,.1);--ov:rgba(0,0,0,.3);color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);scroll-behavior:smooth}
+body{color:var(--tx);font:400 16px/1.4 Inter,-apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;justify-content:center;align-items:center}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+a{color:var(--tx)}
+svg{display:block}
+.phone{position:relative;width:100%;max-width:430px;height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+@media(min-width:600px){.phone{height:min(880px,calc(100% - 32px));border-radius:46px;border:1px solid var(--ln)}}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:46px 18px 124px;display:flex;flex-direction:column;gap:16px;scrollbar-width:none}
+.scroll.nt{padding-bottom:40px}
+.scroll>*{flex-shrink:0}
+.scroll::-webkit-scrollbar{display:none}
+.card,.seg,.in,.av,.chip,.btn.g,.pv{position:relative}
+.logo{font-weight:700;letter-spacing:-.025em;color:var(--tx)}.logo b{color:var(--red);font-weight:700}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.head>div{min-width:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.03em}
+h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.015em}
+h3{margin:0;font-size:16px;font-weight:600}
+.hero{font-size:40px;line-height:1.04;letter-spacing:-.04em}
+.sub{margin:4px 0 0;font-size:15px;color:var(--t2)}
+.cap{font-size:13px;color:var(--t2)}
+.red{color:var(--red)!important}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:15px;background:var(--gl)}
+.card{background:var(--gl);-webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%);border-radius:24px;padding:16px;box-shadow:0 18px 28px -16px var(--cs)}
+.card.flush{padding:0;overflow:hidden}
+.card.pick{padding:14px;text-align:left;display:flex;flex-direction:column;gap:2px;transition:transform .35s var(--ease),background .25s}
+.card.pick.on{background:var(--act)}.card.pick.on::after{content:"";position:absolute;top:14px;right:14px;width:10px;height:10px;border-radius:50%;background:var(--red)}
+.sec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.seg{display:flex;padding:3px;border-radius:16px;background:var(--gl)}
+.seg button{flex:1;min-height:36px;border-radius:13px;font-size:14px;font-weight:600;color:var(--t2);transition:all .3s var(--ease);position:relative;z-index:1}
+.seg button.on{background:var(--act);color:var(--tx)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat .v{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.03em;margin-top:6px}
+.stat .d{font-size:13px;color:var(--t2);margin-top:2px}.stat .d b{color:var(--tx);font-weight:600}
+.btn{min-height:50px;padding:0 20px;border-radius:17px;background:linear-gradient(180deg,var(--b1) 0,var(--b2) 48%,var(--b3) 100%);color:var(--bt);font-weight:600;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 1px 0 var(--bi),inset 0 -2px 4px rgba(0,0,0,.22),0 10px 16px -8px var(--cs);transition:transform .35s var(--ease)}
+.btn:active{transform:scale(.95)}
+.btn.g{background:var(--gl);color:var(--tx);box-shadow:none}
+.btn.r{background:linear-gradient(180deg,#ff7468 0,#ff453a 50%,#d8281e 100%);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 4px rgba(0,0,0,.28),0 10px 16px -8px rgba(0,0,0,.9)}
+.btn.sm{min-height:38px;padding:0 15px;font-size:14px;border-radius:13px}
+.btn.f{width:100%}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.ib{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:var(--t2);transition:all .3s var(--ease)}
+.ib:active{background:var(--gl);color:var(--red);transform:scale(.88)}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 14px;border-radius:16px;background:var(--gl);color:var(--t2)}
+.in input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px;color:var(--tx)}
+.in input::placeholder{color:var(--t3)}
+.lb{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px;padding:0 18px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:0 14px;border-radius:99px;background:var(--gl);font-size:14px;font-weight:600;color:var(--t2);display:inline-flex;align-items:center;gap:6px;transition:all .3s var(--ease)}
+.chip.on{background:var(--tx);color:var(--bg)}
+.chip small{font-size:12px;opacity:.7}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:68px;border-bottom:1px solid var(--ln);width:100%;text-align:left}
+.row:last-child{border-bottom:0}
+.m{flex:1;min-width:0}
+.t{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s{font-size:14px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ini{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:600;background:var(--act)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--act);white-space:nowrap}
+.pill i{width:6px;height:6px;border-radius:50%;background:var(--c,#8E8E93)}
+.bar{height:6px;border-radius:9px;background:var(--act);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:var(--c,var(--tx));transition:width .6s var(--ease)}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--red)}.dot.o{background:transparent}
+.empty{padding:34px 16px;text-align:center;color:var(--t2);font-size:15px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.n{font-size:13px;font-weight:600;color:var(--red)}
+.body{font-size:16px;line-height:1.5;color:var(--t2);overflow-wrap:anywhere;margin:0}
+.msg{font-size:14px;min-height:20px;color:var(--red)}.msg.ok{color:var(--t2)}
+.ck{flex:none;width:24px;height:24px;border-radius:8px;background:var(--gl);display:grid;place-items:center;color:transparent;border:1px solid var(--t3);transition:all .3s var(--ease)}
+.ck.on{background:var(--red);border-color:var(--red);color:#fff}
+.mq{overflow:hidden;margin:0 -18px}.mq>div{display:flex;gap:8px;width:max-content;animation:mq 26s linear infinite}
+@keyframes mq{to{transform:translateX(-50%)}}
+.tabs{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:6px;border-radius:34px;background:var(--bar);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);box-shadow:0 20px 30px -14px var(--cs);z-index:5}
+.tabs[hidden]{display:none}
+.bub{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/5);border-radius:28px;background:var(--bub);box-shadow:inset 0 -8px 12px -8px rgba(0,0,0,.3);transform:translateX(calc(var(--i,0)*100%));transition:transform .6s var(--ease)}
+.tg{position:relative;z-index:1;display:grid;grid-template-columns:repeat(5,1fr)}
+.tg button{min-width:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--t3);font-size:10px;font-weight:600;letter-spacing:-.015em;position:relative;transition:color .3s}
+.tg button.on{color:var(--tx)}
+.tg .bg{position:absolute;top:5px;left:calc(50% + 4px);min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:17px;text-align:center}
+.pv{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:20;height:30px;padding:0 14px;border-radius:99px;background:var(--bar);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-size:12px;font-weight:600;color:var(--t2)}
+.ov{position:absolute;inset:0;background:var(--ov);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);z-index:30;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .3s}
+.ov.show{opacity:1;pointer-events:auto}
+.sheet{position:relative;width:100%;max-height:88%;overflow-y:auto;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0px));border-radius:32px 32px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);transform:translateY(60px);transition:transform .5s var(--ease);display:flex;flex-direction:column;gap:14px}
+.ov.show .sheet{transform:none}
+.grab{width:38px;height:5px;border-radius:9px;background:var(--t3);margin:0 auto 4px;flex:none}
+.toast{position:absolute;left:18px;right:18px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-radius:20px;background:var(--sheet);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);font-size:15px;font-weight:500;transform:translateY(24px) scale(.96);opacity:0;pointer-events:none;transition:all .45s var(--ease)}
+.toast.show{transform:none;opacity:1;pointer-events:auto}
+.toast button{font-weight:600;color:var(--red);font-size:15px}
+.chart{width:100%;height:150px}
+.leg{display:flex;gap:16px;font-size:13px;color:var(--t2)}.leg span{display:inline-flex;align-items:center;gap:6px}.leg i{width:8px;height:8px;border-radius:50%}
+.sp{width:34px;height:34px;border-radius:50%;border:3px solid var(--act);border-top-color:var(--tx);animation:spin .8s linear infinite;margin:6px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ft{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--t2)}.ft a{color:var(--t2)}
+button.row:active{background:var(--act)}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.stat .v,.t,.cap,.pill{font-variant-numeric:tabular-nums}
+.ta{width:100%;min-height:150px;resize:none;border:0;outline:0;background:none;font:inherit;font-size:16px;line-height:1.45;color:var(--tx);padding:14px}
+.ta::placeholder{color:var(--t3)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="phone">
+  <button class="pv" data-a="jump">Preview screens</button>
+  <main class="scroll" id="main"></main>
+  <nav class="tabs" id="tabs" hidden aria-label="Main"><i class="bub" id="bub"></i><div class="tg" id="tg"></div></nav>
+  <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+  <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
+</div>
+<script>
+var I={home:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6 6 0 0 1 3.5 5.5"/>',send:'<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 7.5L12 13l8.5-5.5"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',plus:'<path d="M12 5v14M5 12h14"/>',back:'<path d="M15 5l-7 7 7 7"/>',chk:'<path d="M5 12.5l4.5 4.5L19 7"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
+var ic=function(n){return '<svg class="ico" viewBox="0 0 24 24">'+I[n]+'</svg>'};
+var logo=function(z){return '<span class="logo" style="font-size:'+z+'px"><b>Prospect</b>Flow</span>'};
+var SC={new:['New','#8E8E93'],qualified:['Qualified','#AEAEB2'],contacted:['Contacted','var(--tx)'],replied:['Replied','#FF453A'],customer:['Customer','#FF453A'],not_interested:['Not interested','#636366']};
+var pill=function(s){return '<span class="pill" style="--c:'+SC[s][1]+'"><i></i>'+SC[s][0]+'</span>'};
+var P=[{id:1,co:'Lumen Dental Studio',ct:'Amaka Obi',em:'amaka@lumendental.com',st:'replied'},{id:2,co:'Northwind Logistics and Freight Partners',ct:'Tunde Bello',em:'tunde.bello@northwindfreight.example',st:'contacted'},{id:3,co:'Brightpath Academy',ct:'Sarah Mensah',em:'sarah@brightpath.example',st:'qualified'},{id:4,co:'Kora Fitness',ct:'David Eze',em:'david@korafit.example',st:'new'},{id:5,co:'Atlas Property Group',ct:'Ife Adeyemi',em:'ife@atlasproperty.example',st:'customer'},{id:6,co:'Pearl Bakery',ct:'Mina Okafor',em:'mina@pearlbakery.example',st:'not_interested'}];
+var C=[{id:1,n:'Dentists in Lagos, round 1',m:'Gmail',tot:120,sent:84,rep:11,st:'sending'},{id:2,n:'Logistics follow-up',m:'Outlook',tot:60,sent:60,rep:7,st:'sent'},{id:3,n:'Gyms and fitness studios',m:'Gmail',tot:90,sent:0,rep:0,st:'draft'}];
+var M=[{id:1,f:'Amaka Obi',s:'Re: Quick idea for Lumen Dental',t:'9:41',u:1,b:'Hi, this looks interesting. Can we talk on Thursday afternoon? I would like to understand pricing before we decide.'},{id:2,f:'Tunde Bello',s:'Re: Faster dispatch for Northwind',t:'Yesterday',u:1,b:'Thanks for reaching out. Send over a short case study and I will share it with my operations lead.'},{id:3,f:'Sarah Mensah',s:'Out of office',t:'Mon',u:0,b:'I am away until the 14th and will reply when I am back.'}];
+var L=[{id:1,n:'Smile Hub Dental',c:'Dentist · Ikeja',sc:94},{id:2,n:'Bright Teeth Clinic',c:'Dentist · Lekki',sc:89},{id:3,n:'Harbor Dental Care',c:'Dentist · Yaba',sc:81},{id:4,n:'Prime Orthodontics',c:'Orthodontist · VI',sc:76}];
+var PL=[[1,50,69102,0],[3,147,203160,2],[6,294,406320,2],[12,588,812640,2]];
+var S={scr:'landing',tab:'home',mode:'up',cur:'USD',plan:3,ren:0,agree:0,ok:0,prov:'Resend',gm:0,ol:0,per:30,flt:'all',q:'',inb:'inbox',src:['Websites','Directories'],found:0,load:0,added:{}};
+var undo=null,tt,pend=null,ct;
+function chart(n){function ser(sd,a,b){var r=[];for(var i=0;i<n;i++)r.push(Math.max(1,b+a*Math.sin(i*.55+sd)+a*.6*Math.sin(i*1.3+sd*2)));return r}var a=ser(1,6,12),b=ser(3,2.2,4),mx=Math.max.apply(null,a)*1.15;function pt(d){return d.map(function(v,i){return[(i/(n-1))*320,130-(v/mx)*118]})}function ln(p){return p.map(function(x,i){return(i?'L':'M')+x[0].toFixed(1)+' '+x[1].toFixed(1)}).join('')}
+return '<svg class="chart" viewBox="0 0 320 135" preserveAspectRatio="none"><path d="'+ln(pt(a))+'" fill="none" style="stroke:var(--tx)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="'+ln(pt(b))+'" fill="none" style="stroke:var(--red)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>'}
+function head(t,s,r){return '<header class="head"><div>'+logo(17)+'<h1 style="margin-top:8px">'+t+'</h1><p class="sub">'+s+'</p></div>'+(r===undefined?'<button class="av" data-a="acct" aria-label="Account">AO</button>':r)+'</header>'}
+function back(t,to){return '<div class="top"><button class="btn g sm" data-a="go" data-v="'+to+'">'+ic('back')+'Back</button>'+logo(17)+'</div><h1>'+t+'</h1>'}
+var tile=function(l,v,d,r){return '<div class="card stat"><div class="cap">'+l+'</div><div class="v'+(r?' red':'')+'">'+v+'</div><div class="d">'+d+'</div></div>'};
+/* LANDING */
+function Landing(){
+  var ni=['Real estate','Marketing agencies','Sales teams','Freelancers','Consultants','Creators','Entrepreneurs'];
+  var mock=[['Prospects','Open workspace','Live workspace data'],['Campaigns','Manage campaigns','Your saved drafts'],['Inbox','Open inbox','Connected replies'],['Analytics','View analytics','Your activity']].map(function(r){return '<div class="row"><div class="ini">'+r[0][0]+'</div><div class="m"><div class="t">'+r[0]+'</div><div class="s">'+r[1]+'</div></div><span class="pill">'+r[2].split(' ')[0]+'</span></div>'}).join('');
+  var ch=[['01','The problem','Generic outreach is easy to ignore.','A copied message gives the recipient little reason to reply. ProspectFlow helps you research a market and prepare a message for each business.'],['02','The idea','Choose who you want to contact.','Choose a niche, location and keywords. ProspectFlow searches permitted public sources, records each result’s source, and lets you review contacts before saving them.'],['03','The product','Prepare a message for each contact.','Create a campaign, add company and contact details to each message, and send through your connected Resend or Brevo account. Replies stay in your inbox.']].map(function(c){return '<div class="card stack" style="gap:10px"><span class="n">'+c[0]+' · '+c[1]+'</span><h2>'+c[2]+'</h2><p class="body" style="margin:0">'+c[3]+'</p></div>'}).join('');
+  var va=[['Public sources only','Only publicly published business contact details.'],['Every lead has a source','We record where each contact came from.'],['You approve first','Review leads before they enter a campaign.'],['Unsubscribe built in','Suppression and opt-out checks before every send.']].map(function(v){return '<div class="card" style="padding:14px"><h3>'+v[0]+'</h3><p class="cap" style="margin:6px 0 0">'+v[1]+'</p></div>'}).join('');
+  var pr=PL.map(function(p){return '<div class="card" style="padding:14px"><div class="cap">'+p[0]+' month'+(p[0]>1?'s':'')+'</div><div style="font-size:28px;font-weight:700;letter-spacing:-.03em">$'+p[1]+'</div><div class="cap">₦'+p[2].toLocaleString('en-US')+'</div>'+(p[3]?'<div style="margin-top:8px"><span class="pill">'+p[3]+'% off</span></div>':'')+'</div>'}).join('');
+  return '<header class="top">'+logo(22)+'<button class="av" data-a="menu" aria-label="Open menu">'+ic('menu')+'</button></header>'+
+  '<section class="stack" style="gap:18px;padding:10px 0 4px"><span class="pill" style="align-self:flex-start">Prospect discovery and email outreach</span><h1 class="hero">Find businesses worth contacting <span style="color:var(--t3)">and manage the replies.</span></h1><p class="sub" style="font-size:17px;line-height:1.45">Search for businesses by niche and location. Review the results, save contacts, send email through your connected provider, and read replies in your inbox.</p><button class="btn f" data-a="go" data-v="up">Create your account</button><button class="btn g f" data-a="sc" data-v="story">See our story</button></section>'+
+  '<section class="card flush">'+mock+'</section><div class="mq"><div>'+ni.concat(ni).map(function(n){return '<span class="chip">'+n+'</span>'}).join('')+'</div></div>'+
+  '<h2 id="story" style="margin-top:14px">Why we built this</h2>'+ch+'<h2 style="margin-top:14px">Built for trust</h2><div class="grid">'+va+'</div><h2 id="pricing" style="margin-top:14px">Pricing</h2><div class="cap" style="margin-top:-10px">From $50 per month. 2% off on 3, 6 and 12 month plans.</div><div class="grid">'+pr+'</div><button class="btn f" data-a="go" data-v="up">Get started</button><div class="ft"><a href="#">Terms</a><a href="#">Privacy</a><a href="#">Refund policy</a><a href="#">Cookies</a></div><div class="cap">© ProspectFlow Solutions</div>';
+}
+/* AUTH */
+function Auth(){var up=S.mode==='up';
+  return '<div class="top"><button class="btn g sm" data-a="go" data-v="landing">'+ic('back')+'Back</button>'+logo(17)+'</div><div class="stack" style="gap:6px;margin-top:8px"><h1 class="hero" style="font-size:34px">'+(up?'Create your account':'Welcome back')+'</h1><p class="sub">Manage prospects, campaigns and replies from one workspace.</p></div>'+
+  '<div class="stack" style="gap:16px">'+(up?'<label class="lb">Full name<span class="in"><input id="fn" autocomplete="name" placeholder="Ade Olu"></span></label>':'')+'<label class="lb">Email<span class="in"><input id="em" type="email" autocomplete="email" placeholder="you@company.com"></span></label><label class="lb">Password<span class="in"><input id="pw" type="password" autocomplete="'+(up?'new-password':'current-password')+'" placeholder="At least 8 characters"></span></label>'+
+  (up?'<div class="row" style="padding:0;min-height:0;border:0;align-items:flex-start"><button class="ck '+(S.agree?'on':'')+'" data-a="agree" aria-label="Agree">'+ic('chk')+'</button><span class="cap" style="font-size:13px">I agree to the <a href="#">Terms of Service</a> and acknowledge the <a href="#">Privacy Policy</a>.</span></div>':'')+
+  '<div class="msg" id="am" role="status"></div><button class="btn f" data-a="sub">'+(up?'Create account':'Sign in')+'</button><button class="btn g f" data-a="go" data-v="'+(up?'in':'up')+'">'+(up?'I already have an account':'Create an account')+'</button></div>';
+}
+/* CHECKOUT */
+function Pay(){var u=S.cur==='USD',r=S.ren;
+  return '<div class="top"><button class="btn g sm" data-a="go" data-v="'+(r?'set':'up')+'">'+ic('back')+'Back</button>'+logo(17)+'</div><div class="stack" style="gap:8px"><span class="pill" style="align-self:flex-start"><i style="background:var(--red)"></i>'+(r?'Subscription':'Activation pending')+'</span><h1 style="font-size:30px">'+(r?'Renew your subscription':'Activate your workspace')+'</h1><p class="sub">Choose a subscription. Access is enabled only after Flutterwave verifies payment.</p></div>'+
+  '<div class="seg">'+['NGN','USD'].map(function(c){return '<button data-a="cur" data-v="'+c+'" class="'+(S.cur===c?'on':'')+'">'+(c==='NGN'?'NGN ₦':'USD $')+'</button>'}).join('')+'</div>'+
+  '<div class="grid">'+PL.map(function(p){return '<button class="card pick '+(S.plan===p[0]?'on':'')+'" data-a="plan" data-v="'+p[0]+'"><span class="cap">'+p[0]+' month'+(p[0]>1?'s':'')+'</span><span style="font-size:26px;font-weight:700;letter-spacing:-.03em">'+(u?'$'+p[1]:'₦'+p[2].toLocaleString('en-US'))+'</span><span class="cap">'+(p[3]?p[3]+'% discount':'Standard price')+'</span></button>'}).join('')+'</div>'+
+  '<p class="cap" style="margin:0">By continuing to payment, you confirm that you have reviewed our <a href="#">Terms</a>, <a href="#">Privacy Policy</a> and <a href="#">Refund Policy</a>.</p><button class="btn f" data-a="pay">Continue to secure checkout</button>';
+}
+function Check(){return '<div class="top"><span></span>'+logo(17)+'</div><div class="card stack" style="text-align:center;margin-top:40px;padding:28px 20px;align-items:center">'+(S.ok?'<div class="av" style="width:64px;height:64px;background:var(--red);color:#fff">'+ic('chk')+'</div><h1 style="font-size:28px">Payment verified</h1><p class="body">Your workspace is active. You can start finding prospects.</p><button class="btn f" data-a="go" data-v="app">Open dashboard</button>':'<div class="sp"></div><h1 style="font-size:28px">Checking your payment</h1><p class="body">Flutterwave has returned you to ProspectFlow. We are checking whether the payment has been verified.</p><p class="cap" style="margin:0">Do not pay again while this page is checking.</p>')+'</div>'}
+/* APP */
+function Home(){var k=S.per/30,f=function(x){return Math.round(x*k)},tot=f(143),out=f(58),rep=f(21);
+  var pipe=[['new',92],['qualified',64],['contacted',58],['replied',21],['customer',8]].map(function(x){var r=x[0]==='replied'||x[0]==='customer';return '<div><div class="sec" style="margin:0 0 6px"><span class="t">'+SC[x[0]][0]+'</span><b>'+f(x[1])+'</b></div><div class="bar" style="--c:'+(r?'var(--red)':'var(--tx)')+'"><i style="width:'+(x[1]/92*100)+'%"></i></div></div>'}).join('');
+  return head('Dashboard','Your outreach at a glance')+'<div class="seg">'+[7,30,90].map(function(d){return '<button data-a="per" data-v="'+d+'" class="'+(S.per===d?'on':'')+'">'+d+' days</button>'}).join('')+'</div><div class="grid">'+tile('Prospects',tot,'<b>+'+f(12)+'</b> new')+tile('Emails sent',out,'<b>'+f(9)+'</b> today')+tile('Replies',rep,'<b>2</b> unread',1)+tile('Reply rate',Math.round(rep/out*100)+'%','of emails sent')+'</div>'+
+  '<section class="card"><div class="sec"><h2>Outreach activity</h2></div><div class="leg" style="margin-bottom:10px"><span><i style="background:var(--tx)"></i>Sent</span><span><i style="background:var(--red)"></i>Replies</span></div>'+chart(S.per===7?7:S.per===30?24:36)+'</section><section class="card"><div class="sec"><h2>Pipeline</h2></div><div class="stack">'+pipe+'</div></section>';}
+function Finder(){var srcs=['Websites','Directories','Instagram','LinkedIn','Facebook','X'];
+  var res=S.load?'<div class="card"><div class="sp"></div></div>':S.found?'<section class="card flush"><div class="sec" style="padding:14px 14px 0"><h2>Qualified businesses</h2><span class="cap">'+L.length+' results</span></div>'+L.map(function(l){var ad=S.added[l.id];return '<div class="row"><div class="m"><div class="t">'+l.n+'</div><div class="s">'+l.c+' · '+l.sc+'/100 match</div></div><button class="btn sm'+(ad?' g':'')+'" data-a="imp" data-v="'+l.id+'" '+(ad?'disabled':'')+'>'+(ad?'Added':'Import')+'</button></div>'}).join('')+'</section>':'';
+  return head('Finder','Find businesses to contact')+'<div class="card stack"><label class="in">'+ic('find')+'<input id="fq" value="Dentists in Lagos" placeholder="Niche and location" autocomplete="off"></label><div class="cap">Sources</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+srcs.map(function(s){return '<button class="chip '+(S.src.indexOf(s)>-1?'on':'')+'" data-a="src" data-v="'+s+'">'+s+'</button>'}).join('')+'</div><button class="btn f" data-a="find">Find leads</button></div>'+res;}
+function plist(){var rows=P.filter(function(p){return(S.flt==='all'||p.st===S.flt)&&(p.co+p.ct+p.em).toLowerCase().indexOf(S.q.toLowerCase())>-1});if(!rows.length)return '<div class="empty">No prospects match. Clear the filter or add a new one.</div>';return rows.map(function(p){return '<div class="row"><div class="ini">'+p.co.slice(0,2).toUpperCase()+'</div><div class="m"><div class="t">'+p.co+'</div><div class="s">'+p.ct+' · '+p.em+'</div><div style="margin-top:6px">'+pill(p.st)+'</div></div><button class="ib" data-a="del" data-v="'+p.id+'" aria-label="Delete '+p.co+'">'+ic('trash')+'</button></div>'}).join('')}
+function Pros(){var fl=['all','new','qualified','contacted','replied','customer'];return head('Prospects',P.length+' people in your pipeline','<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-a="add" aria-label="Add prospect" style="width:44px;min-height:44px;padding:0;border-radius:50%">'+ic('plus')+'</button><button class="av" data-a="acct" aria-label="Account">AO</button></div>')+'<label class="in">'+ic('find')+'<input id="pq" value="'+S.q+'" placeholder="Search prospects" autocomplete="off"></label><div class="chips">'+fl.map(function(f){var n=f==='all'?P.length:P.filter(function(p){return p.st===f}).length;return '<button class="chip '+(S.flt===f?'on':'')+'" data-a="flt" data-v="'+f+'">'+(f==='all'?'All':SC[f][0])+' <small>'+n+'</small></button>'}).join('')+'</div><section class="card flush" id="pl">'+plist()+'</section>'}
+function Camps(){return head('Campaigns','Email sequences and results','<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-a="newc" aria-label="New campaign" style="width:44px;min-height:44px;padding:0;border-radius:50%">'+ic('plus')+'</button><button class="av" data-a="acct" aria-label="Account">AO</button></div>')+C.map(function(c){var pc=Math.round(c.sent/c.tot*100),sx={sending:['Sending','var(--tx)'],sent:['Sent','#8E8E93'],draft:['Draft','#48484A'],paused:['Paused','#FF453A']}[c.st];return '<section class="card stack"><div class="sec" style="margin:0"><div class="m"><div class="t" style="font-size:17px">'+c.n+'</div><div class="s">Sending from '+c.m+'</div></div><span class="pill" style="--c:'+sx[1]+'"><i></i>'+sx[0]+'</span></div><div><div class="sec" style="margin:0 0 6px"><span class="cap">'+c.sent+' of '+c.tot+' sent</span><span class="cap">'+pc+'%</span></div><div class="bar"><i style="width:'+pc+'%"></i></div></div><div class="grid" style="gap:8px"><div><div class="cap">Replies</div><div class="t red">'+c.rep+'</div></div><div><div class="cap">Reply rate</div><div class="t">'+(c.sent?Math.round(c.rep/c.sent*100):0)+'%</div></div></div>'+(c.st==='sent'?'':'<button class="btn g f" data-a="pause" data-v="'+c.id+'">'+(c.st==='sending'?'Pause':c.st==='paused'?'Resume':'Start sending')+'</button>')+'</section>'}).join('')}
+function Inbox(){var li=S.inb==='inbox'?M:[];return head('Inbox',M.filter(function(m){return m.u}).length+' unread replies')+'<div class="seg">'+['inbox','spam','hidden'].map(function(x){return '<button data-a="inb" data-v="'+x+'" class="'+(S.inb===x?'on':'')+'">'+x[0].toUpperCase()+x.slice(1)+'</button>'}).join('')+'</div><section class="card flush">'+(li.length?li.map(function(m){return '<button class="row" style="align-items:flex-start;min-height:88px" data-a="open" data-v="'+m.id+'"><span class="dot '+(m.u?'':'o')+'" style="margin-top:16px"></span><div class="ini">'+m.f.split(' ').map(function(w){return w[0]}).join('')+'</div><div class="m"><div class="sec" style="margin:0;gap:8px"><span class="t">'+m.f+'</span><span class="cap" style="flex:none">'+m.t+'</span></div><div class="t" style="font-weight:500;font-size:15px">'+m.s+'</div><div class="s">'+(m.r?'You: '+m.r:m.b)+'</div></div></button>'}).join(''):'<div class="empty">Nothing in '+S.inb+' right now.</div>')+'</section>'}
+function Stats(){var k=S.per/30,f=function(x){return Math.round(x*k)};var fu=[['Discovered',143],['Approved',96],['Qualified',64],['Contacted',58],['Replied',21],['Customer',8]].map(function(x,i,a){return '<div><div class="sec" style="margin:0 0 6px"><span class="t">'+x[0]+'</span><span><b>'+f(x[1])+'</b> <span class="cap">'+(i?Math.round(x[1]/a[i-1][1]*100)+'% of previous':'')+'</span></span></div><div class="bar" style="--c:'+(i>3?'var(--red)':'var(--tx)')+'"><i style="width:'+x[1]/143*100+'%"></i></div></div>'}).join('');
+  return back('Analytics','app')+'<div class="seg">'+[7,30,90].map(function(d){return '<button data-a="per" data-v="'+d+'" class="'+(S.per===d?'on':'')+'">'+d+' days</button>'}).join('')+'</div><section class="card"><div class="sec"><h2>Outreach over time</h2></div>'+chart(S.per===7?7:S.per===30?24:36)+'</section><section class="card"><div class="sec"><h2>Funnel</h2></div><div class="stack">'+fu+'</div></section>'}
+function Set(){var co=function(k,n){return '<div class="row"><div class="m"><div class="t">'+n+'</div><div class="s">'+(S[k]?'Connected':'Not connected')+'</div></div><button class="btn sm'+(S[k]?' g':'')+'" data-a="mb" data-v="'+k+'">'+(S[k]?'Disconnect':'Connect')+'</button></div>'};
+  return back('Settings','app')+'<section class="card flush"><div class="sec" style="padding:14px 14px 0"><h2>Lead search</h2></div><div class="row"><div class="m"><div class="t">Tavily</div></div><span class="pill"><i style="background:var(--tx)"></i>Ready</span></div><div class="row"><div class="m"><div class="t">Exa</div></div><span class="pill"><i style="background:var(--tx)"></i>Ready</span></div></section>'+
+  '<section class="card stack"><h2>Email sending provider</h2><div class="seg">'+['Resend','Brevo'].map(function(x){return '<button data-a="prov" data-v="'+x+'" class="'+(S.prov===x?'on':'')+'">'+x+'</button>'}).join('')+'</div><label class="lb">API key<span class="in"><input type="password" placeholder="Your provider API key"></span></label><label class="lb">Verified sender email<span class="in"><input type="email" placeholder="you@yourdomain.com"></span></label><button class="btn f" data-a="conn">Connect provider</button></section>'+
+  '<section class="card flush"><div class="sec" style="padding:14px 14px 0"><h2>Mailbox for replies</h2></div>'+co('gm','Gmail')+co('ol','Outlook')+'</section>'+
+  '<section class="card stack"><h2>Subscription</h2><div class="row" style="padding:0;min-height:0;border:0"><div class="m"><div class="t">Active</div><div class="s">Renews 6 Jan 2027</div></div><span class="pill"><i style="background:var(--tx)"></i>Paid</span></div><button class="btn r f" data-a="go" data-v="renew">Renew plan</button></section>'}
+var V={home:Home,find:Finder,pros:Pros,camps:Camps,inbox:Inbox};
+var T=[['home','Home','home'],['find','Finder','find'],['pros','Prospects','users'],['camps','Campaigns','send'],['inbox','Inbox','mail']];
+function draw(keep){var m=document.getElementById('main'),y=m.scrollTop,sc=S.scr;
+  m.innerHTML=({landing:Landing,auth:Auth,pay:Pay,check:Check,stats:Stats,set:Set}[sc]||V[S.tab])();
+  m.className='scroll'+(sc==='app'?'':' nt');if(keep)m.scrollTop=y;else if(m.animate)m.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});
+  var tb=document.getElementById('tabs');tb.hidden=sc!=='app';
+  document.getElementById('bub').style.setProperty('--i',T.map(function(t){return t[0]}).indexOf(S.tab));
+  document.getElementById('tg').innerHTML=T.map(function(t){var b=t[0]==='inbox'&&M.filter(function(x){return x.u}).length;return '<button data-a="tab" data-v="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'">'+ic(t[2])+t[1]+(b?'<span class="bg">'+b+'</span>':'')+'</button>'}).join('')}
+function sheet(h){document.getElementById('sheet').innerHTML='<div class="grab"></div>'+h;document.getElementById('ov').classList.add('show')}
+function close(){document.getElementById('ov').classList.remove('show')}
+function toast(msg,u){var t=document.getElementById('toast'),b=document.getElementById('tundo');document.getElementById('tmsg').textContent=msg;b.hidden=!u;undo=u||null;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show');undo=null},4200)}
+function go(v){close();var o={landing:['landing'],in:['auth','in'],up:['auth','up'],pay:['pay'],renew:['pay',1],check:['check'],app:['app'],stats:['stats'],set:['set']}[v];S.scr=o[0];if(v==='in'||v==='up')S.mode=v;if(v==='pay'||v==='renew')S.ren=v==='renew'?1:0;if(v==='pay'||v==='up'&&0)S.ren=0;
+  if(v==='check'){S.ok=0;clearTimeout(ct);ct=setTimeout(function(){S.ok=1;if(S.scr==='check')draw()},2200)}draw();document.getElementById('main').scrollTop=0}
+document.addEventListener('click',function(e){
+  if(e.target.id==='ov'){close();return}
+  if(e.target.id==='tundo'){if(undo)undo();document.getElementById('toast').classList.remove('show');return}
+  var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a,v=el.dataset.v;
+  if(a==='go')go(v);
+  else if(a==='tab'){S.tab=v;draw();document.getElementById('main').scrollTop=0}
+  else if(a==='sc'){var x=document.getElementById(v);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(a==='agree'){S.agree=S.agree?0:1;el.classList.toggle('on',!!S.agree)}
+  else if(a==='sub'){var em=document.getElementById('em').value,pw=document.getElementById('pw').value,m=document.getElementById('am');
+    if(em.indexOf('@')<1){m.textContent='Enter a valid email address.';return}if(pw.length<8){m.textContent='Password must be at least 8 characters.';return}
+    if(S.mode==='up'&&!S.agree){m.textContent='Accept the Terms and Privacy Policy to continue.';return}go(S.mode==='up'?'pay':'app')}
+  else if(a==='cur'){S.cur=v;draw(1)}else if(a==='plan'){S.plan=+v;draw(1)}
+  else if(a==='pay')go('check');
+  else if(a==='per'){S.per=+v;draw(1)}else if(a==='flt'){S.flt=v;draw(1)}else if(a==='inb'){S.inb=v;draw(1)}
+  else if(a==='prov'){S.prov=v;draw(1)}else if(a==='conn'){toast(S.prov+' connected')}
+  else if(a==='mb'){S[v]=S[v]?0:1;draw(1);toast((v==='gm'?'Gmail':'Outlook')+(S[v]?' connected':' disconnected'))}
+  else if(a==='src'){var i=S.src.indexOf(v);i>-1?S.src.splice(i,1):S.src.push(v);draw(1)}
+  else if(a==='find'){S.load=1;S.found=0;draw(1);setTimeout(function(){S.load=0;S.found=1;draw(1)},800)}
+  else if(a==='imp'){S.added[v]=1;var l=L.filter(function(x){return x.id==v})[0];P.unshift({id:100+ +v,co:l.n,ct:'Not set',em:'info@'+l.n.split(' ')[0].toLowerCase()+'.example',st:'new'});draw(1);toast(l.n+' added to Prospects')}
+  else if(a==='del'){var p=P.filter(function(x){return x.id==v})[0];pend=p.id;sheet('<h2>Delete prospect?</h2><p class="body">'+p.co+' and its message history will be removed from your pipeline.</p><button class="btn r f" data-a="cdel">Delete</button><button class="btn g f" data-a="cancel">Cancel</button>')}
+  else if(a==='cdel'){var ix=P.findIndex(function(x){return x.id===pend}),rm=P.splice(ix,1)[0];close();draw(1);toast('Prospect deleted',function(){P.splice(ix,0,rm);draw(1)})}
+  else if(a==='cancel')close();
+  else if(a==='open'){var m2=M.filter(function(x){return x.id==v})[0];m2.u=0;draw(1);pend=m2.id;sheet('<div><h2>'+m2.s+'</h2><p class="cap" style="margin:4px 0 0">From '+m2.f+' · '+m2.t+'</p></div><p class="body">'+m2.b+'</p>'+(m2.r?'<div class="card"><div class="cap">Your reply</div><p class="body" style="margin-top:6px;color:var(--tx)">'+m2.r+'</p></div>':'')+'<button class="btn f" data-a="reply">Reply</button><button class="btn g f red" data-a="dmsg">Delete message</button>')}
+  else if(a==='reply'){var mm=M.filter(function(x){return x.id===pend})[0];sheet('<div class="top"><button class="btn g sm" data-a="cancel">Cancel</button><h3>Reply</h3><button class="btn sm" id="sd" data-a="send" disabled>Send</button></div><div><div class="row" style="padding:10px 2px;min-height:0"><span class="cap" style="width:58px">To</span><span class="t" style="font-weight:500">'+mm.f+'</span></div><div class="row" style="padding:10px 2px;min-height:0"><span class="cap" style="width:58px">Subject</span><span class="t" style="font-weight:500">Re: '+mm.s.replace(/^Re: /,'')+'</span></div></div><label class="in" style="align-items:flex-start;padding:0"><textarea class="ta" id="rt" placeholder="Write your reply"></textarea></label><div class="msg" id="rm"></div>');setTimeout(function(){var t=document.getElementById('rt');if(t)t.focus()},420)}
+  else if(a==='send'){var tx=document.getElementById('rt').value.trim();if(!tx){document.getElementById('rm').textContent='Write a message before sending.';return}var m3=M.filter(function(x){return x.id===pend})[0];m3.r=tx;close();draw(1);toast('Reply sent')}
+  else if(a==='dmsg'){var j=M.findIndex(function(x){return x.id===pend}),r=M.splice(j,1)[0];close();draw(1);toast('Message deleted',function(){M.splice(j,0,r);draw(1)})}
+  else if(a==='pause'){var c=C.filter(function(x){return x.id==v})[0];c.st=c.st==='sending'?'paused':'sending';draw(1);toast('Campaign '+(c.st==='sending'?'running':'paused'))}
+  else if(a==='add'||a==='newc'){sheet('<h2>'+(a==='add'?'Add prospect':'New campaign')+'</h2><label class="in"><input placeholder="'+(a==='add'?'Company name':'Campaign name')+'"></label><label class="in"><input placeholder="'+(a==='add'?'Email address':'Mailbox')+'"></label><button class="btn f" data-a="cancel">Save</button>')}
+  else if(a==='acct'){sheet('<div class="row" style="padding:0;border:0"><div class="ini">AO</div><div class="m"><div class="t">Ade Olu</div><div class="s">ade@prospectflow.example</div></div></div><section class="card flush"><button class="row" data-a="go" data-v="stats"><div class="m t">Analytics</div></button><button class="row" data-a="go" data-v="set"><div class="m t">Settings</div></button><button class="row" data-a="go" data-v="renew"><div class="m t">Renew subscription</div></button></section><div class="cap">Appearance</div><div class="seg">'+['dark','light'].map(function(x){return '<button data-a="th" data-v="'+x+'" class="'+((document.documentElement.dataset.theme||'dark')===x?'on':'')+'">'+(x==='dark'?'Dark':'Light')+'</button>'}).join('')+'</div><button class="btn g f red" data-a="go" data-v="landing">Sign out</button>')}
+  else if(a==='th'){document.documentElement.dataset.theme=v;el.parentNode.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b===el)})}
+  else if(a==='menu'){sheet('<section class="card flush"><button class="row" style="min-height:56px" data-a="scm" data-v="story"><div class="m t">Story</div></button><button class="row" style="min-height:56px" data-a="scm" data-v="pricing"><div class="m t">Pricing</div></button></section><button class="btn f" data-a="go" data-v="up">Get started</button><button class="btn g f" data-a="go" data-v="in">Sign in</button>')}
+  else if(a==='scm'){close();setTimeout(function(){var x=document.getElementById(v);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})},300)}
+  else if(a==='jump'){sheet('<h2>Preview screens</h2><section class="card flush">'+[['landing','Landing page'],['up','Create account'],['in','Sign in'],['pay','Checkout (activate)'],['check','Payment check'],['app','Dashboard and app'],['stats','Analytics'],['set','Settings'],['renew','Renewal checkout']].map(function(x){return '<button class="row" style="min-height:52px" data-a="go" data-v="'+x[0]+'"><div class="m t">'+x[1]+'</div></button>'}).join('')+'</section>')}
+});
+document.addEventListener('input',function(e){if(e.target.id==='pq'){S.q=e.target.value;document.getElementById('pl').innerHTML=plist()}else if(e.target.id==='rt'){var b=document.getElementById('sd');if(b)b.disabled=!e.target.value.trim()}});
+draw();
+</script>
+</body>
+</html>
