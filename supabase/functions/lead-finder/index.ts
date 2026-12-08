@@ -161,6 +161,53 @@ async function searchWeb(q: string, serperKey?: string, braveKey?: string) {
   const paid=await paidSearch(q,serperKey,braveKey);
   return {results:paid,provider:paid.length?(serperKey?"Serper backup":"Brave backup"):"public sources returned no results"};
 }
+
+async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
+ const system="Return JSON only: {queries:[{q,source}]}. Plan 4-8 precise public-web searches for real businesses/professionals/creators. Include the exact location in quotes in every query. Respect target type and selected sources. Never invent facts or contacts. Exclude adult content.";
+ const payload={niche,location,target_type:targetType,keywords,selected_sources:sources,deep_search:deep};
+ const key=Deno.env.get("GROQ_API_KEY")||Deno.env.get("GROQ_API_TOKEN"),gem=Deno.env.get("GEMINI_API_KEY")||Deno.env.get("GOOGLE_GEMINI_API_KEY");
+ try{
+  let content="";
+  if(key){const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:"llama-3.3-70b-versatile",temperature:0.15,max_tokens:900,response_format:{type:"json_object"},messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}]}),signal:AbortSignal.timeout(12000)});const d=await r.json();if(!r.ok)throw new Error(d.error?.message||"AI planner failed");content=d.choices?.[0]?.message?.content||""}
+  else if(gem){const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+encodeURIComponent(gem),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{parts:[{text:JSON.stringify(payload)}]}],generationConfig:{temperature:0.15,responseMimeType:"application/json"}}),signal:AbortSignal.timeout(12000)});const d=await r.json();if(!r.ok)throw new Error(d.error?.message||"AI planner failed");content=d.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||""}
+  else throw new Error("No AI model key configured");
+  const parsed=JSON.parse(content.trim()),queries=(Array.isArray(parsed.queries)?parsed.queries:[]).map(x=>({q:String(x.q||"").trim().slice(0,400),source:String(x.source||"web")})).filter(x=>x.q).slice(0,deep?8:6);
+  if(queries.length>=3)return {queries,provider:key?"groq":"gemini",fallback:false};
+  throw new Error("AI planner returned too few queries");
+ }catch(e){return {queries:queriesFor(niche,location,keywords,sources,targetType).slice(0,deep?8:6),provider:"deterministic_fallback",fallback:true,error:String(e?.message||e)}}
+}
+async function pfV87Osm(location){
+ const results=[];
+ try{
+  const g=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(location),{headers:{"User-Agent":"ProspectFlowLeadFinder/1.0 contact: bahdboidancer@gmail.com"},signal:AbortSignal.timeout(9000)});
+  const geo=await g.json();if(!Array.isArray(geo)||!geo[0])return {results,error:"Location geocoding returned no match"};
+  const lat=Number(geo[0].lat),lon=Number(geo[0].lon),q='[out:json][timeout:18];(node["name"]["shop"](around:25000,'+lat+','+lon+');way["name"]["shop"](around:25000,'+lat+','+lon+');node["name"]["office"](around:25000,'+lat+','+lon+');way["name"]["office"](around:25000,'+lat+','+lon+');node["name"]["amenity"](around:25000,'+lat+','+lon+');way["name"]["amenity"](around:25000,'+lat+','+lon+');node["name"]["craft"](around:25000,'+lat+','+lon+');way["name"]["craft"](around:25000,'+lat+','+lon+'););out center tags 100;';
+  const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q),signal:AbortSignal.timeout(22000)}),d=await r.json();if(!r.ok)throw new Error("OpenStreetMap Overpass failed");
+  for(const e of d.elements||[]){const t=e.tags||{};if(!t.name)continue;const website=t.website||t["contact:website"]||null;results.push({title:t.name,link:website||"https://www.openstreetmap.org/"+e.type+"/"+e.id,website,email:cleanEmail(t.email||t["contact:email"]||""),phone:t.phone||t["contact:phone"]||null,snippet:[t.shop,t.office,t.amenity,t.craft,t.description].filter(Boolean).join(" · "),location:[t["addr:city"],t["addr:state"],t["addr:country"]].filter(Boolean).join(", ")||location,source:"openstreetmap",osm_id:e.id})}
+  return {results,place:geo[0].display_name};
+ }catch(e){return {results,error:String(e?.message||e)}}
+}
+async function pfV87Provider(provider,q,db,userId,monthStart,budget){
+ const key=provider==="tavily"?Deno.env.get("TAVILY_API_KEY"):Deno.env.get("EXA_API_KEY");if(!key)return {results:[],status:"not_configured"};
+ const rate=await db.rpc("pf_take_provider_rate_slot",{p_provider:provider,p_interval_seconds:1000});if(rate.error)throw rate.error;if(!rate.data)return {results:[],status:"rate_limited"};
+ const free=provider==="tavily"?1000:2500,cost=provider==="tavily"?0.008:0.004,reserve=await db.rpc("pf_reserve_provider_search",{p_provider:provider,p_month_start:monthStart,p_free_allowance:free,p_unit_cost:cost,p_budget:budget});
+ if(reserve.error)throw reserve.error;const slot=reserve.data?.[0];if(!slot?.allowed)return {results:[],status:"provider_limit_reached"};
+ let ok=false,results=[];
+ try{
+  let r,d;
+  if(provider==="tavily"){r=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({api_key:key,query:q,search_depth:"basic",topic:"general",max_results:10,include_answer:false,include_raw_content:false,include_images:false}),signal:AbortSignal.timeout(14000)});d=await r.json();if(!r.ok)throw new Error(d.detail||d.error||"Tavily request failed");results=(d.results||[]).map(x=>({title:x.title||"",snippet:x.content||"",link:x.url||""}))}
+  else{r=await fetch("https://api.exa.ai/search",{method:"POST",headers:{"x-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({query:q,type:"auto",numResults:10,contents:{text:{maxCharacters:1000}}}),signal:AbortSignal.timeout(14000)});d=await r.json();if(!r.ok)throw new Error(d.error||d.message||"Exa request failed");results=(d.results||[]).map(x=>({title:x.title||"",snippet:x.text||x.summary||"",link:x.url||""}))}
+  ok=true;return {results,status:"working"};
+ }catch(e){return {results:[],status:"failed",error:String(e?.message||e)}}
+ finally{await db.rpc("pf_settle_provider_search",{p_provider:provider,p_month_start:monthStart,p_free_reserved:!!slot.free_reserved,p_unit_cost:cost,p_success:ok});if(ok)await db.rpc("pf_log_user_provider_usage",{p_user_id:userId,p_provider:provider,p_month_start:monthStart,p_estimated_cost:slot.free_reserved?0:cost})}
+}
+function pfV87Adult(s){return /\b(porn|pornography|escort|adult entertainment|sexcam|xxx|explicit content)\b/i.test(s)||/(^|[./_-])(porn|xxx|adult|escort)([./_-]|$)/i.test(s)}
+function pfV87Conflict(text,location){
+ const t=text.toLowerCase(),l=location.toLowerCase();
+ const pairs=[["nigeria",/\b(ghana|kenya|south africa|united states|usa|united kingdom|uk|canada|australia|india)\b/],["ghana",/\b(nigeria|kenya|south africa|united states|usa|united kingdom|uk|canada|australia|india)\b/],["united kingdom",/\b(nigeria|ghana|kenya|south africa|united states|usa|canada|australia|india)\b/],["usa",/\b(nigeria|ghana|kenya|south africa|united kingdom|uk|canada|australia|india)\b/]];
+ const wanted=pairs.find(x=>l.includes(x[0]));return !!(wanted&&wanted[1].test(t));
+}
+
 function contactPageLinks(html:string,base:string,host:string){const out:string[]=[],re=/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;let m;while((m=re.exec(html))&&out.length<4){const u=safePublicUrl(decodeHtml(m[1]),base);if(!u||u.hostname.toLowerCase()!==host)continue;if(/contact|about|team|impressum|support|reach-us/i.test(u.pathname+" "+u.search+" "+plainText(m[2])))if(!out.includes(u.toString()))out.push(u.toString())}return out}
 async function inspectWebsite(result:any){const start=safePublicUrl(result.link);if(!start)return {emails:[],website:null,title:result.title||"",description:result.snippet||""};const host=start.hostname.toLowerCase();if(/(^|\.)((instagram|facebook|tiktok|linkedin|x)\.com)$/.test(host))return {emails:[],website:null,title:result.title||"",description:result.snippet||""};const pages=[start.toString()],seen=new Set<string>(),emails=new Set<string>();let title=result.title||"",description=result.snippet||"";while(pages.length&&seen.size<3){const pageUrl=pages.shift()!;if(seen.has(pageUrl))continue;seen.add(pageUrl);try{const html=await fetchPublicPage(new URL(pageUrl)),text=plainText(html);[...(html+" "+text).match(emailPattern)||[]].map(cleanEmail).filter(Boolean).forEach(e=>emails.add(e));const t=html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1];if(t)title=plainText(t).slice(0,240);if(text.length>60)description=text.slice(0,1200);if(seen.size===1){for(const link of contactPageLinks(html,pageUrl,host)){pages.push(link);if(pages.length>=2)break}}}catch(e){console.warn("Public website fetch skipped",pageUrl,String(e))}}return {emails:[...emails].slice(0,5),website:start.origin,title,description}}
 Deno.serve(async (req: Request) => {
@@ -191,17 +238,17 @@ Deno.serve(async (req: Request) => {
      const {data:rateAllowed,error:rateError}=await db.rpc("pf_take_user_rate_slot",{p_user_id:user.id,p_action:"lead_finder",p_limit:5,p_window_seconds:60});
      if(rateError)throw rateError;
      if(!rateAllowed)return json({error:"Please wait before starting another lead search."},429);
-     const {data:dailyRows,error:dailyError}=await db.rpc("pf_reserve_daily_search",{p_user_id:user.id,p_daily_limit:100});
-     if(dailyError)throw dailyError;
-     if(!dailyRows?.[0]?.allowed)return json({error:"You have reached today's Lead Finder search limit. Try again tomorrow."},429);
-
-    const input = await req.json();
+    const input = await req.json().catch(()=>({}));
+    if(input.action==="provider_status"){
+      const hasTavily=!!Deno.env.get("TAVILY_API_KEY"),hasExa=!!Deno.env.get("EXA_API_KEY"),hasAI=!!(Deno.env.get("GROQ_API_KEY")||Deno.env.get("GROQ_API_TOKEN")||Deno.env.get("GEMINI_API_KEY")||Deno.env.get("GOOGLE_GEMINI_API_KEY"));
+      return json({providers:{tavily:{status:hasTavily?"working":"missing",detail:hasTavily?"Server key configured":"TAVILY_API_KEY is missing"},exa:{status:hasExa?"working":"missing",detail:hasExa?"Server key configured":"EXA_API_KEY is missing"}},ai:{status:hasAI?"working":"missing",detail:hasAI?"Server AI key configured":"GROQ_API_KEY or GEMINI_API_KEY is missing"}});
+    }
     const niche = String(input.niche||"").trim().slice(0,100);
     const location = String(input.location||"").trim().slice(0,100);
     const targetType = ["businesses","creators","professionals","both"].includes(input.target_type) ? input.target_type : "businesses";
     const keywords = Array.isArray(input.keywords) ? input.keywords.map((x:any)=>String(x).trim().slice(0,60)).filter(Boolean).slice(0,8) : [];
-    const allowedSources = ["websites","directories","instagram","facebook","tiktok"];
-    const sources = Array.isArray(input.sources) ? input.sources.filter((x:string)=>allowedSources.includes(x)) : allowedSources;
+    const allowedSources = ["websites","directories","instagram","facebook","tiktok","pinterest","reddit","quora","linkedin","youtube","x"];
+    const sources = Array.isArray(input.sources) ? input.sources.filter((x:string)=>allowedSources.includes(x)) : allowedSources;\n    const deepSearch = !!input.deep_search;
     if (niche.length<2) return json({error:"Enter a niche with at least 2 characters."},400);
     const {data:search,error:searchInsertError} = await db.from("lead_searches").insert({
       user_id:user.id,niche,location:location||null,target_type:targetType,keywords,sources,status:"running"
@@ -212,12 +259,44 @@ Deno.serve(async (req: Request) => {
     const braveKey = Deno.env.get("BRAVE_SEARCH_API_KEY");
     // Free public search is attempted first. Provider API keys are optional backups.
 
-    const queryList = queriesFor(niche,location,keywords,sources,targetType).slice(0,4);
-    const batches = await Promise.all(queryList.map(async item => ({...item,...await searchWeb(item.q,serperKey,braveKey)})));
-    const rawCandidates:any[]=[];let directoriesExpanded=0,directoryPagesSkipped=0;
+    const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),1)).toISOString().slice(0,10);
+    const budget = Number(Deno.env.get("MONTHLY_SEARCH_BUDGET_USD") || 0);
+    const normalized = JSON.stringify({niche:niche.toLowerCase(),location:location.toLowerCase(),targetType,keywords:[...keywords].sort(),sources:[...sources].sort(),deepSearch});
+    const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalized));
+    const cacheKey = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+    const {data:cached,error:cacheError}=await db.from("lead_search_cache").select("results,diagnostics,expires_at").eq("cache_key",cacheKey).gt("expires_at",new Date().toISOString()).maybeSingle();
+    if(cacheError)throw cacheError;
+    let plan:any={queries:[],provider:"cache",fallback:false},osm:any={results:[]},providerStatus:any={tavily:"not_run",exa:"not_run"};
+    const rawCandidates:any[]=cached&&Array.isArray(cached.results)?cached.results:[];let directoriesExpanded=0,directoryPagesSkipped=0;
+    if(!cached){
+      const {data:dailyRows,error:dailyError}=await db.rpc("pf_reserve_daily_search",{p_user_id:user.id,p_daily_limit:100});
+      if(dailyError)throw dailyError;
+      if(!dailyRows?.[0]?.allowed)return json({error:"You have reached today's 100 fresh-search limit. Cached searches remain available."},429);
+      plan=await pfV87Plan(niche,location,targetType,keywords,sources,deepSearch);
+      await db.from("lead_searches").update({diagnostics:{phase:"Searching OpenStreetMap",plan,cache_hit:false}}).eq("id",search.id);
+      osm=await pfV87Osm(location);
+      for(const x of osm.results||[])rawCandidates.push({title:x.title,link:x.website||x.link,source_url:x.link,email:x.email,snippet:x.snippet,source:"openstreetmap",phone:x.phone,website:x.website,location:x.location,osm_id:x.osm_id});
+      const queryList=plan.queries||[];
+      const batches=await Promise.all(queryList.map(async item=>{try{return {...item,...await publicSearch(item.q),status:"working"}}catch(e){return {...item,results:[],provider:"public web",status:"failed",error:String(e?.message||e)}}}));
+      for(const batch of batches)for(const result of batch.results||[]){if(!result.link||pfV87Adult(result.link+" "+result.title+" "+result.snippet))continue;rawCandidates.push({title:result.title||result.link,link:result.link,snippet:result.snippet||"",source:sourceFor(result.link),query:batch.q,search_source:batch.source,search_provider:batch.provider})}
+      if(deepSearch||rawCandidates.length<10){
+        for(const provider of ["tavily","exa"]){
+          let status="not_configured",calls=0;
+          for(const item of queryList.slice(0,3)){
+            const pr=await pfV87Provider(provider,item.q,db,user.id,monthStart,budget);status=pr.status;
+            if(pr.status==="working"){calls++;for(const x of pr.results||[])if(x.link&&!pfV87Adult(x.link+" "+x.title+" "+x.snippet))rawCandidates.push({title:x.title||x.link,link:x.link,snippet:x.snippet||"",source:sourceFor(x.link),query:item.q,search_source:item.source,search_provider:provider})}
+            if(["not_configured","provider_limit_reached","rate_limited"].includes(status))break;
+          }
+          providerStatus[provider]=status;providerStatus[provider+"_calls"]=calls;
+        }
+      }else providerStatus={tavily:"skipped_threshold",exa:"skipped_threshold"};
+      for(const batch of batches)for(const result of batch.results||[]){const u=safePublicUrl(result.link);if(!u||!directoryResult(result,u))continue;directoryPagesSkipped++;try{for(const biz of await extractDirectoryBusinesses(result)){if(!biz.title)continue;directoriesExpanded++;rawCandidates.push({title:biz.title,link:biz.link||biz.profile_url||null,profile_url:biz.profile_url||null,email:biz.email||null,snippet:biz.snippet||result.snippet||"",listing_url:biz.listing_url||result.link,source:biz.source||(biz.link?"website":"directory"),search_source:"directory_extracted",search_provider:batch.provider})}}catch(e){console.warn("Directory expansion skipped",String(e))}}
+      const {error:cacheWriteError}=await db.from("lead_search_cache").upsert({cache_key:cacheKey,niche_norm:niche.toLowerCase(),city_norm:location.toLowerCase(),state_norm:"",country_norm:"",source:"combined_v87",results:rawCandidates.slice(0,180),diagnostics:{plan,providers:providerStatus,osm_count:(osm.results||[]).length},created_at:new Date().toISOString(),expires_at:new Date(Date.now()+14*86400000).toISOString()},{onConflict:"cache_key"});
+      if(cacheWriteError)throw cacheWriteError;
+    }
     for(const batch of batches)for(const result of batch.results){if(rawCandidates.length>=12)break;if(!result.link)continue;const url=safePublicUrl(result.link);if(!url)continue;if(directoryResult(result,url)){directoryPagesSkipped++;try{for(const biz of await extractDirectoryBusinesses(result)){if(rawCandidates.length>=12)break;if(!biz.title)continue;directoriesExpanded++;rawCandidates.push({title:biz.title,link:biz.link||null,profile_url:biz.profile_url||null,source_url:biz.link||biz.profile_url||null,email:biz.email||null,snippet:biz.snippet||result.snippet||"",listing_url:biz.listing_url||result.link,query:batch.q,search_source:"directory_extracted",search_provider:batch.provider,source:biz.source||(biz.link?"website":"directory_business")})}}catch(e){console.warn("Directory expansion skipped",result.link,String(e))}continue}rawCandidates.push({title:result.title||url.hostname,link:result.link,email:[...(String(result.title||"")+" "+String(result.snippet||"")).match(emailPattern)||[]].map(cleanEmail).find(Boolean)||null,snippet:result.snippet||"",listing_url:result.link,source_url:result.link,query:batch.q,search_source:batch.source,search_provider:batch.provider,source:sourceFor(result.link)})}
     const byKey=new Map<string,any>();
-    for(const result of rawCandidates){const url=result.link?safePublicUrl(result.link):null,source=result.source||"website";const page=source==="website"&&url?await inspectWebsite({link:url.toString(),title:result.title,snippet:result.snippet}):{emails:[],website:null,title:result.title,description:result.snippet};const email=[result.email,...page.emails].filter(Boolean).map(cleanEmail).find(Boolean)||null;const website=source==="website"&&url?page.website||url.origin:null;const businessName=String(page.title||result.title||"").trim().slice(0,240);const item={user_id:user.id,search_id:search.id,source,source_url:result.source_url||result.link||result.profile_url||result.listing_url,business_name:businessName,email,website,industry:niche,location:location||null,description:String(page.description||result.snippet||"Public result.").slice(0,1200),email_status:email?"published":"unavailable",confidence:email?0.88:website?0.72:0.35,raw_result:{title:result.title,snippet:result.snippet,link:result.link,profile_url:result.profile_url||null,query:result.query,search_source:result.search_source,search_provider:result.search_provider,discovery_method:result.search_source==="directory_extracted"?"directory_page_expansion_and_business_site_crawl":"public_search_and_business_site_crawl",listing_url:result.listing_url}};if(!item.business_name)continue;const key=websiteKey(item.website)||(email?"email:"+email:"name:"+item.business_name.toLowerCase()+"|"+String(location||"").toLowerCase());if(!byKey.has(key))byKey.set(key,item)}
+    for(const result of rawCandidates){const url=result.link?safePublicUrl(result.link):null,source=result.source||"website";const page=source==="website"&&url?await inspectWebsite({link:url.toString(),title:result.title,snippet:result.snippet}):{emails:[],website:result.website||null,title:result.title,description:result.snippet};const email=[result.email,...page.emails].filter(Boolean).map(cleanEmail).find(Boolean)||null;const website=result.website|| (source==="website"&&url?page.website||url.origin:null);const businessName=String(page.title||result.title||"").trim().slice(0,240);const evidence=[businessName,result.snippet,result.link,result.location].filter(Boolean).join(" ");if(pfV87Adult(evidence)||pfV87Conflict(evidence,location))continue;const nt=niche.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2),hits=nt.filter(x=>evidence.toLowerCase().includes(x)).length;const score=Math.min(100,20+(nt.length?Math.round(50*hits/nt.length):0)+(keywords.filter(x=>evidence.toLowerCase().includes(x.toLowerCase())).length*5)+(String(result.location||location).toLowerCase().includes(location.toLowerCase())?15:0)+(website?7:0)+(email?8:0));if(score<(Number(input.minimum_score)||60))continue;const phone=result.phone||((String(evidence).match(/(?:\+?\d[\d\s().-]{7,}\d)/)||[])[0]||null);const item={user_id:user.id,search_id:search.id,source,source_url:result.source_url||result.link||result.profile_url||result.listing_url,business_name:businessName,email,website,industry:niche,location:result.location||location||null,description:String(page.description||result.snippet||"Public result.").slice(0,1200),email_status:email?"published":"unavailable",confidence:score/100,raw_result:{title:result.title,snippet:result.snippet,link:result.link,profile_url:result.profile_url||null,query:result.query,search_source:result.search_source,search_provider:result.search_provider,match_label:score>=75?"Qualified":"Possible match",score,evidence:{niche_hits:hits,niche_terms:nt.length,email_published:!!email,website_found:!!website},contact_info:{phone:phone?[phone]:[]},discovery_method:result.search_source==="directory_extracted"?"directory_page_expansion_and_business_site_crawl":"multi_source_public_search_and_business_site_crawl",listing_url:result.listing_url}};if(!item.business_name)continue;const key=websiteKey(item.website)||(email?"email:"+email:phone?"phone:"+String(phone).replace(/\D/g,""):"name:"+item.business_name.toLowerCase()+"|"+String(location||"").toLowerCase());if(!byKey.has(key))byKey.set(key,item)}
     const enriched=[...byKey.values()].slice(0,18);
     for (const batch of batches) for (const result of batch.results) {
       const item=[...byKey.values()].find(x=>x.source_url===result.link);
@@ -233,15 +312,9 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       saved = data||[];
     }
-    await db.from("lead_searches").update({status:"completed",results_count:saved.length}).eq("id",search.id);
-    return json({
-      search_id:search.id,
-      results:saved,
-      total_found:enriched.length,
-      saved_count:saved.length,
-      duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,
-      note:"Lead discovery uses free public web search sources first, then visits publicly accessible business websites and contact pages. Emails are collected only when explicitly published; none are guessed. Social platforms may block automated access, so indexed profile links are provided for manual review. Paid search providers are optional backups."
-    });
+    const diagnostics={phase:"Completed",plan,providers:providerStatus,osm_count:(osm.results||[]).length,cache_hit:!!cached,cache_ttl_days:14,monthly_budget_usd:budget,paid_overage_enabled:budget>0,source_counts:Object.fromEntries([...byKey.values()].reduce((m,x)=>{m.set(x.source,(m.get(x.source)||0)+1);return m},new Map())),duplicates_skipped:enriched.length-fresh.length,qualified_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,queries_made:plan.queries?.length||0};
+    await db.from("lead_searches").update({status:"completed",results_count:saved.length,diagnostics}).eq("id",search.id);
+    return json({search_id:search.id,results:saved,total_found:enriched.length,saved_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,queries_made:diagnostics.queries_made,pages_read:0,cache_hit:!!cached,diagnostics,source_diagnostics:Object.entries(diagnostics.source_counts).map(([source,count])=>({source,lead_count:count,status:"working"})),widened:[],note:"Only public evidence is used. Contact details are never fabricated."});
   } catch (error) {
     console.error("lead-finder error",error);
     return json({error:error instanceof Error?error.message:"Lead search failed."},500);
