@@ -145,6 +145,7 @@ var pfCaptureForms=[];
 var pfReplySuggestions=[];
 var pfCurrentEmailDraft=null;
 var pfPendingCampaignSend=null;
+var pfCampaignReview=null;
 var pfAccount=null;
 var PF_STATS={prospects:0,discovered:0,newProspects:0,sentEvents:[],inboundMessages:[],discoveredRows:[],pipeline:{new:0,qualified:0,contacted:0,replied:0,customer:0}};
 var L=[];
@@ -313,38 +314,62 @@ async function pfLoadWorkspaceData(){
  return {prospects:PF_STATS.prospects,discovered:PF_STATS.discovered,campaigns:C.length,messages:M.length};
 }
 function pfOpenCampaignComposer(){
- var eligible=P.filter(function(p){return p.em&&p.em!=='No public email'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.em)&&String(p.st).toLowerCase()!=='replied';});
- if(!eligible.length){sheet('<h2>No eligible prospects</h2><p class="body">Add prospects with valid email addresses before creating a campaign.</p><button class="btn g f" data-a="cancel">Close</button>');return;}
- var rows=eligible.slice(0,200).map(function(p){return '<label class="row" style="justify-content:flex-start;min-height:54px;gap:10px"><input type="checkbox" name="pfCampProspect" value="'+pfEscape(p.id)+'" style="width:18px;height:18px"><span class="m"><span class="t">'+pfEscape(p.co)+'</span><span class="s">'+pfEscape(p.em)+'</span></span></label>'}).join('');
- sheet('<h2>New email campaign</h2><p class="cap">Choose recipients and describe what you are offering. Each selected prospect receives a separately researched message before sending.</p><label class="lb">Campaign name<span class="in"><input id="pfCampName" placeholder="Campaign name"></span></label><label class="lb">Email subject template<span class="in"><input id="pfCampSubject" maxlength="120" placeholder="A short campaign subject"></span></label><label class="lb">Base message<span class="in" style="padding:0"><textarea id="pfCampBody" class="ta" placeholder="Write the core message or offer you want to communicate."></textarea></span></label><label class="lb">What are you offering? <span class="cap">Used to make each prospect email relevant. Be specific.</span><span class="in" style="padding:0"><textarea id="pfCampOffer" class="ta" placeholder="We help independent clinics improve appointment booking through..."></textarea></span></label><div class="sec"><h3>Recipients</h3><button class="btn sm g" data-a="campaign-select-all">Select all</button></div><div class="cap">'+eligible.length+' eligible prospects'+(eligible.length>200?' · showing first 200':'')+'</div><div class="card flush" style="max-height:240px;overflow:auto">'+rows+'</div><div class="msg" id="pfCampMsg"></div><button class="btn f" data-a="campaign-prepare">Prepare and send</button><button class="btn g f" data-a="cancel">Cancel</button>');
+ var eligible=P.filter(function(p){return p.em&&p.em!=='No public email'&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(p.em)&&String(p.st).toLowerCase()!=='replied';});
+ var mailboxes=pfConnections.filter(function(c){return c.status==='connected';});
+ if(!eligible.length){sheet('<h2>No eligible prospects</h2><p class="body">Your imported leads will appear here after they are added to Prospects and have a valid email address. Replied leads are excluded.</p><button class="btn g f" data-a="cancel">Close</button>');return;}
+ if(!mailboxes.length){sheet('<h2>No connected mailbox</h2><p class="body">Connect Gmail, Outlook or SMTP in Settings before creating a campaign.</p><button class="btn g f" data-a="cancel">Close</button>');return;}
+ var options=mailboxes.map(function(c){return '<option value="'+pfEscape(c.id)+'">'+pfEscape((c.display_name||c.provider||'Mailbox')+' · '+c.account_email)+'</option>'}).join('');
+ var rows=eligible.map(function(p){return '<label data-pf-lead-row data-search="'+pfEscape((p.co+' '+p.ct+' '+p.em+' '+p.industry+' '+p.location).toLowerCase())+'" class="row" style="justify-content:flex-start;min-height:54px;gap:10px"><input type="checkbox" name="pfCampProspect" value="'+pfEscape(p.id)+'" style="width:18px;height:18px"><span class="m"><span class="t">'+pfEscape(p.co)+'</span><span class="s">'+pfEscape(p.ct)+' · '+pfEscape(p.em)+'</span></span></label>'}).join('');
+ sheet('<h2>New email campaign</h2><p class="cap">Choose a mailbox, select the imported leads you want to contact, then review each personalized email before anything is sent.</p><label class="lb">Campaign name<span class="in"><input id="pfCampName" placeholder="Campaign name"></span></label><label class="lb">Sending mailbox<select id="pfCampMailbox" class="in" style="width:100%;border:0;outline:0;background:var(--gl);color:var(--tx);padding:0 12px">'+options+'</select></label><label class="lb">Campaign subject direction<span class="in"><input id="pfCampSubject" maxlength="120" placeholder="A short subject direction"></span></label><label class="lb">What are you offering? <span class="cap">Explain your offer clearly. Each message will be written for its recipient.</span><span class="in" style="padding:0"><textarea id="pfCampOffer" class="ta" placeholder="We help independent clinics improve appointment booking through..."></textarea></span></label><label class="lb">Campaign brief <span class="cap">Optional context or key points to include.</span><span class="in" style="padding:0"><textarea id="pfCampBody" class="ta" placeholder="What should the recipient understand about this offer?"></textarea></span></label><div class="sec"><h3>Imported leads · '+eligible.length+'</h3><button class="btn sm g" data-a="campaign-select-all">Select visible</button></div><label class="in">'+ic('find')+'<input id="pfCampLeadSearch" placeholder="Search imported leads by name, contact or email"></label><div class="cap" id="pfCampSelectedCount">0 selected · '+eligible.length+' eligible leads</div><div class="card flush" style="max-height:280px;overflow:auto" id="pfCampLeadList">'+rows+'</div><div class="msg" id="pfCampMsg"></div><button class="btn f" data-a="campaign-prepare">Generate personalized emails</button><button class="btn g f" data-a="cancel">Cancel</button>');
 }
 async function pfPrepareAndSendCampaign(){
- var name=String(document.getElementById('pfCampName')?.value||'').trim(),subject=String(document.getElementById('pfCampSubject')?.value||'').trim(),body=String(document.getElementById('pfCampBody')?.value||'').trim(),offer=String(document.getElementById('pfCampOffer')?.value||'').trim();
+ var name=String(document.getElementById('pfCampName')?.value||'').trim(),subject=String(document.getElementById('pfCampSubject')?.value||'').trim(),body=String(document.getElementById('pfCampBody')?.value||'').trim(),offer=String(document.getElementById('pfCampOffer')?.value||'').trim(),connectionId=String(document.getElementById('pfCampMailbox')?.value||'').trim();
  var ids=Array.from(document.querySelectorAll('input[name="pfCampProspect"]:checked')).map(function(x){return x.value;}),selected=ids.map(function(id){return P.find(function(p){return p.id===id;});}).filter(Boolean);
- if(!name||!subject||!body||!offer||!selected.length){var m=document.getElementById('pfCampMsg');if(m)m.textContent='Complete all campaign fields, describe your offer, and select at least one recipient.';return;}
+ if(!name||!subject||!offer||!connectionId||!selected.length){var m=document.getElementById('pfCampMsg');if(m)m.textContent='Enter a campaign name, subject direction and offer, choose a mailbox, and select at least one lead.';return;}
  var unique=[],seen=new Set();selected.forEach(function(p){var e=p.em.toLowerCase();if(!seen.has(e)){seen.add(e);unique.push(p);}});
- sheet('<h2>Researching '+unique.length+' prospects…</h2><div class="sp"></div><p class="cap">Generating distinct, prospect-specific emails. Nothing will be sent until the deliverability check is reviewed.</p>');
- var created=await pfDb.from('campaigns').insert({user_id:pfSession.user.id,name:name,subject:subject,body:body,status:'draft'}).select('id').single();
+ sheet('<h2>Researching '+unique.length+' leads…</h2><div class="sp"></div><p class="cap">Preparing a separate, prospect-specific email for each selected lead. No messages will be sent during this step.</p>');
+ var created=await pfDb.from('campaigns').insert({user_id:pfSession.user.id,name:name,subject:subject,body:body||offer,status:'draft',connection_id:connectionId}).select('id').single();
  if(created.error)throw created.error;
  var campaignId=created.data.id,prepared=[],failures=[];
  for(var i=0;i<unique.length;i++){
   var p=unique[i];
   try{
-   var r=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id,campaign_context:'Offer: '+offer+'. Campaign brief: '+body.slice(0,250)+'. Subject direction: '+subject}});
+   var r=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id,campaign_context:'Offer: '+offer+'. Campaign brief: '+body.slice(0,350)+'. Subject direction: '+subject}});
    if(r.error)throw new Error(await pfFunctionError(r.error));
    if(r.data?.error)throw new Error(r.data.error);
    if(!r.data?.subject||!r.data?.body)throw new Error('The generator returned an empty message.');
    prepared.push({campaign_id:campaignId,prospect_id:p.id,user_id:pfSession.user.id,status:'queued',personalized_subject:r.data.subject,personalized_body:r.data.body,site_insight:r.data.site_insight||null,site_checked_at:r.data.checked_at||new Date().toISOString()});
-  }catch(e){failures.push(p.co+': '+String(e.message||e));}
+  }catch(e){failures.push({name:p.co,email:p.em,error:String(e.message||e)});}
  }
- if(failures.length||prepared.length!==unique.length){
-  if(prepared.length){const saved=await pfDb.from('campaign_prospects').insert(prepared);if(saved.error)throw saved.error;}
-  sheet('<h2>Some messages need attention</h2><p class="body">'+prepared.length+' of '+unique.length+' prospect messages were prepared. No email has been sent.</p><div class="cap">'+failures.slice(0,8).map(pfEscape).join('<br>')+'</div><button class="btn g f" data-a="cancel">Close</button>');
-  await pfLoadWorkspaceData();return;
+ if(prepared.length){
+  const saved=await pfDb.from('campaign_prospects').insert(prepared);
+  if(saved.error)throw saved.error;
  }
- const saved=await pfDb.from('campaign_prospects').insert(prepared);if(saved.error)throw saved.error;
- close();
- await pfSendCampaignNow(campaignId,null,false);
+ pfCampaignReview={campaignId:campaignId,connectionId:connectionId,prepared:prepared,failures:failures,baseSubject:subject,baseBody:body||offer};
+ await pfShowCampaignReview();
+}
+async function pfShowCampaignReview(){
+ if(!pfCampaignReview)return;
+ var state=pfCampaignReview,items=state.prepared.map(function(d,i){
+  var p=P.find(function(x){return x.id===d.prospect_id;})||{co:'Imported lead',em:''};
+  return '<section class="card stack"><div class="sec" style="margin:0"><div class="m"><div class="t">'+pfEscape(p.co)+'</div><div class="s">'+pfEscape(p.ct||'')+' · '+pfEscape(p.em)+'</div></div><span class="pill"><i></i>Personalized</span></div>'+(d.site_insight?'<p class="cap">Research: '+pfEscape(d.site_insight)+'</p>':'<p class="cap">No website detail was returned; inspect the message carefully before sending.</p>')+'<label class="lb">Subject<input class="in" id="pfReviewSubject-'+i+'" maxlength="120" value="'+pfEscape(d.personalized_subject)+'"></label><label class="lb">Email message<textarea class="ta in" id="pfReviewBody-'+i+'" style="min-height:150px" rows="6">'+pfEscape(d.personalized_body)+'</textarea></label></section>';
+ }).join('');
+ var failureHtml=state.failures.length?'<section class="card stack"><h3>'+state.failures.length+' leads could not be personalized</h3><p class="cap">These leads will not be included in this send.</p>'+state.failures.map(function(f){return '<div class="s">'+pfEscape(f.name)+' · '+pfEscape(f.email)+' — '+pfEscape(f.error)+'</div>'}).join('')+'</section>':'';
+ sheet('<h2>Review personalized emails</h2><p class="cap">'+state.prepared.length+' of '+(state.prepared.length+state.failures.length)+' selected leads are ready. Review and edit every email below. Nothing has been sent.</p>'+items+failureHtml+'<div class="msg" id="pfReviewMsg"></div><button class="btn f" data-a="campaign-review-send" '+(!state.prepared.length?'disabled':'')+'>Save edits and send '+state.prepared.length+' emails</button><button class="btn g f" data-a="campaign-review-close">Save as draft and close</button>');
+}
+async function pfSaveCampaignReview(){
+ if(!pfCampaignReview)return false;
+ var state=pfCampaignReview;
+ for(var i=0;i<state.prepared.length;i++){
+  var subject=String(document.getElementById('pfReviewSubject-'+i)?.value||'').trim(),body=String(document.getElementById('pfReviewBody-'+i)?.value||'').trim();
+  if(!subject||!body){var m=document.getElementById('pfReviewMsg');if(m)m.textContent='Every prepared lead needs a subject and message.';return false;}
+  var d=state.prepared[i];
+  var update=await pfDb.from('campaign_prospects').update({personalized_subject:subject,personalized_body:body,status:'queued'}).eq('campaign_id',state.campaignId).eq('prospect_id',d.prospect_id).eq('user_id',pfSession.user.id);
+  if(update.error)throw update.error;
+  d.personalized_subject=subject;d.personalized_body=body;
+ }
+ await pfDb.from('campaigns').update({subject:state.baseSubject,body:state.baseBody,connection_id:state.connectionId,updated_at:new Date().toISOString()}).eq('id',state.campaignId).eq('user_id',pfSession.user.id);
+ return true;
 }
 async function pfSendCampaignNow(campaignId,jobId,acknowledge){
  sheet('<h2>Checking deliverability…</h2><div class="sp"></div><p class="cap">Checking sender-domain authentication and campaign wording before sending.</p>');
@@ -545,8 +570,10 @@ document.addEventListener('click',function(e){
   else if(a==='oauth'){pfConnectOAuth(v).catch(function(e){toast(String(e.message||e));})}
   else if(a==='sync'){pfSyncMailbox(v).catch(function(e){toast(String(e.message||e));})}
   else if(a==='warmup-toggle'){pfToggleWarmup(v,el.dataset.enabled==='1').catch(function(e){toast(String(e.message||e));})}
-  else if(a==='campaign-select-all'){document.querySelectorAll('input[name="pfCampProspect"]').forEach(function(x){x.checked=true;})}
+  else if(a==='campaign-select-all'){document.querySelectorAll('[data-pf-lead-row]').forEach(function(row){if(row.style.display!=='none'){var x=row.querySelector('input[name="pfCampProspect"]');if(x)x.checked=true;}});var count=document.querySelectorAll('input[name="pfCampProspect"]:checked').length,elc=document.getElementById('pfCampSelectedCount');if(elc)elc.textContent=count+' selected';}
   else if(a==='campaign-prepare'){pfPrepareAndSendCampaign().catch(function(e){sheet('<h2>Campaign could not be prepared</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
+  else if(a==='campaign-review-send'){(async function(){try{if(await pfSaveCampaignReview()){var st=pfCampaignReview;close();await pfSendCampaignNow(st.campaignId,null,false);}}catch(e){var m=document.getElementById('pfReviewMsg');if(m)m.textContent=String(e.message||e);}})();}
+  else if(a==='campaign-review-close'){(async function(){try{if(await pfSaveCampaignReview()){pfCampaignReview=null;close();await pfLoadWorkspaceData();draw(1);toast('Campaign saved as a draft.');}}catch(e){toast(String(e.message||e));}})();}
   else if(a==='campaign-send-confirm'){var pendingCampaign=pfPendingCampaignSend;pfPendingCampaignSend=null;if(pendingCampaign)pfSendCampaignNow(pendingCampaign.campaignId,pendingCampaign.jobId,true).catch(function(e){sheet('<h2>Sending stopped</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
   else if(a==='campaign-resume'){pfSendCampaignNow(v,el.dataset.job||null,true).catch(function(e){sheet('<h2>Sending stopped</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
   else if(a==='sequence-pause'){pfPauseSequence(v,false).catch(function(e){toast(String(e.message||e));})}
@@ -583,7 +610,8 @@ document.addEventListener('click',function(e){
   else if(a==='scm'){close();setTimeout(function(){var x=document.getElementById(v);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})},300)}
   else if(a==='jump'){sheet('<h2>Preview screens</h2><section class="card flush">'+[['landing','Landing page'],['up','Create account'],['in','Sign in'],['pay','Checkout (activate)'],['check','Payment check'],['app','Dashboard and app'],['stats','Analytics'],['set','Settings'],['renew','Renewal checkout']].map(function(x){return '<button class="row" style="min-height:52px" data-a="go" data-v="'+x[0]+'"><div class="m t">'+x[1]+'</div></button>'}).join('')+'</section>')}
 });
-document.addEventListener('input',function(e){if(e.target.id==='pq'){S.q=e.target.value;document.getElementById('pl').innerHTML=plist()}else if(e.target.id==='rt'){var b=document.getElementById('sd');if(b)b.disabled=!e.target.value.trim()}});
+document.addEventListener('input',function(e){if(e.target.id==='pq'){S.q=e.target.value;document.getElementById('pl').innerHTML=plist()}else if(e.target.id==='rt'){var b=document.getElementById('sd');if(b)b.disabled=!e.target.value.trim()}else if(e.target.id==='pfCampLeadSearch'){var q=e.target.value.toLowerCase();document.querySelectorAll('[data-pf-lead-row]').forEach(function(row){row.style.display=(row.dataset.search||'').includes(q)?'flex':'none';});}});
+document.addEventListener('change',function(e){if(e.target.name==='pfCampProspect'){var n=document.querySelectorAll('input[name="pfCampProspect"]:checked').length,m=document.getElementById('pfCampSelectedCount');if(m)m.textContent=n+' selected';}});
 draw();
 (async function(){
   try{
