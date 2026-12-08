@@ -222,9 +222,31 @@ async function pfV87Provider(provider,q,db,userId,monthStart,budget){
 }
 function pfV87Adult(s){return /\b(porn|pornography|escort|adult entertainment|sexcam|xxx|explicit content)\b/i.test(s)||/(^|[./_-])(porn|xxx|adult|escort)([./_-]|$)/i.test(s)}
 function pfV87Conflict(text,location){
- const t=text.toLowerCase(),l=location.toLowerCase();
- const pairs=[["nigeria",/\b(ghana|kenya|south africa|united states|usa|united kingdom|uk|canada|australia|india)\b/],["ghana",/\b(nigeria|kenya|south africa|united states|usa|united kingdom|uk|canada|australia|india)\b/],["united kingdom",/\b(nigeria|ghana|kenya|south africa|united states|usa|canada|australia|india)\b/],["usa",/\b(nigeria|ghana|kenya|south africa|united kingdom|uk|canada|australia|india)\b/]];
- const wanted=pairs.find(x=>l.includes(x[0]));return !!(wanted&&wanted[1].test(t));
+ const t=String(text||"").toLowerCase(),l=String(location||"").toLowerCase();
+ const groups=[
+  ["nigeria",/\b(ghana|kenya|south africa|united states|usa|united kingdom|uk|canada|australia|india|uae|united arab emirates|france|germany|ireland)\b/],
+  ["ghana",/\b(nigeria|kenya|south africa|united states|usa|united kingdom|uk|canada|australia|india|uae|france|germany|ireland)\b/],
+  ["kenya",/\b(nigeria|ghana|south africa|united states|usa|united kingdom|uk|canada|australia|india|uae|france|germany|ireland)\b/],
+  ["south africa",/\b(nigeria|ghana|kenya|united states|usa|united kingdom|uk|canada|australia|india|uae|france|germany|ireland)\b/],
+  ["united states",/\b(nigeria|ghana|kenya|south africa|united kingdom|uk|canada|australia|india|uae|france|germany|ireland)\b/],
+  ["usa",/\b(nigeria|ghana|kenya|south africa|united kingdom|uk|canada|australia|india|uae|france|germany|ireland)\b/],
+  ["united kingdom",/\b(nigeria|ghana|kenya|south africa|united states|usa|canada|australia|india|uae|france|germany|ireland)\b/],
+  ["uk",/\b(nigeria|ghana|kenya|south africa|united states|usa|canada|australia|india|uae|france|germany|ireland)\b/],
+  ["canada",/\b(nigeria|ghana|kenya|south africa|united states|usa|united kingdom|uk|australia|india|uae|france|germany|ireland)\b/],
+  ["australia",/\b(nigeria|ghana|kenya|south africa|united states|usa|united kingdom|uk|canada|india|uae|france|germany|ireland)\b/],
+  ["india",/\b(nigeria|ghana|kenya|south africa|united states|usa|united kingdom|uk|canada|australia|uae|france|germany|ireland)\b/]
+ ];
+ const country=groups.find(x=>l.includes(x[0]));if(country&&country[1].test(t))return true;
+ const cities=[
+  ["port harcourt",/\b(lagos|abuja|ibadan|kano|enugu|benin city|owerri|uyo|calabar|warri|aba)\b/],
+  ["lagos",/\b(port harcourt|abuja|ibadan|kano|enugu|benin city|owerri|uyo|calabar|warri|aba)\b/],
+  ["abuja",/\b(port harcourt|lagos|ibadan|kano|enugu|benin city|owerri|uyo|calabar|warri|aba)\b/],
+  ["accra",/\b(kumasi|tamale|takoradi|cape coast)\b/],
+  ["kumasi",/\b(accra|tamale|takoradi|cape coast)\b/],
+  ["nairobi",/\b(mombasa|kisumu|nakuru|eldoret)\b/],
+  ["mombasa",/\b(nairobi|kisumu|nakuru|eldoret)\b/]
+ ];
+ const city=cities.find(x=>l.includes(x[0]));return !!(city&&city[1].test(t));
 }
 
 function contactPageLinks(html:string,base:string,host:string){const out:string[]=[],re=/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;let m;while((m=re.exec(html))&&out.length<4){const u=safePublicUrl(decodeHtml(m[1]),base);if(!u||u.hostname.toLowerCase()!==host)continue;if(/contact|about|team|impressum|support|reach-us/i.test(u.pathname+" "+u.search+" "+plainText(m[2])))if(!out.includes(u.toString()))out.push(u.toString())}return out}
