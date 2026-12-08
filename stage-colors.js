@@ -23,7 +23,7 @@
 (function(){
   if(window.__pfRedesignLoader)return;window.__pfRedesignLoader=true;
   try{
-    if(document.readyState==="loading"){document.write('<script src="./pf-redesign.js?v=1"><\/script>');}
-    else{var s=document.createElement("script");s.src="./pf-redesign.js?v=1";document.head.appendChild(s);}
+    if(document.readyState==="loading"){document.write('<script src="./pf-redesign.js?v=2"><\/script>');}
+    else{var s=document.createElement("script");s.src="./pf-redesign.js?v=2";document.head.appendChild(s);}
   }catch(e){}
 })();
