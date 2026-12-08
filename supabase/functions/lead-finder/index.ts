@@ -500,11 +500,18 @@ Deno.serve(async (req: Request) => {
     const scrapyPages=new Map<string,any>();let scrapyStatus="not_run",scrapyPagesRead=0;
     if(inspectionTargets.length){
       try{
-        const scrapyResponse=await fetch("https://pliko-scrapy-crawler.onrender.com/crawl",{
+        const n8nWebhookUrl=Deno.env.get("PLIKO_N8N_WEBHOOK_URL")||"";
+        const n8nWebhookToken=Deno.env.get("PLIKO_N8N_WEBHOOK_TOKEN")||"";
+        const useN8n=!!(n8nWebhookUrl&&n8nWebhookToken);
+        const crawlPayload={urls:inspectionTargets.slice(0,8).map(({result})=>result.link)};
+        const crawlHeaders:Record<string,string>={"Authorization":authHeader,"Content-Type":"application/json"};
+        if(useN8n)crawlHeaders["x-pliko-internal-token"]=n8nWebhookToken;
+        const crawlUrl=useN8n?n8nWebhookUrl:"https://pliko-scrapy-crawler.onrender.com/crawl";
+        const scrapyResponse=await fetch(crawlUrl,{
           method:"POST",
-          headers:{"Authorization":authHeader,"Content-Type":"application/json"},
-          body:JSON.stringify({urls:inspectionTargets.slice(0,8).map(({result})=>result.link)}),
-          signal:AbortSignal.timeout(40000)
+          headers:crawlHeaders,
+          body:JSON.stringify(crawlPayload),
+          signal:AbortSignal.timeout(useN8n?45000:40000)
         });
         if(scrapyResponse.ok){
           const scraped=await scrapyResponse.json();
@@ -520,13 +527,13 @@ Deno.serve(async (req: Request) => {
             previous.social_profiles=[...new Set([...(previous.social_profiles||[]),...(item.social_profiles||[])])];
             scrapyPages.set(key,previous);scrapyPagesRead++;
           }
-          scrapyStatus=scrapyPagesRead?"completed":"empty";
+          scrapyStatus=(useN8n?"n8n_":"")+(scrapyPagesRead?"completed":"empty");
         }else{
-          scrapyStatus="http_"+scrapyResponse.status;
+          scrapyStatus=(useN8n?"n8n_http_":"http_")+scrapyResponse.status;
           console.warn("Scrapy crawler returned HTTP",scrapyResponse.status);
         }
       }catch(scrapyError){
-        scrapyStatus="unavailable";
+        scrapyStatus=useN8n?"n8n_unavailable":"unavailable";
         console.warn("Scrapy crawler unavailable; using existing website inspector",String(scrapyError));
       }
     }
