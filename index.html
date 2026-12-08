@@ -133,15 +133,38 @@ var logo=function(z){return '<span class="logo" style="font-size:'+z+'px"><b>Pro
 var SC={new:['New','#8E8E93'],qualified:['Qualified','#AEAEB2'],contacted:['Contacted','var(--tx)'],replied:['Replied','#FF453A'],customer:['Customer','#FF453A'],not_interested:['Not interested','#636366']};
 var pill=function(s){return '<span class="pill" style="--c:'+SC[s][1]+'"><i></i>'+SC[s][0]+'</span>'};
 var P=[];
-var C=[{id:1,n:'Dentists in Lagos, round 1',m:'Gmail',tot:120,sent:84,rep:11,st:'sending'},{id:2,n:'Logistics follow-up',m:'Outlook',tot:60,sent:60,rep:7,st:'sent'},{id:3,n:'Gyms and fitness studios',m:'Gmail',tot:90,sent:0,rep:0,st:'draft'}];
-var M=[{id:1,f:'Amaka Obi',s:'Re: Quick idea for Lumen Dental',t:'9:41',u:1,b:'Hi, this looks interesting. Can we talk on Thursday afternoon? I would like to understand pricing before we decide.'},{id:2,f:'Tunde Bello',s:'Re: Faster dispatch for Northwind',t:'Yesterday',u:1,b:'Thanks for reaching out. Send over a short case study and I will share it with my operations lead.'},{id:3,f:'Sarah Mensah',s:'Out of office',t:'Mon',u:0,b:'I am away until the 14th and will reply when I am back.'}];
+var C=[];
+var M=[];
+var pfConnections=[];
+var pfAccount=null;
+var PF_STATS={prospects:0,discovered:0,newProspects:0,sentEvents:[],inboundMessages:[],discoveredRows:[],pipeline:{new:0,qualified:0,contacted:0,replied:0,customer:0}};
 var L=[];
 var PL=[[1,50,69102,0],[3,147,203160,2],[6,294,406320,2],[12,588,812640,2]];
 var S={scr:'landing',tab:'home',mode:'up',cur:'USD',plan:3,ren:0,agree:0,ok:0,prov:'Resend',gm:0,ol:0,per:30,flt:'all',q:'',inb:'inbox',src:['Websites','Directories'],found:0,load:0,added:{},searchText:'Dentists in Lagos',lastSearchId:null};
 var undo=null,tt,pend=null,ct;
-function chart(n){function ser(sd,a,b){var r=[];for(var i=0;i<n;i++)r.push(Math.max(1,b+a*Math.sin(i*.55+sd)+a*.6*Math.sin(i*1.3+sd*2)));return r}var a=ser(1,6,12),b=ser(3,2.2,4),mx=Math.max.apply(null,a)*1.15;function pt(d){return d.map(function(v,i){return[(i/(n-1))*320,130-(v/mx)*118]})}function ln(p){return p.map(function(x,i){return(i?'L':'M')+x[0].toFixed(1)+' '+x[1].toFixed(1)}).join('')}
-return '<svg class="chart" viewBox="0 0 320 135" preserveAspectRatio="none"><path d="'+ln(pt(a))+'" fill="none" style="stroke:var(--tx)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="'+ln(pt(b))+'" fill="none" style="stroke:var(--red)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>'}
-function head(t,s,r){return '<header class="head"><div>'+logo(17)+'<h1 style="margin-top:8px">'+t+'</h1><p class="sub">'+s+'</p></div>'+(r===undefined?'<button class="av" data-a="acct" aria-label="Account">AO</button>':r)+'</header>'}
+function pfStatsForPeriod(days){
+ var since=Date.now()-Number(days||30)*86400000;
+ var sent=PF_STATS.sentEvents.filter(function(x){return new Date(x.occurred_at).getTime()>=since;});
+ var replies=PF_STATS.inboundMessages.filter(function(x){return new Date(x.received_at||x.created_at).getTime()>=since;});
+ var fresh=P.filter(function(x){return new Date(x.created_at||0).getTime()>=since;}).length;
+ var dailySent=[],dailyReplies=[];
+ for(var i=Number(days||30)-1;i>=0;i--){var day=new Date();day.setHours(0,0,0,0);day.setDate(day.getDate()-i);var key=day.toISOString().slice(0,10);dailySent.push(sent.filter(function(x){return String(x.occurred_at||'').slice(0,10)===key;}).length);dailyReplies.push(replies.filter(function(x){return String(x.received_at||x.created_at||'').slice(0,10)===key;}).length);}
+ return {prospects:PF_STATS.prospects,newProspects:fresh,sent:sent.length,replies:replies.length,unread:replies.filter(function(x){return x.status==='unread';}).length,replyRate:sent.length?Math.round(replies.length/sent.length*100):0,dailySent:dailySent,dailyReplies:dailyReplies};
+}
+function chart(n){
+ var st=pfStatsForPeriod(n),a=st.dailySent,b=st.dailyReplies,len=Math.max(2,Number(n)||30),mx=Math.max(1,Math.max.apply(null,a.concat(b)))*1.15;
+ function pt(d){return d.map(function(v,i){return[(i/(len-1))*320,130-(v/mx)*118]})}
+ function ln(p){return p.map(function(x,i){return(i?'L':'M')+x[0].toFixed(1)+' '+x[1].toFixed(1)}).join('')}
+ return '<svg class="chart" viewBox="0 0 320 135" preserveAspectRatio="none"><path d="'+ln(pt(a))+'" fill="none" style="stroke:var(--tx)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="'+ln(pt(b))+'" fill="none" style="stroke:var(--red)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>'
+}
+function pfEscape(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+function pfAccountName(){var u=pfAccount||pfSession&&pfSession.user||{},md=u.user_metadata||{};return md.full_name||md.name||md.display_name||(u.email?String(u.email).split('@')[0]:'Account')}
+function pfAccountEmail(){var u=pfAccount||pfSession&&pfSession.user||{};return u.email||''}
+function pfInitials(){var n=pfAccountName().trim().split(/\s+/).filter(Boolean);return (n.length>1?n[0][0]+n[n.length-1][0]:n[0]?n[0].slice(0,2):'AC').toUpperCase()}
+function pfRelativeTime(v){if(!v)return '';var d=new Date(v),ms=Date.now()-d.getTime();if(!Number.isFinite(ms))return '';if(ms<60000)return 'Just now';if(ms<3600000)return Math.floor(ms/60000)+'m ago';if(ms<86400000)return Math.floor(ms/3600000)+'h ago';if(ms<604800000)return Math.floor(ms/86400000)+'d ago';return d.toLocaleDateString()}
+function pfSenderName(v){var s=String(v||'Unknown sender'),m=s.match(/^\s*([^<]+?)\s*<[^>]+>/);return (m?m[1]:s.replace(/<[^>]+>/g,'')).trim()||s}
+function pfInboxRows(){return M.filter(function(m){if(S.inb==='hidden')return !!m.hidden;if(S.inb==='spam')return !!m.junk;return !m.hidden&&!m.junk;})}
+function head(t,s,r){return '<header class="head"><div>'+logo(17)+'<h1 style="margin-top:8px">'+t+'</h1><p class="sub">'+s+'</p></div>'+(r===undefined?'<button class="av" data-a="acct" aria-label="Account">'+pfInitials()+'</button>':r)+'</header>'}
 function back(t,to){return '<div class="top"><button class="btn g sm" data-a="go" data-v="'+to+'">'+ic('back')+'Back</button>'+logo(17)+'</div><h1>'+t+'</h1>'}
 var tile=function(l,v,d,r){return '<div class="card stat"><div class="cap">'+l+'</div><div class="v'+(r?' red':'')+'">'+v+'</div><div class="d">'+d+'</div></div>'};
 /* LANDING */
@@ -172,24 +195,35 @@ function Pay(){var u=S.cur==='USD',r=S.ren;
 }
 function Check(){return '<div class="top"><span></span>'+logo(17)+'</div><div class="card stack" style="text-align:center;margin-top:40px;padding:28px 20px;align-items:center">'+(S.ok?'<div class="av" style="width:64px;height:64px;background:var(--red);color:#fff">'+ic('chk')+'</div><h1 style="font-size:28px">Payment verified</h1><p class="body">Your workspace is active. You can start finding prospects.</p><button class="btn f" data-a="go" data-v="app">Open dashboard</button>':'<div class="sp"></div><h1 style="font-size:28px">Checking your payment</h1><p class="body">Flutterwave has returned you to ProspectFlow. We are checking whether the payment has been verified.</p><p class="cap" style="margin:0">Do not pay again while this page is checking.</p>')+'</div>'}
 /* APP */
-function Home(){var k=S.per/30,f=function(x){return Math.round(x*k)},tot=f(143),out=f(58),rep=f(21);
-  var pipe=[['new',92],['qualified',64],['contacted',58],['replied',21],['customer',8]].map(function(x){var r=x[0]==='replied'||x[0]==='customer';return '<div><div class="sec" style="margin:0 0 6px"><span class="t">'+SC[x[0]][0]+'</span><b>'+f(x[1])+'</b></div><div class="bar" style="--c:'+(r?'var(--red)':'var(--tx)')+'"><i style="width:'+(x[1]/92*100)+'%"></i></div></div>'}).join('');
-  return head('Dashboard','Your outreach at a glance')+'<div class="seg">'+[7,30,90].map(function(d){return '<button data-a="per" data-v="'+d+'" class="'+(S.per===d?'on':'')+'">'+d+' days</button>'}).join('')+'</div><div class="grid">'+tile('Prospects',tot,'<b>+'+f(12)+'</b> new')+tile('Emails sent',out,'<b>'+f(9)+'</b> today')+tile('Replies',rep,'<b>2</b> unread',1)+tile('Reply rate',Math.round(rep/out*100)+'%','of emails sent')+'</div>'+
-  '<section class="card"><div class="sec"><h2>Outreach activity</h2></div><div class="leg" style="margin-bottom:10px"><span><i style="background:var(--tx)"></i>Sent</span><span><i style="background:var(--red)"></i>Replies</span></div>'+chart(S.per===7?7:S.per===30?24:36)+'</section><section class="card"><div class="sec"><h2>Pipeline</h2></div><div class="stack">'+pipe+'</div></section>';}
+function Home(){
+ var st=pfStatsForPeriod(S.per);
+ var pipe=[['new','New',PF_STATS.pipeline.new],['qualified','Qualified',PF_STATS.pipeline.qualified],['contacted','Contacted',PF_STATS.pipeline.contacted],['replied','Replied',PF_STATS.pipeline.replied],['customer','Customer',PF_STATS.pipeline.customer]].map(function(x){var r=x[0]==='replied'||x[0]==='customer',pct=PF_STATS.prospects?Math.round(x[2]/PF_STATS.prospects*100):0;return '<div><div class="sec" style="margin:0 0 6px"><span class="t">'+x[1]+'</span><b>'+x[2]+'</b></div><div class="bar" style="--c:'+(r?'var(--red)':'var(--tx)')+'"><i style="width:'+pct+'%"></i></div></div>'}).join('');
+ return head('Dashboard','Your outreach at a glance')+'<div class="seg">'+[7,30,90].map(function(d){return '<button data-a="per" data-v="'+d+'" class="'+(S.per===d?'on':'')+'">'+d+' days</button>'}).join('')+'</div><div class="grid">'+tile('Prospects',st.prospects,'<b>+'+st.newProspects+'</b> in '+S.per+' days')+tile('Emails sent',st.sent,'from delivery records')+tile('Replies',st.replies,'<b>'+st.unread+'</b> unread',1)+tile('Reply rate',st.replyRate+'%','of emails sent')+'</div>'+
+ '<section class="card"><div class="sec"><h2>Outreach activity</h2></div><div class="leg" style="margin-bottom:10px"><span><i style="background:var(--tx)"></i>Sent</span><span><i style="background:var(--red)"></i>Replies</span></div>'+chart(S.per)+'</section><section class="card"><div class="sec"><h2>Pipeline</h2></div><div class="stack">'+pipe+'</div></section>';
+}
 function Finder(){var srcs=['Websites','Directories','Instagram','LinkedIn','Facebook','X'];
   var res=S.load?'<div class="card"><div class="sp"></div></div>':S.found?'<section class="card flush"><div class="sec" style="padding:14px 14px 0"><h2>Qualified businesses</h2><span class="cap">'+L.length+' results</span></div>'+L.map(function(l){var ad=S.added[l.id];return '<div class="row"><div class="m"><div class="t">'+l.n+'</div><div class="s">'+l.c+' · '+l.sc+'/100 match</div></div><button class="btn sm'+(ad?' g':'')+'" data-a="imp" data-v="'+l.id+'" '+(ad?'disabled':'')+'>'+(ad?'Added':'Import')+'</button></div>'}).join('')+'</section>':'';
   return head('Finder','Find businesses to contact')+'<div class="card stack"><label class="in">'+ic('find')+'<input id="fq" value="'+String(S.searchText||'Dentists in Lagos').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'" placeholder="Niche and location" autocomplete="off"></label><div class="cap">Sources</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+srcs.map(function(s){return '<button class="chip '+(S.src.indexOf(s)>-1?'on':'')+'" data-a="src" data-v="'+s+'">'+s+'</button>'}).join('')+'</div><button class="btn f" data-a="find">Find leads</button></div>'+res;}
 function plist(){var rows=P.filter(function(p){return(S.flt==='all'||p.st===S.flt)&&(p.co+p.ct+p.em).toLowerCase().indexOf(S.q.toLowerCase())>-1});if(!rows.length)return '<div class="empty">No prospects match. Clear the filter or add a new one.</div>';return rows.map(function(p){return '<div class="row"><div class="ini">'+p.co.slice(0,2).toUpperCase()+'</div><div class="m"><div class="t">'+p.co+'</div><div class="s">'+p.ct+' · '+p.em+'</div><div style="margin-top:6px">'+pill(p.st)+'</div></div><button class="ib" data-a="del" data-v="'+p.id+'" aria-label="Delete '+p.co+'">'+ic('trash')+'</button></div>'}).join('')}
-function Pros(){var fl=['all','new','qualified','contacted','replied','customer'];return head('Prospects',P.length+' people in your pipeline','<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-a="add" aria-label="Add prospect" style="width:44px;min-height:44px;padding:0;border-radius:50%">'+ic('plus')+'</button><button class="av" data-a="acct" aria-label="Account">AO</button></div>')+'<label class="in">'+ic('find')+'<input id="pq" value="'+S.q+'" placeholder="Search prospects" autocomplete="off"></label><div class="chips">'+fl.map(function(f){var n=f==='all'?P.length:P.filter(function(p){return p.st===f}).length;return '<button class="chip '+(S.flt===f?'on':'')+'" data-a="flt" data-v="'+f+'">'+(f==='all'?'All':SC[f][0])+' <small>'+n+'</small></button>'}).join('')+'</div><section class="card flush" id="pl">'+plist()+'</section>'}
-function Camps(){return head('Campaigns','Email sequences and results','<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-a="newc" aria-label="New campaign" style="width:44px;min-height:44px;padding:0;border-radius:50%">'+ic('plus')+'</button><button class="av" data-a="acct" aria-label="Account">AO</button></div>')+C.map(function(c){var pc=Math.round(c.sent/c.tot*100),sx={sending:['Sending','var(--tx)'],sent:['Sent','#8E8E93'],draft:['Draft','#48484A'],paused:['Paused','#FF453A']}[c.st];return '<section class="card stack"><div class="sec" style="margin:0"><div class="m"><div class="t" style="font-size:17px">'+c.n+'</div><div class="s">Sending from '+c.m+'</div></div><span class="pill" style="--c:'+sx[1]+'"><i></i>'+sx[0]+'</span></div><div><div class="sec" style="margin:0 0 6px"><span class="cap">'+c.sent+' of '+c.tot+' sent</span><span class="cap">'+pc+'%</span></div><div class="bar"><i style="width:'+pc+'%"></i></div></div><div class="grid" style="gap:8px"><div><div class="cap">Replies</div><div class="t red">'+c.rep+'</div></div><div><div class="cap">Reply rate</div><div class="t">'+(c.sent?Math.round(c.rep/c.sent*100):0)+'%</div></div></div>'+(c.st==='sent'?'':'<button class="btn g f" data-a="pause" data-v="'+c.id+'">'+(c.st==='sending'?'Pause':c.st==='paused'?'Resume':'Start sending')+'</button>')+'</section>'}).join('')}
-function Inbox(){var li=S.inb==='inbox'?M:[];return head('Inbox',M.filter(function(m){return m.u}).length+' unread replies')+'<div class="seg">'+['inbox','spam','hidden'].map(function(x){return '<button data-a="inb" data-v="'+x+'" class="'+(S.inb===x?'on':'')+'">'+x[0].toUpperCase()+x.slice(1)+'</button>'}).join('')+'</div><section class="card flush">'+(li.length?li.map(function(m){return '<button class="row" style="align-items:flex-start;min-height:88px" data-a="open" data-v="'+m.id+'"><span class="dot '+(m.u?'':'o')+'" style="margin-top:16px"></span><div class="ini">'+m.f.split(' ').map(function(w){return w[0]}).join('')+'</div><div class="m"><div class="sec" style="margin:0;gap:8px"><span class="t">'+m.f+'</span><span class="cap" style="flex:none">'+m.t+'</span></div><div class="t" style="font-weight:500;font-size:15px">'+m.s+'</div><div class="s">'+(m.r?'You: '+m.r:m.b)+'</div></div></button>'}).join(''):'<div class="empty">Nothing in '+S.inb+' right now.</div>')+'</section>'}
-function Stats(){var k=S.per/30,f=function(x){return Math.round(x*k)};var fu=[['Discovered',143],['Approved',96],['Qualified',64],['Contacted',58],['Replied',21],['Customer',8]].map(function(x,i,a){return '<div><div class="sec" style="margin:0 0 6px"><span class="t">'+x[0]+'</span><span><b>'+f(x[1])+'</b> <span class="cap">'+(i?Math.round(x[1]/a[i-1][1]*100)+'% of previous':'')+'</span></span></div><div class="bar" style="--c:'+(i>3?'var(--red)':'var(--tx)')+'"><i style="width:'+x[1]/143*100+'%"></i></div></div>'}).join('');
-  return back('Analytics','app')+'<div class="seg">'+[7,30,90].map(function(d){return '<button data-a="per" data-v="'+d+'" class="'+(S.per===d?'on':'')+'">'+d+' days</button>'}).join('')+'</div><section class="card"><div class="sec"><h2>Outreach over time</h2></div>'+chart(S.per===7?7:S.per===30?24:36)+'</section><section class="card"><div class="sec"><h2>Funnel</h2></div><div class="stack">'+fu+'</div></section>'}
-function Set(){var co=function(k,n){return '<div class="row"><div class="m"><div class="t">'+n+'</div><div class="s">'+(S[k]?'Connected':'Not connected')+'</div></div><button class="btn sm'+(S[k]?' g':'')+'" data-a="mb" data-v="'+k+'">'+(S[k]?'Disconnect':'Connect')+'</button></div>'};
-  return back('Settings','app')+'<section class="card flush"><div class="sec" style="padding:14px 14px 0"><h2>Lead search</h2></div><div class="row"><div class="m"><div class="t">Tavily</div></div><span class="pill"><i style="background:var(--tx)"></i>Ready</span></div><div class="row"><div class="m"><div class="t">Exa</div></div><span class="pill"><i style="background:var(--tx)"></i>Ready</span></div></section>'+
-  '<section class="card stack"><h2>Email sending provider</h2><div class="seg">'+['Resend','Brevo'].map(function(x){return '<button data-a="prov" data-v="'+x+'" class="'+(S.prov===x?'on':'')+'">'+x+'</button>'}).join('')+'</div><label class="lb">API key<span class="in"><input type="password" placeholder="Your provider API key"></span></label><label class="lb">Verified sender email<span class="in"><input type="email" placeholder="you@yourdomain.com"></span></label><button class="btn f" data-a="conn">Connect provider</button></section>'+
-  '<section class="card flush"><div class="sec" style="padding:14px 14px 0"><h2>Mailbox for replies</h2></div>'+co('gm','Gmail')+co('ol','Outlook')+'</section>'+
-  '<section class="card stack"><h2>Subscription</h2><div class="row" style="padding:0;min-height:0;border:0"><div class="m"><div class="t">Active</div><div class="s">Renews 6 Jan 2027</div></div><span class="pill"><i style="background:var(--tx)"></i>Paid</span></div><button class="btn r f" data-a="go" data-v="renew">Renew plan</button></section>'}
+function Pros(){var fl=['all','new','qualified','contacted','replied','customer'];return head('Prospects',P.length+' people in your pipeline','<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-a="add" aria-label="Add prospect" style="width:44px;min-height:44px;padding:0;border-radius:50%">'+ic('plus')+'</button><button class="av" data-a="acct" aria-label="Account">'+pfInitials()+'</button></div>')+'<label class="in">'+ic('find')+'<input id="pq" value="'+S.q+'" placeholder="Search prospects" autocomplete="off"></label><div class="chips">'+fl.map(function(f){var n=f==='all'?P.length:P.filter(function(p){return p.st===f}).length;return '<button class="chip '+(S.flt===f?'on':'')+'" data-a="flt" data-v="'+f+'">'+(f==='all'?'All':SC[f][0])+' <small>'+n+'</small></button>'}).join('')+'</div><section class="card flush" id="pl">'+plist()+'</section>'}
+function Camps(){return head('Campaigns','Email sequences and results','<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-a="newc" aria-label="New campaign" style="width:44px;min-height:44px;padding:0;border-radius:50%">'+ic('plus')+'</button><button class="av" data-a="acct" aria-label="Account">'+pfInitials()+'</button></div>')+(C.length?C.map(function(c){var pc=c.tot?Math.round(c.sent/c.tot*100):0,sx={sending:['Sending','var(--tx)'],sent:['Sent','#8E8E93'],draft:['Draft','#48484A'],paused:['Paused','#FF453A'],completed:['Completed','#8E8E93'],failed:['Failed','#FF453A'],queued:['Queued','var(--tx)']}[c.st]||[c.st||'Unknown','#8E8E93'];return '<section class="card stack"><div class="sec" style="margin:0"><div class="m"><div class="t" style="font-size:17px">'+pfEscape(c.n)+'</div><div class="s">Sending from '+pfEscape(c.m||'No connected sender')+'</div></div><span class="pill" style="--c:'+sx[1]+'"><i></i>'+sx[0]+'</span></div><div><div class="sec" style="margin:0 0 6px"><span class="cap">'+c.sent+' of '+c.tot+' sent</span><span class="cap">'+pc+'%</span></div><div class="bar"><i style="width:'+pc+'%"></i></div></div><div class="grid" style="gap:8px"><div><div class="cap">Replies</div><div class="t red">'+c.rep+'</div></div><div><div class="cap">Reply rate</div><div class="t">'+(c.sent?Math.round(c.rep/c.sent*100):0)+'%</div></div></div></section>'}).join(''):'<section class="card"><div class="empty">No campaigns have been created yet.</div></section>')}
+function Inbox(){
+ var rows=pfInboxRows(),unread=M.filter(function(m){return m.u&&!m.hidden&&!m.junk&&m.direction==='inbound'}).length;
+ return head('Inbox',unread+' unread replies','<button class="btn sm g" data-a="sync" aria-label="Sync mailbox">Sync</button>')+'<div class="seg">'+['inbox','spam','hidden'].map(function(x){return '<button data-a="inb" data-v="'+x+'" class="'+(S.inb===x?'on':'')+'">'+x[0].toUpperCase()+x.slice(1)+'</button>'}).join('')+'</div><section class="card flush">'+(rows.length?rows.map(function(m){return '<button class="row" style="align-items:flex-start;min-height:88px" data-a="open" data-v="'+pfEscape(m.id)+'"><span class="dot '+(m.u?'':'o')+'" style="margin-top:16px"></span><div class="ini">'+pfEscape(pfSenderName(m.f).split(/\s+/).map(function(w){return w[0]||''}).join('').slice(0,2).toUpperCase())+'</div><div class="m"><div class="sec" style="margin:0;gap:8px"><span class="t">'+pfEscape(pfSenderName(m.f))+'</span><span class="cap" style="flex:none">'+pfEscape(m.t)+'</span></div><div class="t" style="font-weight:500;font-size:15px">'+pfEscape(m.s||'(No subject)')+'</div><div class="s">'+pfEscape(m.b||'')+'</div></div></button>'}).join(''):'<div class="empty">Nothing in '+S.inb+' right now.</div>')+'</section>'
+}
+function Stats(){
+ var st=pfStatsForPeriod(S.per),d=PF_STATS.discoveredRows.filter(function(x){return new Date(x.created_at||0).getTime()>=Date.now()-S.per*86400000;}),approved=d.filter(function(x){return x.imported_to_prospects;}).length;
+ var fu=[['Discovered',d.length],['Approved',approved],['Qualified',PF_STATS.pipeline.qualified],['Contacted',PF_STATS.pipeline.contacted],['Replied',PF_STATS.pipeline.replied],['Customer',PF_STATS.pipeline.customer]].map(function(x,i,a){var prev=i?a[i-1][1]:x[1],pct=prev?Math.round(x[1]/prev*100):0,bar=st.prospects?Math.min(100,Math.round(x[1]/st.prospects*100)):0;return '<div><div class="sec" style="margin:0 0 6px"><span class="t">'+x[0]+'</span><span><b>'+x[1]+'</b> <span class="cap">'+(i?pct+'% of previous':'')+'</span></span></div><div class="bar" style="--c:'+(i>3?'var(--red)':'var(--tx)')+'"><i style="width:'+bar+'%"></i></div></div>'}).join('');
+ return back('Analytics','app')+'<div class="seg">'+[7,30,90].map(function(d){return '<button data-a="per" data-v="'+d+'" class="'+(S.per===d?'on':'')+'">'+d+' days</button>'}).join('')+'</div><section class="card"><div class="sec"><h2>Outreach over time</h2></div><div class="leg" style="margin-bottom:10px"><span><i style="background:var(--tx)"></i>Sent</span><span><i style="background:var(--red)"></i>Replies</span></div>'+chart(S.per)+'</section><section class="card"><div class="sec"><h2>Funnel</h2></div><div class="stack">'+fu+'</div></section>'
+}
+function Set(){
+ var row=function(provider,label){var list=pfConnections.filter(function(x){return x.provider===provider;}),conn=list[0];return '<div class="row"><div class="m"><div class="t">'+label+'</div><div class="s">'+(conn?pfEscape(conn.account_email)+' · '+pfEscape(conn.status):'Not connected')+'</div></div><button class="btn sm'+(conn?' g':'')+'" data-a="'+(conn?'sync':'oauth')+'" data-v="'+provider+'">'+(conn?'Sync':'Connect')+'</button></div>'};
+ var senders=pfConnections.filter(function(x){return x.provider==='resend'||x.provider==='brevo';});
+ return back('Settings','app')+'<section class="card flush"><div class="sec" style="padding:14px 14px 0"><h2>Lead search</h2></div><div class="row"><div class="m"><div class="t">Tavily</div></div><span class="pill"><i style="background:var(--tx)"></i>Configured by workspace</span></div><div class="row"><div class="m"><div class="t">Exa</div></div><span class="pill"><i style="background:var(--tx)"></i>Configured by workspace</span></div></section>'+
+ '<section class="card stack"><h2>Email sending provider</h2><div class="seg">'+['Resend','Brevo'].map(function(x){return '<button data-a="prov" data-v="'+x+'" class="'+(S.prov===x?'on':'')+'">'+x+'</button>'}).join('')+'</div><label class="lb">API key<span class="in"><input id="pfProviderKey" type="password" placeholder="Your provider API key" autocomplete="off"></span></label><label class="lb">Verified sender email<span class="in"><input id="pfSenderEmail" type="email" placeholder="you@yourdomain.com" autocomplete="off"></span></label><button class="btn f" data-a="conn">Connect provider</button><div class="cap">'+(senders.length?senders.map(function(x){return pfEscape(x.display_name||x.provider)+' · '+pfEscape(x.account_email)+' · '+pfEscape(x.status)}).join(' | '):'No sending provider connected.')+'</div></section>'+
+ '<section class="card flush"><div class="sec" style="padding:14px 14px 0"><h2>Mailbox for replies</h2></div>'+row('gmail','Gmail')+row('outlook','Outlook')+pfConnections.filter(function(x){return x.provider==='custom_imap_smtp';}).map(function(x){return '<div class="row"><div class="m"><div class="t">Custom mailbox</div><div class="s">'+pfEscape(x.account_email)+' · '+pfEscape(x.status)+'</div></div><button class="btn sm g" data-a="sync" data-v="custom_imap_smtp">Sync</button></div>'}).join('')+'</section>'+
+ '<section class="card stack"><h2>Subscription</h2><div class="row" style="padding:0;min-height:0;border:0"><div class="m"><div class="t">Subscription status</div><div class="s">Managed by your account entitlement</div></div><span class="pill"><i style="background:var(--tx)"></i>Account</span></div><button class="btn r f" data-a="go" data-v="renew">Renew plan</button></section>'
+}
 var V={home:Home,find:Finder,pros:Pros,camps:Camps,inbox:Inbox};
 var T=[['home','Home','home'],['find','Finder','find'],['pros','Prospects','users'],['camps','Campaigns','send'],['inbox','Inbox','mail']];
 function draw(keep){var m=document.getElementById('main'),y=m.scrollTop,sc=S.scr;
@@ -210,10 +244,86 @@ function pfFunctionError(error){
   })();
 }
 async function pfLoadProspects(){
-  var result=await pfDb.from('prospects').select('id,company_name,contact_name,email,status').order('created_at',{ascending:false}).limit(500);
-  if(result.error)throw result.error;
-  P=(result.data||[]).map(function(p){return{id:p.id,co:p.company_name||'Unnamed business',ct:p.contact_name||'Not set',em:p.email||'No public email',st:p.status||'new'};});
-  return P;
+ var result=await pfDb.from('prospects').select('id,company_name,contact_name,email,status,created_at',{count:'exact'}).order('created_at',{ascending:false}).limit(1000);
+ if(result.error)throw result.error;
+ P=(result.data||[]).map(function(p){return{id:p.id,co:p.company_name||'Unnamed business',ct:p.contact_name||'Not set',em:p.email||'No public email',st:p.status||'new',created_at:p.created_at};});
+ PF_STATS.prospects=Number(result.count==null?P.length:result.count);
+ PF_STATS.pipeline={new:P.filter(function(p){return p.st==='new';}).length,qualified:P.filter(function(p){return p.st==='qualified';}).length,contacted:P.filter(function(p){return p.st==='contacted';}).length,replied:P.filter(function(p){return p.st==='replied';}).length,customer:P.filter(function(p){return p.st==='customer';}).length};
+ return P;
+}
+async function pfLoadEmailConnections(){
+ var result=await pfDb.functions.invoke('email-provider-connections',{body:{action:'list'}});
+ if(result.error)throw new Error(await pfFunctionError(result.error));
+ if(result.data&&result.data.error)throw new Error(result.data.error);
+ pfConnections=result.data&&result.data.connections||[];return pfConnections;
+}
+async function pfLoadWorkspaceData(){
+ var since=new Date(Date.now()-90*86400000).toISOString();
+ var results=await Promise.all([
+  pfDb.from('discovered_leads').select('id,imported_to_prospects,created_at',{count:'exact'}).gte('created_at',since).order('created_at',{ascending:false}).limit(5000),
+  pfDb.from('email_delivery_events').select('id,status,occurred_at,recipient_email,job_id,event_data').gte('occurred_at',since).order('occurred_at',{ascending:false}).limit(5000),
+  pfDb.from('inbox_messages').select('id,prospect_id,campaign_id,direction,from_email,to_email,subject,body,text_body,status,received_at,created_at,provider,connection_id,external_message_id,external_thread_id,folder_label,is_junk,automated_hidden').order('received_at',{ascending:false}).limit(1000),
+  pfDb.from('campaigns').select('id,name,subject,status,created_at,connection_id').order('created_at',{ascending:false}).limit(200),
+  pfDb.from('email_campaign_jobs').select('id,campaign_id,provider,status,total_recipients,sent_count,failed_count,created_at,connection_id').order('created_at',{ascending:false}).limit(1000)
+ ]);
+ results.forEach(function(r){if(r.error)throw r.error;});
+ await pfLoadProspects();
+ try{await pfLoadEmailConnections();}catch(e){console.warn('Email connection list unavailable',e);}
+ PF_STATS.discoveredRows=results[0].data||[];PF_STATS.discovered=Number(results[0].count||PF_STATS.discoveredRows.length);
+ PF_STATS.sentEvents=(results[1].data||[]).filter(function(x){return String(x.status||'').toLowerCase()==='sent';});
+ PF_STATS.inboundMessages=(results[2].data||[]).filter(function(x){return x.direction==='inbound'&&!x.is_junk&&!x.automated_hidden;});
+ M=(results[2].data||[]).map(function(m){return{id:m.id,f:m.from_email||'Unknown sender',s:m.subject||'(No subject)',t:pfRelativeTime(m.received_at||m.created_at),u:m.status==='unread',b:m.text_body||m.body||'',direction:m.direction||'inbound',hidden:!!m.automated_hidden,junk:!!m.is_junk,provider:m.provider,connection_id:m.connection_id,external_message_id:m.external_message_id,external_thread_id:m.external_thread_id,created_at:m.created_at,received_at:m.received_at,campaign_id:m.campaign_id};});
+ var jobs=results[4].data||[],campRows=results[3].data||[];
+ C=campRows.map(function(c){var related=jobs.filter(function(j){return j.campaign_id===c.id;}),tot=related.reduce(function(a,j){return a+Number(j.total_recipients||0);},0),sent=related.reduce(function(a,j){return a+Number(j.sent_count||0);},0),rep=PF_STATS.inboundMessages.filter(function(m){return m.campaign_id===c.id;}).length,conn=pfConnections.find(function(x){return x.id===c.connection_id;})||pfConnections.find(function(x){return related.some(function(j){return j.connection_id===x.id;});});return{id:c.id,n:c.name||c.subject||'Untitled campaign',m:conn?(conn.display_name||conn.provider)+' · '+conn.account_email:(related[0]&&related[0].provider||'No sender'),tot:tot,sent:sent,rep:rep,st:c.status||'draft'};});
+ return {prospects:PF_STATS.prospects,discovered:PF_STATS.discovered,campaigns:C.length,messages:M.length};
+}
+async function pfSyncMailbox(provider){
+ var conn=pfConnections.find(function(x){return provider==='custom_imap_smtp'?x.provider==='custom_imap_smtp':x.provider===provider;});
+ if(!conn){toast('Connect a mailbox in Settings first.');return;}
+ toast('Syncing '+(conn.account_email||conn.provider)+'…');
+ var name=conn.provider==='custom_imap_smtp'?'email-imap-smtp':'sync-external-inbox';
+ var body=conn.provider==='custom_imap_smtp'?{action:'sync',connection_id:conn.id,mode:'incremental'}:{connection_id:conn.id,mode:'incremental'};
+ var result=await pfDb.functions.invoke(name,{body:body});
+ if(result.error)throw new Error(await pfFunctionError(result.error));
+ if(result.data&&result.data.error)throw new Error(result.data.error);
+ await pfLoadWorkspaceData();draw(1);toast('Mailbox synced. '+Number(result.data&&result.data.synced||0)+' new messages.');
+}
+async function pfConnectOAuth(provider){
+ var result=await pfDb.functions.invoke('email-oauth',{body:{provider:provider}});
+ if(result.error)throw new Error(await pfFunctionError(result.error));
+ if(!result.data||!result.data.url)throw new Error(result.data&&result.data.error||'Could not start mailbox connection.');
+ window.location.href=result.data.url;
+}
+async function pfConnectSendingProvider(){
+ var key=document.getElementById('pfProviderKey'),sender=document.getElementById('pfSenderEmail');
+ var result=await pfDb.functions.invoke('email-provider-connections',{body:{action:'connect',provider:String(S.prov||'Resend').toLowerCase(),api_key:String(key&&key.value||'').trim(),sender_email:String(sender&&sender.value||'').trim()}});
+ if(result.error)throw new Error(await pfFunctionError(result.error));
+ if(result.data&&result.data.error)throw new Error(result.data.error);
+ await pfLoadWorkspaceData();draw(1);toast(S.prov+' connected.');
+}
+async function pfOpenInboxMessage(id){
+ var m=M.find(function(x){return String(x.id)===String(id);});if(!m)return;
+ if(m.u){m.u=false;await pfDb.from('inbox_messages').update({status:'read'}).eq('id',m.id);}
+ draw(1);pend=m.id;
+ sheet('<div><h2>'+pfEscape(m.s)+'</h2><p class="cap" style="margin:4px 0 0">From '+pfEscape(m.f)+' · '+pfEscape(m.t)+'</p></div><p class="body">'+pfEscape(m.b)+'</p><button class="btn f" data-a="reply">Reply</button><button class="btn g f red" data-a="dmsg">Delete message</button>');
+}
+async function pfSendInboxReply(){
+ var m=M.find(function(x){return String(x.id)===String(pend);}),field=document.getElementById('rt'),body=String(field&&field.value||'').trim();
+ if(!m||!body){var msg=document.getElementById('rm');if(msg)msg.textContent='Write a reply before sending.';return;}
+ var button=document.querySelector('[data-a="send"]');if(button)button.disabled=true;
+ try{var result;
+  if(m.provider==='custom_imap_smtp'){var to=(String(m.f||'').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)||[])[0]||m.f;result=await pfDb.functions.invoke('email-imap-smtp',{body:{action:'send',connection_id:m.connection_id,to:to,subject:'Re: '+String(m.s||'').replace(/^Re:\s*/i,''),body:body}});}
+  else{result=await pfDb.functions.invoke('reply-external-email',{body:{message_id:m.id,body:body}});}
+  if(result.error)throw new Error(await pfFunctionError(result.error));if(result.data&&result.data.error)throw new Error(result.data.error);
+  close();await pfLoadWorkspaceData();draw(1);toast('Reply sent.');
+ }catch(e){var out=document.getElementById('rm');if(out)out.textContent=String(e.message||'Could not send reply.');if(button)button.disabled=false;}
+}
+async function pfDeleteInboxMessage(){
+ var m=M.find(function(x){return String(x.id)===String(pend);});if(!m)return;
+ try{if(m.external_message_id&&m.connection_id){var mark=await pfDb.from('inbox_deleted_messages').upsert({user_id:pfSession.user.id,connection_id:m.connection_id,external_message_id:m.external_message_id},{onConflict:'user_id,connection_id,external_message_id'});if(mark.error)throw mark.error;}
+  var del=await pfDb.from('inbox_messages').delete().eq('id',m.id);if(del.error)throw del.error;
+  close();await pfLoadWorkspaceData();draw(1);toast('Message deleted.');
+ }catch(e){toast(String(e.message||'Could not delete message.'));}
 }
 function pfParseFinderQuery(value){
   var q=String(value||'').trim(),at=q.lastIndexOf(' in ');
@@ -266,7 +376,7 @@ async function pfImportLead(id){
     if(response.error)throw new Error(await pfFunctionError(response.error));
     if(response.data&&response.data.error)throw new Error(response.data.error);
     S.added[id]=1;
-    await pfLoadProspects();
+    await pfLoadWorkspaceData();
     draw(1);
     toast((response.data&&response.data.prospect&&response.data.prospect.company_name||lead.n)+' added to Prospects.');
   }catch(error){toast(await pfFunctionError(error));}
@@ -278,6 +388,7 @@ document.addEventListener('click',function(e){
   if(e.target.id==='tundo'){if(undo)undo();document.getElementById('toast').classList.remove('show');return}
   var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a,v=el.dataset.v;
   if(a==='go')go(v);
+  else if(a==='signout'){pfDb.auth.signOut().then(function(){pfSession=null;pfAccount=null;P=[];M=[];C=[];pfConnections=[];S.scr='landing';S.tab='home';close();draw();toast('Signed out.');}).catch(function(e){toast(String(e.message||e));})}
   else if(a==='tab'){S.tab=v;draw();document.getElementById('main').scrollTop=0}
   else if(a==='sc'){var x=document.getElementById(v);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})}
   else if(a==='agree'){S.agree=S.agree?0:1;el.classList.toggle('on',!!S.agree)}
@@ -299,29 +410,31 @@ document.addEventListener('click',function(e){
         if(result.error)throw result.error;
       }
       pfSession=result.data.session||null;
-      await pfLoadProspects();
-      S.scr='app';S.tab='find';S.found=0;S.load=0;draw();document.getElementById('main').scrollTop=0;
+      await pfLoadWorkspaceData();
+      pfAccount=result.data.user||result.data.session&&result.data.session.user||null;
+      S.scr='app';S.tab='home';S.found=0;S.load=0;draw();document.getElementById('main').scrollTop=0;
     }catch(error){m.textContent=String(error&&error.message||'Could not sign in. Check your details and try again.');}
     finally{el.disabled=false;}
     })();}
   else if(a==='cur'){S.cur=v;draw(1)}else if(a==='plan'){S.plan=+v;draw(1)}
   else if(a==='pay')go('check');
   else if(a==='per'){S.per=+v;draw(1)}else if(a==='flt'){S.flt=v;draw(1)}else if(a==='inb'){S.inb=v;draw(1)}
-  else if(a==='prov'){S.prov=v;draw(1)}else if(a==='conn'){toast(S.prov+' connected')}
-  else if(a==='mb'){S[v]=S[v]?0:1;draw(1);toast((v==='gm'?'Gmail':'Outlook')+(S[v]?' connected':' disconnected'))}
+  else if(a==='prov'){S.prov=v;draw(1)}else if(a==='conn'){pfConnectSendingProvider().catch(function(e){toast(String(e.message||e));})}
+  else if(a==='oauth'){pfConnectOAuth(v).catch(function(e){toast(String(e.message||e));})}
+  else if(a==='sync'){pfSyncMailbox(v).catch(function(e){toast(String(e.message||e));})}
   else if(a==='src'){var i=S.src.indexOf(v);i>-1?S.src.splice(i,1):S.src.push(v);draw(1)}
   else if(a==='find'){pfStartLeadSearch()}
   else if(a==='imp'){pfImportLead(v)}
   else if(a==='del'){var p=P.filter(function(x){return x.id==v})[0];pend=p.id;sheet('<h2>Delete prospect?</h2><p class="body">'+p.co+' and its message history will be removed from your pipeline.</p><button class="btn r f" data-a="cdel">Delete</button><button class="btn g f" data-a="cancel">Cancel</button>')}
   else if(a==='cdel'){var ix=P.findIndex(function(x){return x.id===pend}),rm=P.splice(ix,1)[0];close();draw(1);toast('Prospect deleted',function(){P.splice(ix,0,rm);draw(1)})}
   else if(a==='cancel')close();
-  else if(a==='open'){var m2=M.filter(function(x){return x.id==v})[0];m2.u=0;draw(1);pend=m2.id;sheet('<div><h2>'+m2.s+'</h2><p class="cap" style="margin:4px 0 0">From '+m2.f+' · '+m2.t+'</p></div><p class="body">'+m2.b+'</p>'+(m2.r?'<div class="card"><div class="cap">Your reply</div><p class="body" style="margin-top:6px;color:var(--tx)">'+m2.r+'</p></div>':'')+'<button class="btn f" data-a="reply">Reply</button><button class="btn g f red" data-a="dmsg">Delete message</button>')}
+  else if(a==='open'){pfOpenInboxMessage(v).catch(function(e){toast(String(e.message||e));})}
   else if(a==='reply'){var mm=M.filter(function(x){return x.id===pend})[0];sheet('<div class="top"><button class="btn g sm" data-a="cancel">Cancel</button><h3>Reply</h3><button class="btn sm" id="sd" data-a="send" disabled>Send</button></div><div><div class="row" style="padding:10px 2px;min-height:0"><span class="cap" style="width:58px">To</span><span class="t" style="font-weight:500">'+mm.f+'</span></div><div class="row" style="padding:10px 2px;min-height:0"><span class="cap" style="width:58px">Subject</span><span class="t" style="font-weight:500">Re: '+mm.s.replace(/^Re: /,'')+'</span></div></div><label class="in" style="align-items:flex-start;padding:0"><textarea class="ta" id="rt" placeholder="Write your reply"></textarea></label><div class="msg" id="rm"></div>');setTimeout(function(){var t=document.getElementById('rt');if(t)t.focus()},420)}
-  else if(a==='send'){var tx=document.getElementById('rt').value.trim();if(!tx){document.getElementById('rm').textContent='Write a message before sending.';return}var m3=M.filter(function(x){return x.id===pend})[0];m3.r=tx;close();draw(1);toast('Reply sent')}
-  else if(a==='dmsg'){var j=M.findIndex(function(x){return x.id===pend}),r=M.splice(j,1)[0];close();draw(1);toast('Message deleted',function(){M.splice(j,0,r);draw(1)})}
+  else if(a==='send'){pfSendInboxReply()}
+  else if(a==='dmsg'){pfDeleteInboxMessage()}
   else if(a==='pause'){var c=C.filter(function(x){return x.id==v})[0];c.st=c.st==='sending'?'paused':'sending';draw(1);toast('Campaign '+(c.st==='sending'?'running':'paused'))}
   else if(a==='add'||a==='newc'){sheet('<h2>'+(a==='add'?'Add prospect':'New campaign')+'</h2><label class="in"><input placeholder="'+(a==='add'?'Company name':'Campaign name')+'"></label><label class="in"><input placeholder="'+(a==='add'?'Email address':'Mailbox')+'"></label><button class="btn f" data-a="cancel">Save</button>')}
-  else if(a==='acct'){sheet('<div class="row" style="padding:0;border:0"><div class="ini">AO</div><div class="m"><div class="t">Ade Olu</div><div class="s">ade@prospectflow.example</div></div></div><section class="card flush"><button class="row" data-a="go" data-v="stats"><div class="m t">Analytics</div></button><button class="row" data-a="go" data-v="set"><div class="m t">Settings</div></button><button class="row" data-a="go" data-v="renew"><div class="m t">Renew subscription</div></button></section><div class="cap">Appearance</div><div class="seg">'+['dark','light'].map(function(x){return '<button data-a="th" data-v="'+x+'" class="'+((document.documentElement.dataset.theme||'dark')===x?'on':'')+'">'+(x==='dark'?'Dark':'Light')+'</button>'}).join('')+'</div><button class="btn g f red" data-a="go" data-v="landing">Sign out</button>')}
+  else if(a==='acct'){sheet('<div class="row" style="padding:0;border:0"><div class="ini">'+pfInitials()+'</div><div class="m"><div class="t">'+pfEscape(pfAccountName())+'</div><div class="s">'+pfEscape(pfAccountEmail())+'</div></div></div><section class="card flush"><button class="row" data-a="go" data-v="stats"><div class="m t">Analytics</div></button><button class="row" data-a="go" data-v="set"><div class="m t">Settings</div></button><button class="row" data-a="go" data-v="renew"><div class="m t">Renew subscription</div></button></section><div class="cap">Appearance</div><div class="seg">'+['dark','light'].map(function(x){return '<button data-a="th" data-v="'+x+'" class="'+((document.documentElement.dataset.theme||'dark')===x?'on':'')+'">'+(x==='dark'?'Dark':'Light')+'</button>'}).join('')+'</div><button class="btn g f red" data-a="signout">Sign out</button>')}
   else if(a==='th'){document.documentElement.dataset.theme=v;el.parentNode.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b===el)})}
   else if(a==='menu'){sheet('<section class="card flush"><button class="row" style="min-height:56px" data-a="scm" data-v="story"><div class="m t">Story</div></button><button class="row" style="min-height:56px" data-a="scm" data-v="pricing"><div class="m t">Pricing</div></button></section><button class="btn f" data-a="go" data-v="up">Get started</button><button class="btn g f" data-a="go" data-v="in">Sign in</button>')}
   else if(a==='scm'){close();setTimeout(function(){var x=document.getElementById(v);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})},300)}
@@ -332,13 +445,12 @@ draw();
 (async function(){
   try{
     var auth=await pfDb.auth.getSession();
-    pfSession=auth.data&&auth.data.session||null;
-    if(pfSession){
-      await pfLoadProspects();
-      S.scr='app';S.tab='find';draw();
+    pfSession=auth.data&&auth.data.session||null;pfAccount=pfSession&&pfSession.user||null;
+    if(pfSession){await pfLoadWorkspaceData();S.scr='app';S.tab='home';draw();
     }
   }catch(error){console.warn('ProspectFlow session restore failed',error);}
 })();
+pfDb.auth.onAuthStateChange(function(event,session){pfSession=session||null;pfAccount=session&&session.user||null;if(event==='SIGNED_OUT'){P=[];M=[];C=[];pfConnections=[];S.scr='landing';S.tab='home';draw();return;}if(session&&(event==='SIGNED_IN'||event==='TOKEN_REFRESHED')){pfLoadWorkspaceData().then(function(){if(S.scr==='landing'||S.scr==='auth'){S.scr='app';S.tab='home';}draw(1);}).catch(function(e){console.warn('ProspectFlow data refresh failed',e);});}});
 </script>
 </body>
 </html>
