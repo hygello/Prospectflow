@@ -276,14 +276,40 @@ Deno.serve(async (req: Request) => {
       const active = (subscriptions||[]).some((s:any)=>!s.ends_at || new Date(s.ends_at).getTime()>Date.now());
       if (!active) return json({error:"An active ProspectFlow subscription is required to run Lead Finder."},403);
     }
-     const {data:rateAllowed,error:rateError}=await db.rpc("pf_take_user_rate_slot",{p_user_id:user.id,p_action:"lead_finder",p_limit:5,p_window_seconds:60});
-     if(rateError)throw rateError;
-     if(!rateAllowed)return json({error:"Please wait before starting another lead search."},429);
     const input = await req.json().catch(()=>({}));
     if(input.action==="provider_status"){
       const hasTavily=!!Deno.env.get("TAVILY_API_KEY"),hasExa=!!Deno.env.get("EXA_API_KEY"),hasAI=!!(Deno.env.get("GROQ_API_KEY")||Deno.env.get("GROQ_API_TOKEN")||Deno.env.get("GEMINI_API_KEY")||Deno.env.get("GOOGLE_GEMINI_API_KEY"));
       return json({providers:{tavily:{status:hasTavily?"working":"missing",detail:hasTavily?"Server key configured":"TAVILY_API_KEY is missing"},exa:{status:hasExa?"working":"missing",detail:hasExa?"Server key configured":"EXA_API_KEY is missing"}},ai:{status:hasAI?"working":"missing",detail:hasAI?"Server AI key configured":"GROQ_API_KEY or GEMINI_API_KEY is missing"}});
     }
+    if(input.action==="import"){
+      const leadId=String(input.lead_id||"").trim();
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(leadId))return json({error:"A valid lead ID is required."},400);
+      const {data:lead,error:leadError}=await db.from("discovered_leads").select("id,user_id,prospect_id,imported_to_prospects,business_name,contact_name,email,website,industry,location,source,source_url,description").eq("id",leadId).eq("user_id",user.id).maybeSingle();
+      if(leadError)throw leadError;
+      if(!lead)return json({error:"This lead was not found in your account."},404);
+      const prospectFields="id,company_name,contact_name,email,website,industry,location,source,status,notes";
+      if(lead.prospect_id){
+        const {data:existingProspect,error:existingProspectError}=await db.from("prospects").select(prospectFields).eq("id",lead.prospect_id).eq("user_id",user.id).maybeSingle();
+        if(existingProspectError)throw existingProspectError;
+        if(existingProspect)return json({prospect:existingProspect,already_imported:true});
+      }
+      const notes=[lead.description,lead.source_url?"Source: "+lead.source_url:null].filter(Boolean).join("\n").slice(0,2000)||null;
+      const {data:prospect,error:prospectError}=await db.from("prospects").insert({
+        user_id:user.id,company_name:lead.business_name,contact_name:lead.contact_name||null,email:lead.email||null,
+        website:lead.website||null,industry:lead.industry||null,location:lead.location||null,
+        source:lead.source||"Lead Finder",status:"new",notes
+      }).select(prospectFields).single();
+      if(prospectError)throw prospectError;
+      const {error:updateLeadError}=await db.from("discovered_leads").update({imported_to_prospects:true,prospect_id:prospect.id}).eq("id",lead.id).eq("user_id",user.id);
+      if(updateLeadError){
+        await db.from("prospects").delete().eq("id",prospect.id).eq("user_id",user.id);
+        throw updateLeadError;
+      }
+      return json({prospect,already_imported:false});
+    }
+    const {data:rateAllowed,error:rateError}=await db.rpc("pf_take_user_rate_slot",{p_user_id:user.id,p_action:"lead_finder",p_limit:5,p_window_seconds:60});
+    if(rateError)throw rateError;
+    if(!rateAllowed)return json({error:"Please wait before starting another lead search."},429);
     const niche = String(input.niche||"").trim().slice(0,100);
     const location = String(input.location||"").trim().slice(0,100);
     const targetType = ["businesses","creators","professionals","both"].includes(input.target_type) ? input.target_type : "businesses";
