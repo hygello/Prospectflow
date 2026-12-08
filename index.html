@@ -243,7 +243,7 @@ function Stats(){
  var fu=[['Discovered',d.length],['Approved',approved],['Qualified',PF_STATS.pipeline.qualified],['Contacted',PF_STATS.pipeline.contacted],['Replied',PF_STATS.pipeline.replied],['Customer',PF_STATS.pipeline.customer]].map(function(x,i,a){var prev=i?a[i-1][1]:x[1],pct=prev?Math.round(x[1]/prev*100):0,bar=st.prospects?Math.min(100,Math.round(x[1]/st.prospects*100)):0;return '<div><div class="sec" style="margin:0 0 6px"><span class="t">'+x[0]+'</span><span><b>'+x[1]+'</b> <span class="cap">'+(i?pct+'% of previous':'')+'</span></span></div><div class="bar" style="--c:'+(i>3?'var(--red)':'var(--tx)')+'"><i style="width:'+bar+'%"></i></div></div>'}).join('');
  return back('Analytics','app')+'<div class="seg">'+[7,30,90].map(function(d){return '<button data-a="per" data-v="'+d+'" class="'+(S.per===d?'on':'')+'">'+d+' days</button>'}).join('')+'</div><section class="card"><div class="sec"><h2>Outreach over time</h2></div><div class="leg" style="margin-bottom:10px"><span><i style="background:var(--tx)"></i>Sent</span><span><i style="background:var(--red)"></i>Replies</span></div>'+chart(S.per)+'</section><section class="card"><div class="sec"><h2>Funnel</h2></div><div class="stack">'+fu+'</div></section>'
 }
-function Set(){
+function SettingsView(){
  var row=function(provider,label){var list=pfConnections.filter(function(x){return x.provider===provider;}),conn=list[0],needs=!!(conn&&conn.status!=='connected'),action=conn?(needs?'oauth':'sync'):'oauth',labelAction=conn?(needs?'Reconnect':'Sync'):'Connect';return '<div class="row"><div class="m"><div class="t">'+label+'</div><div class="s">'+(conn?pfEscape(conn.account_email)+' · '+pfEscape(conn.status):'Not connected')+'</div></div><button class="btn sm'+(conn&&!needs?' g':'')+'" data-a="'+action+'" data-v="'+provider+'">'+labelAction+'</button></div>'};
  var senders=pfConnections.filter(function(x){return x.provider==='resend'||x.provider==='brevo';});
  return back('Settings','app')+
@@ -258,7 +258,7 @@ function Set(){
 var V={home:Home,find:Finder,pros:Pros,camps:Camps,inbox:Inbox};
 var T=[['home','Home','home'],['find','Finder','find'],['pros','Prospects','users'],['camps','Campaigns','send'],['inbox','Inbox','mail']];
 function draw(keep){var m=document.getElementById('main'),y=m.scrollTop,sc=S.scr;
-  m.innerHTML=({landing:Landing,auth:Auth,pay:Pay,check:Check,stats:Stats,set:Set}[sc]||V[S.tab])();
+  m.innerHTML=({landing:Landing,auth:Auth,pay:Pay,check:Check,stats:Stats,set:SettingsView}[sc]||V[S.tab])();
   m.className='scroll'+(sc==='app'?'':' nt');if(keep)m.scrollTop=y;else if(m.animate)m.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});
   var tb=document.getElementById('tabs');tb.hidden=sc!=='app';
   document.getElementById('bub').style.setProperty('--i',T.map(function(t){return t[0]}).indexOf(S.tab));
@@ -344,7 +344,7 @@ async function pfPrepareAndSendCampaign(){
  var name=String(document.getElementById('pfCampName')?.value||'').trim(),subject=String(document.getElementById('pfCampSubject')?.value||'').trim(),body=String(document.getElementById('pfCampBody')?.value||'').trim(),offer=String(document.getElementById('pfCampOffer')?.value||'').trim(),connectionId=String(document.getElementById('pfCampMailbox')?.value||'').trim();
  var ids=Array.from(document.querySelectorAll('input[name="pfCampProspect"]:checked')).map(function(x){return x.value;}),selected=ids.map(function(id){return P.find(function(p){return p.id===id;});}).filter(Boolean);
  if(!name||!subject||!offer||!connectionId||!selected.length){var m=document.getElementById('pfCampMsg');if(m)m.textContent='Enter a campaign name, subject direction and offer, choose a mailbox, and select at least one lead.';return;}
- var unique=[],seen=new window.Set();selected.forEach(function(p){var e=p.em.toLowerCase();if(!seen.has(e)){seen.add(e);unique.push(p);}});
+ var unique=[],seen=new Set();selected.forEach(function(p){var e=p.em.toLowerCase();if(!seen.has(e)){seen.add(e);unique.push(p);}});
  sheet('<h2>Researching '+unique.length+' leads…</h2><div class="sp"></div><p class="cap">Preparing a separate, prospect-specific email for each selected lead. No messages will be sent during this step.</p>');
  var created=await pfDb.from('campaigns').insert({user_id:pfSession.user.id,name:name,subject:subject,body:body||offer,status:'draft',connection_id:connectionId}).select('id').single();
  if(created.error)throw created.error;
