@@ -16,7 +16,20 @@ const socialHosts: Record<string,string> = {
   "www.facebook.com":"facebook",
   "m.facebook.com":"facebook",
   "tiktok.com":"tiktok",
-  "www.tiktok.com":"tiktok"
+  "www.tiktok.com":"tiktok",
+  "linkedin.com":"linkedin",
+  "www.linkedin.com":"linkedin",
+  "pinterest.com":"pinterest",
+  "www.pinterest.com":"pinterest",
+  "reddit.com":"reddit",
+  "www.reddit.com":"reddit",
+  "quora.com":"quora",
+  "www.quora.com":"quora",
+  "youtube.com":"youtube",
+  "www.youtube.com":"youtube",
+  "youtu.be":"youtube",
+  "x.com":"x",
+  "twitter.com":"x"
 };
 function isDirectoryHost(hostname:string):boolean { const host=hostname.toLowerCase().replace(/^www\./,""); return /(^|\.)(yelp\.com|yellowpages\.com|manta\.com|localitybiz\.com|superpages\.com|mapquest\.com|merchantcircle\.com|bbb\.org|hotfrog\.com|kompass\.com|chamberofcommerce\.com|foursquare\.com|crunchbase\.com|opencorporates\.com|alignable\.com|bizapedia\.com|clutch\.co|businesslist\.com|brownbook\.net|cylex\.us\.com|dnb\.com|zoominfo\.com|trustpilot\.com|tripadvisor\.com|angi\.com|thumbtack\.com|homeadvisor\.com|yellowbook\.com|citysearch\.com|showmelocal\.com|ezlocal\.com|local\.com)$/.test(host); }
 function sourceFor(url: string): string {
@@ -40,7 +53,13 @@ function queriesFor(niche: string, location: string, keywords: string[], sources
   const social = [
     ["instagram", "site:instagram.com"],
     ["facebook", "site:facebook.com"],
-    ["tiktok", "site:tiktok.com"]
+    ["tiktok", "site:tiktok.com"],
+    ["pinterest", "site:pinterest.com"],
+    ["reddit", "site:reddit.com"],
+    ["quora", "site:quora.com"],
+    ["linkedin", "site:linkedin.com"],
+    ["youtube", "site:youtube.com"],
+    ["x", "site:x.com OR site:twitter.com"]
   ] as const;
   for (const [source, prefix] of social) {
     if (sources.includes(source)) queries.push({q:[prefix,niche,location,terms,"email OR contact"].filter(Boolean).join(" "),source});
@@ -282,7 +301,7 @@ Deno.serve(async (req: Request) => {
       }else{
       const {data:dailyRows,error:dailyError}=await db.rpc("pf_reserve_daily_search",{p_user_id:user.id,p_daily_limit:100});
       if(dailyError)throw dailyError;
-      if(!dailyRows?.[0]?.allowed)return json({error:"You have reached today's 100 fresh-search limit. Cached searches remain available."},429);
+      if(!dailyRows?.[0]?.allowed){await db.rpc("pf_release_search_cache",{p_cache_key:cacheKey,p_owner_token:ownerToken});return json({error:"You have reached today's 100 fresh-search limit. Cached searches remain available."},429);}
       plan=await pfV87Plan(niche,location,targetType,keywords,sources,deepSearch);
       await db.from("lead_searches").update({diagnostics:{phase:"Searching OpenStreetMap",plan,cache_hit:false}}).eq("id",search.id);
       osm=await pfV87Osm(location);
@@ -310,7 +329,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     const byKey=new Map<string,any>();
-    for(const result of rawCandidates){const url=result.link?safePublicUrl(result.link):null,source=result.source||"website";const page=source==="website"&&url?await inspectWebsite({link:url.toString(),title:result.title,snippet:result.snippet}):{emails:[],website:result.website||null,title:result.title,description:result.snippet};const email=[result.email,...page.emails].filter(Boolean).map(cleanEmail).find(Boolean)||null;const website=result.website|| (source==="website"&&url?page.website||url.origin:null);const businessName=String(page.title||result.title||"").trim().slice(0,240);const evidence=[businessName,result.snippet,result.link,result.location].filter(Boolean).join(" ");if(pfV87Adult(evidence)||pfV87Conflict(evidence,location))continue;const nt=niche.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2),hits=nt.filter(x=>evidence.toLowerCase().includes(x)).length;const score=Math.min(100,20+(nt.length?Math.round(50*hits/nt.length):0)+(keywords.filter(x=>evidence.toLowerCase().includes(x.toLowerCase())).length*5)+(String(result.location||location).toLowerCase().includes(location.toLowerCase())?15:0)+(website?7:0)+(email?8:0));if(score<(Number(input.minimum_score)||60))continue;const phone=result.phone||((String(evidence).match(/(?:\+?\d[\d\s().-]{7,}\d)/)||[])[0]||null);const item={user_id:user.id,search_id:search.id,source,source_url:result.source_url||result.link||result.profile_url||result.listing_url,business_name:businessName,email,website,industry:niche,location:result.location||location||null,description:String(page.description||result.snippet||"Public result.").slice(0,1200),email_status:email?"published":"unavailable",confidence:score/100,raw_result:{title:result.title,snippet:result.snippet,link:result.link,profile_url:result.profile_url||null,query:result.query,search_source:result.search_source,search_provider:result.search_provider,match_label:score>=75?"Qualified":"Possible match",score,evidence:{niche_hits:hits,niche_terms:nt.length,email_published:!!email,website_found:!!website},contact_info:{phone:phone?[phone]:[]},discovery_method:result.search_source==="directory_extracted"?"directory_page_expansion_and_business_site_crawl":"multi_source_public_search_and_business_site_crawl",listing_url:result.listing_url}};if(!item.business_name)continue;const key=websiteKey(item.website)||(email?"email:"+email:phone?"phone:"+String(phone).replace(/\D/g,""):"name:"+item.business_name.toLowerCase()+"|"+String(location||"").toLowerCase());if(!byKey.has(key))byKey.set(key,item)}
+    for(const result of rawCandidates){const url=result.link?safePublicUrl(result.link):null,source=result.source||"website";const page=source==="website"&&url?await inspectWebsite({link:url.toString(),title:result.title,snippet:result.snippet}):{emails:[],website:result.website||null,title:result.title,description:result.snippet};const email=[result.email,...page.emails].filter(Boolean).map(cleanEmail).find(Boolean)||null;const website=result.website|| (source==="website"&&url?page.website||url.origin:null);const businessName=String(page.title||result.title||"").trim().slice(0,240);const evidence=[businessName,result.snippet,result.link,result.location].filter(Boolean).join(" ");if(pfV87Adult(evidence)||pfV87Conflict(evidence,location))continue;const nt=niche.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2),hits=nt.filter(x=>evidence.toLowerCase().includes(x)).length;const score=Math.min(100,20+(nt.length?Math.round(50*hits/nt.length):0)+(keywords.filter(x=>evidence.toLowerCase().includes(x.toLowerCase())).length*5)+(String(result.location||location).toLowerCase().includes(location.toLowerCase())?15:0)+(website?7:0)+(email?8:0));if(score<(Number(input.minimum_score)||60))continue;const phone=result.phone||((String(evidence).match(/(?:\+?\d[\d\s().-]{7,}\d)/)||[])[0]||null);const item={user_id:user.id,search_id:search.id,source,source_url:result.source_url||result.link||result.profile_url||result.listing_url,business_name:businessName,email,website,industry:niche,location:result.location||location||null,description:String(page.description||result.snippet||"Public result.").slice(0,1200),email_status:email?"published":"unavailable",confidence:score/100,raw_result:{title:result.title,snippet:result.snippet,link:result.link,profile_url:result.profile_url||null,query:result.query,search_source:result.search_source,search_provider:result.search_provider,match_label:score>=75?"Qualified":"Possible match",score,evidence:{niche_hits:hits,niche_terms:nt.length,email_published:!!email,website_found:!!website},contact_info:{phone:phone?[phone]:[],social:(String(result.link||"").match(/(?:instagram|facebook|tiktok|linkedin|pinterest|reddit|quora|youtube|x|twitter)\.com\/([^/?#]+)/i)||[])[1]?[String(result.link||"").match(/(?:instagram|facebook|tiktok|linkedin|pinterest|reddit|quora|youtube|x|twitter)\.com\/([^/?#]+)/i)[1]]:[]},discovery_method:result.search_source==="directory_extracted"?"directory_page_expansion_and_business_site_crawl":"multi_source_public_search_and_business_site_crawl",listing_url:result.listing_url}};if(!item.business_name)continue;const key=websiteKey(item.website)||(email?"email:"+email:phone?"phone:"+String(phone).replace(/\D/g,""):"name:"+item.business_name.toLowerCase()+"|"+String(location||"").toLowerCase());if(!byKey.has(key))byKey.set(key,item)}
     const enriched=[...byKey.values()].slice(0,18);
     for (const batch of batches) for (const result of batch.results) {
       const item=[...byKey.values()].find(x=>x.source_url===result.link);
@@ -318,8 +337,8 @@ Deno.serve(async (req: Request) => {
     }
     const candidates = enriched;
     const {data:existing,error:existingError}=await db.from("discovered_leads").select("email,website,business_name,location,raw_result").eq("user_id",user.id).limit(5000);if(existingError)throw existingError;
-    const existingWebsites=new Set((existing||[]).map((x:any)=>websiteKey(x.website)).filter(Boolean)),existingEmails=new Set((existing||[]).map((x:any)=>String(x.email||"").toLowerCase()).filter(Boolean)),existingNames=new Set((existing||[]).map((x:any)=>String(x.business_name||"").toLowerCase().trim()+"|"+String(x.location||"").toLowerCase().trim())),existingPhones=new Set((existing||[]).flatMap((x:any)=>x.raw_result?.contact_info?.phone||[]).map((x:any)=>String(x).replace(/\D/g,"")).filter(Boolean));
-    const fresh:any[]=[];for(const item of enriched){const domain=websiteKey(item.website),email=String(item.email||"").toLowerCase(),nameKey=String(item.business_name||"").toLowerCase().trim()+"|"+String(item.location||"").toLowerCase().trim();const phone=(item.raw_result?.contact_info?.phone||[])[0],phoneKey=phone?String(phone).replace(/\D/g,""):"";const duplicate=(domain&&existingWebsites.has(domain))||(email&&existingEmails.has(email))||(phoneKey&&existingPhones.has(phoneKey))||(!domain&&!email&&!phoneKey&&existingNames.has(nameKey));if(duplicate)continue;fresh.push(item);if(domain)existingWebsites.add(domain);if(email)existingEmails.add(email);if(phoneKey)existingPhones.add(phoneKey);if(!domain&&!email&&!phoneKey)existingNames.add(nameKey);if(fresh.length>=60)break}
+    const existingWebsites=new Set((existing||[]).map((x:any)=>websiteKey(x.website)).filter(Boolean)),existingEmails=new Set((existing||[]).map((x:any)=>String(x.email||"").toLowerCase()).filter(Boolean)),existingNames=new Set((existing||[]).map((x:any)=>String(x.business_name||"").toLowerCase().trim()+"|"+String(x.location||"").toLowerCase().trim())),existingPhones=new Set((existing||[]).flatMap((x:any)=>x.raw_result?.contact_info?.phone||[]).map((x:any)=>String(x).replace(/\D/g,"")).filter(Boolean)),existingSocials=new Set((existing||[]).flatMap((x:any)=>x.raw_result?.contact_info?.social||[]).map((x:any)=>String(x).toLowerCase()).filter(Boolean));
+    const fresh:any[]=[];for(const item of enriched){const domain=websiteKey(item.website),email=String(item.email||"").toLowerCase(),nameKey=String(item.business_name||"").toLowerCase().trim()+"|"+String(item.location||"").toLowerCase().trim();const phone=(item.raw_result?.contact_info?.phone||[])[0],phoneKey=phone?String(phone).replace(/\D/g,""):"",social=(item.raw_result?.contact_info?.social||[])[0],socialKey=social?String(social).toLowerCase():"";const duplicate=(domain&&existingWebsites.has(domain))||(email&&existingEmails.has(email))||(phoneKey&&existingPhones.has(phoneKey))||(socialKey&&existingSocials.has(socialKey))||(!domain&&!email&&!phoneKey&&!socialKey&&existingNames.has(nameKey));if(duplicate)continue;fresh.push(item);if(domain)existingWebsites.add(domain);if(email)existingEmails.add(email);if(phoneKey)existingPhones.add(phoneKey);if(socialKey)existingSocials.add(socialKey);if(!domain&&!email&&!phoneKey&&!socialKey)existingNames.add(nameKey);if(fresh.length>=60)break}
     let saved:any[] = [];
     if (fresh.length) {
       const {data,error} = await db.from("discovered_leads").insert(fresh).select("id,source,source_url,business_name,contact_name,email,website,industry,location,description,email_status,confidence,imported_to_prospects,created_at");
