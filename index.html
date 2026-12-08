@@ -238,7 +238,7 @@ var pfOpenedCampaignId=null;
 async function pfOpenSavedCampaign(id){
  var c=C.find(function(x){return String(x.id)===String(id);});if(!c)return;
  pfOpenedCampaignId=String(id);
- sheet('<h2>Opening campaign…</h2><div class="sp"></div><p class="cap">Loading saved message and recipient history.</p>');
+ sheet('<h2>Loading…</h2><div class="sp"></div>');
  var results=await Promise.all([
   pfDb.from('campaigns').select('id,name,subject,body,status,created_at,connection_id').eq('id',id).eq('user_id',pfSession.user.id).single(),
   pfDb.from('campaign_prospects').select('prospect_id,status,personalized_subject,personalized_body,site_insight,created_at').eq('campaign_id',id).eq('user_id',pfSession.user.id),
@@ -479,7 +479,7 @@ async function pfTestImapSmtp(){var b=pfImapFields(),msg=document.getElementById
 async function pfConnectImapSmtp(){var b=pfImapFields(),msg=document.getElementById('pfImapMsg'),button=document.querySelector('[data-a="imap-save"]');if(button)button.disabled=true;if(msg)msg.textContent='Loading…';try{var r=await pfDb.functions.invoke('email-imap-smtp',{body:{action:'connect',...b}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data?.error)throw new Error(r.data.error);close();await pfLoadWorkspaceData();draw(1);toast('IMAP/SMTP mailbox connected.')}catch(e){pfLogDiagnostic(e,'connect_imap_smtp');if(msg)msg.textContent='Error';if(button)button.disabled=false}}
 async function pfGeneratePersonalizedEmail(id){
  var p=P.find(function(x){return String(x.id)===String(id)});if(!p)return;
- sheet('<h2>Preparing a personalised email…</h2><div class="sp"></div><p class="cap">Reviewing '+pfEscape(p.co)+' and its available business details.</p>');
+ sheet('<h2>Loading…</h2><div class="sp"></div>');
  try{
   var r=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id}});
   if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data?.error)throw new Error(r.data.error);
@@ -494,7 +494,7 @@ async function pfSendCurrentProspectDraft(){
  var p=P.find(function(x){return String(x.id)===String(d.prospect_id)});if(!p)throw new Error('This prospect could not be found. Refresh Prospects and try again.');
  var subject=String(document.getElementById('pfDraftSubject')?.value||'').trim(),body=String(document.getElementById('pfDraftBody')?.value||'').trim(),connectionId=String(document.getElementById('pfDraftMailbox')?.value||'').trim();
  if(!subject||!body||!connectionId)throw new Error('Choose a connected mailbox and make sure the subject and message are filled in.');
- sheet('<h2>Preparing to send…</h2><div class="sp"></div><p class="cap">Saving this email to Campaigns and checking deliverability. It will only send after you confirm any required warning.</p>');
+ sheet('<h2>Loading…</h2><div class="sp"></div>');
  var created=await pfDb.from('campaigns').insert({user_id:pfSession.user.id,name:'Direct email · '+String(p.co||'Prospect').slice(0,80),subject:subject,body:body,status:'draft',connection_id:connectionId}).select('id').single();
  if(created.error)throw created.error;
  var saved=await pfDb.from('campaign_prospects').insert({campaign_id:created.data.id,prospect_id:p.id,user_id:pfSession.user.id,status:'queued',personalized_subject:subject,personalized_body:body,site_insight:d.site_insight||null,site_checked_at:d.checked_at||new Date().toISOString()});
