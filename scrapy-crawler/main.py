@@ -93,7 +93,6 @@ async def crawl(payload: CrawlRequest, authorization: str | None = Header(defaul
                         "-s", "PLIKO_OUTPUT_FILE=" + str(output),
                         "-s", "LOG_LEVEL=INFO",
                         "-O", str(Path(tmp) / "scrapy-feed.json"),
-                        "-t", "json",
                     ]
                     process = await asyncio.create_subprocess_exec(
                         *command, cwd=str(SPIDER.parent), env=env,
