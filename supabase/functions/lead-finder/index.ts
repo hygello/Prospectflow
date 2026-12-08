@@ -186,12 +186,16 @@ async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
  const payload={niche,location,target_type:targetType,keywords,selected_sources:sources,deep_search:deep};
  const key=Deno.env.get("GROQ_API_KEY")||Deno.env.get("GROQ_API_TOKEN"),gem=Deno.env.get("GEMINI_API_KEY")||Deno.env.get("GOOGLE_GEMINI_API_KEY")||Deno.env.get("GOOGLE_API_KEY")||Deno.env.get("GEMINI_KEY")||Deno.env.get("GEMINI_API");
  try{
-  let content="";
-  if(key){const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:"llama-3.3-70b-versatile",temperature:0.15,max_tokens:900,response_format:{type:"json_object"},messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}]}),signal:AbortSignal.timeout(7000)});const d=await r.json();if(!r.ok)throw new Error(d.error?.message||"AI planner failed");content=d.choices?.[0]?.message?.content||""}
-  else if(gem){const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+encodeURIComponent(gem),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{parts:[{text:JSON.stringify(payload)}]}],generationConfig:{temperature:0.15,responseMimeType:"application/json"}}),signal:AbortSignal.timeout(7000)});const d=await r.json();if(!r.ok)throw new Error(d.error?.message||"AI planner failed");content=d.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||""}
-  else throw new Error("No AI model key configured");
+  let content="",provider="",geminiError="",groqError="";
+  if(gem){
+   try{const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+encodeURIComponent(gem),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{parts:[{text:JSON.stringify(payload)}]}],generationConfig:{temperature:0.15,responseMimeType:"application/json"}}),signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw new Error(d.error?.message||("Gemini HTTP "+r.status));content=d.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"";if(!content)throw new Error("Gemini returned empty content");provider="gemini"}catch(e){geminiError=String(e?.message||e);content=""}
+  }
+  if(!content&&key){
+   try{const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:"llama-3.3-70b-versatile",temperature:0.15,max_tokens:900,response_format:{type:"json_object"},messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}]}),signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw new Error(d.error?.message||("Groq HTTP "+r.status));content=d.choices?.[0]?.message?.content||"";if(!content)throw new Error("Groq returned empty content");provider="groq"}catch(e){groqError=String(e?.message||e);content=""}
+  }
+  if(!content)throw new Error([geminiError&&("Gemini: "+geminiError),groqError&&("Groq: "+groqError),!gem&&!key&&"No AI model key configured"].filter(Boolean).join(" | ")||"AI planner returned no content");
   const parsed=JSON.parse(content.trim()),queries=(Array.isArray(parsed.queries)?parsed.queries:[]).map(x=>({q:String(x.q||"").trim().slice(0,400),source:String(x.source||"web")})).filter(x=>x.q).slice(0,deep?8:6).map(x=>({...x,q:x.q+" -porn -xxx -escort -adult"}));
-  if(queries.length>=3)return {queries,provider:key?"groq":"gemini",fallback:false};
+  if(queries.length>=3)return {queries,provider,fallback:false,provider_errors:{gemini:geminiError||null,groq:groqError||null}};
   throw new Error("AI planner returned too few queries");
  }catch(e){return {queries:queriesFor(niche,location,keywords,sources,targetType).slice(0,deep?8:6).map(x=>({...x,q:x.q+' "'+location.replace(/["']/g," ")+'"'})),provider:"deterministic_fallback",fallback:true,error:String(e?.message||e)}}
 }
