@@ -41,3 +41,24 @@ n8n must use PostgreSQL and a fixed encryption key before real workflows or cred
 5. Return results to the Pliko Flow backend for its existing qualification, deduplication, scoring and Supabase persistence.
 
 n8n is an internal orchestration layer. It must not expose an unauthenticated public workflow webhook or store user mailbox credentials in workflow execution data.
+
+
+## Import and activate the Pliko Flow workflow
+
+The importable workflow is `n8n/workflows/pliko-scrapy-enrichment.json`.
+
+1. Once the n8n editor is live, open **Workflows → Import from File** and import that JSON.
+2. Create an **HTTP Header Auth** credential named `Pliko Internal Token`. Set its header name to `x-pliko-internal-token` and its value to the same long random secret configured as `PLIKO_N8N_WEBHOOK_TOKEN` in the Supabase Edge Function secrets.
+3. Attach that credential to the **Authenticated Pliko Request** Webhook node if the import did not bind it automatically.
+4. Save and activate the workflow. Its production webhook path is `/webhook/pliko-crawl`.
+5. Set these secrets for the Supabase Edge Functions runtime (never in the browser or Git):
+   - `PLIKO_N8N_WEBHOOK_URL=https://pliko-flow-n8n.onrender.com/webhook/pliko-crawl`
+   - `PLIKO_N8N_WEBHOOK_TOKEN=<same random token as the n8n HTTP Header Auth credential>`
+
+The Lead Finder Edge Function uses n8n only when both secrets are present. It forwards the user's existing Supabase bearer session through the workflow to Scrapy, so the crawler still validates the actual signed-in user. If n8n is not configured, sleeping, or returns an error, Lead Finder automatically falls back to the direct Scrapy endpoint. Existing search qualification, deduplication, scoring and persistence stay in the Edge Function.
+
+The workflow is configured not to save successful, failed or manual execution payloads. This matters because each request carries an authenticated user session. Do not enable execution payload storage for this workflow. Keep the internal header credential private and rotate it in both places together if it is exposed.
+
+## Current activation dependency
+
+The workflow cannot be imported or activated until the n8n service finishes its first successful start. The Render service currently has its Docker image built, but PostgreSQL startup is blocked until `DB_POSTGRESDB_PASSWORD` is set in Render. Do not put that password in this repository, a workflow, or a chat message.
