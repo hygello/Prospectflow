@@ -227,6 +227,7 @@ async function pfStartLeadSearch(){
   if(query.length<2){toast('Enter a niche and location first.');return;}
   S.searchText=query;
   var parsed=pfParseFinderQuery(query);
+  if(!parsed.location){toast('Enter a niche and location, for example: Dentists in Lagos.');return;}
   var sourceMap={Websites:'websites',Directories:'directories',Instagram:'instagram',LinkedIn:'linkedin',Facebook:'facebook',X:'x'};
   var selectedSources=S.src.map(function(x){return sourceMap[x]||''}).filter(Boolean);
   S.load=1;S.found=0;L=[];draw(1);
@@ -290,6 +291,9 @@ document.addEventListener('click',function(e){
         result=await pfDb.auth.signUp({email:em,password:pw,options:{data:{full_name:(document.getElementById('fn')||{}).value||''},emailRedirectTo:location.origin+'/' }});
         if(result.error)throw result.error;
         if(!result.data.session){m.textContent='Account created. Check your email to confirm your address, then sign in.';return;}
+        pfSession=result.data.session;
+        go('pay');
+        return;
       }else{
         result=await pfDb.auth.signInWithPassword({email:em,password:pw});
         if(result.error)throw result.error;
