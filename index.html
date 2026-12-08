@@ -278,7 +278,7 @@ async function pfLoadWorkspaceData(){
  return {prospects:PF_STATS.prospects,discovered:PF_STATS.discovered,campaigns:C.length,messages:M.length};
 }
 async function pfSyncMailbox(provider){
- var conn=pfConnections.find(function(x){return provider==='custom_imap_smtp'?x.provider==='custom_imap_smtp':x.provider===provider;});
+ var conn=provider?pfConnections.find(function(x){return provider==='custom_imap_smtp'?x.provider==='custom_imap_smtp':x.provider===provider;}):(pfConnections.find(function(x){return x.is_primary&&x.status==='connected';})||pfConnections.find(function(x){return x.status==='connected';}));
  if(!conn){toast('Connect a mailbox in Settings first.');return;}
  if(conn.status!=='connected'){toast('Reconnect this mailbox in Settings first.');return;}
  toast('Syncing '+(conn.account_email||conn.provider)+'…');
