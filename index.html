@@ -1235,7 +1235,8 @@ async function PFsearchLeads(ev){
  const niche=document.getElementById("pfNiche").value.trim(),location=document.getElementById("pfLocation").value.trim();
  const keywords=document.getElementById("pfKeywords").value.split(",").map(x=>x.trim()).filter(Boolean);
  const sources=[...document.querySelectorAll('input[name="pfSource"]:checked')].map(x=>x.value);
- const minimum_score=document.getElementById("pfQuality")?.value==="best"?75:60;\n const deep_search=!!document.getElementById("pfDeepSearch")?.checked;
+ const minimum_score=document.getElementById("pfQuality")?.value==="best"?75:60;
+ const deep_search=!!document.getElementById("pfDeepSearch")?.checked;
  const msg=document.getElementById("pfLeadMsg"),live=document.getElementById("pfLeadLiveResults");
  msg.textContent="Planning searches…";if(live)live.textContent="Preparing your search.";
  let poll=null,seenSearchId=null;
