@@ -1,4 +1,4 @@
-/* ProspectFlow redesign layer: black / white / red liquid glass.
+/* ClickorFlow redesign layer: black / white / red liquid glass.
    Visual only. No app logic, data or handlers are changed.
    Loaded synchronously by stage-colors.js so there is no flash of the old design.
    To switch it off, remove the loader line from stage-colors.js. */
@@ -165,7 +165,7 @@
   var lastIdx = -1;
   function markLogos() {
     var n = document.querySelectorAll(".sg:not(.pf-logo)");
-    for (var i = 0; i < n.length; i++) if (n[i].textContent === "ProspectFlow") n[i].classList.add("pf-logo");
+    for (var i = 0; i < n.length; i++) if (n[i].textContent === "ClickorFlow") n[i].classList.add("pf-logo");
   }
   function syncBubble() {
     var tb = document.querySelector(".tabbar");
