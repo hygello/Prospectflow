@@ -543,7 +543,7 @@ Deno.serve(async (req: Request) => {
     if(cacheError)throw cacheError;
     if(cached){
       const cachedResults=Array.isArray(cached.results)?cached.results:[];
-      const relevantCached=cachedResults.filter((item:any)=>pfV87MatchesNiche(item,niche));
+      const relevantCached=cachedResults.filter((item:any)=>pfV87MatchesNiche(item,niche)&&!pfV87IsEditorialOrMedia(item)&&(targetType!=="businesses"||pfV87LocationEvidence(item,location)));
       if(relevantCached.length<2){
         console.warn("Discarding low-relevance cached search",cacheKey);
         await db.from("lead_search_cache").delete().eq("cache_key",cacheKey);
@@ -553,7 +553,7 @@ Deno.serve(async (req: Request) => {
     let plan:any={queries:[],provider:"cache",fallback:false},osm:any={results:[]},providerStatus:any={tavily:"not_run",exa:"not_run"};
     if(cached?.diagnostics){plan=cached.diagnostics.plan||plan;providerStatus=cached.diagnostics.providers||providerStatus;}
     const cachedPlannerError=String(cached?.diagnostics?.plan?.error||"");
-    if(cached&&(cached.source!=="combined_v108"||/No AI model key configured|model.*no longer available|AI planner failed/i.test(cachedPlannerError))){await db.from("lead_search_cache").delete().eq("cache_key",cacheKey);cached=null;plan={queries:[],provider:"cache_invalidated",fallback:false};providerStatus={tavily:"not_run",exa:"not_run"};}
+    if(cached&&(cached.source!=="combined_v116"||/No AI model key configured|model.*no longer available|AI planner failed/i.test(cachedPlannerError))){await db.from("lead_search_cache").delete().eq("cache_key",cacheKey);cached=null;plan={queries:[],provider:"cache_invalidated",fallback:false};providerStatus={tavily:"not_run",exa:"not_run"};}
     const rawCandidates:any[]=cached&&Array.isArray(cached.results)?cached.results:[];let cacheHit=!!cached,directoriesExpanded=0,directoryPagesSkipped=0;
     if(!cached){
       const ownerToken=crypto.randomUUID();
@@ -584,9 +584,9 @@ Deno.serve(async (req: Request) => {
       const directoryTargets=batches.flatMap(batch=>(batch.results||[]).filter(result=>{const u=safePublicUrl(result.link);return !!u&&directoryResult(result,u)}).map(result=>({batch,result}))).slice(0,3);
       const directoryRuns=await Promise.all(directoryTargets.map(async ({batch,result})=>{directoryPagesSkipped++;try{return {batch,result,businesses:await extractDirectoryBusinesses(result)}}catch(e){console.warn("Directory expansion skipped",String(e));return {batch,result,businesses:[]}}}));
       for(const run of directoryRuns)for(const biz of run.businesses){if(!biz.title)continue;directoriesExpanded++;rawCandidates.push({title:biz.title,link:biz.link||biz.profile_url||null,profile_url:biz.profile_url||null,email:biz.email||null,snippet:biz.snippet||run.result.snippet||"",listing_url:biz.listing_url||run.result.link,source:biz.source||(biz.link?"website":"directory"),search_source:"directory_extracted",search_provider:run.batch.provider})}
-      const cacheable=rawCandidates.filter((item:any)=>pfV87MatchesNiche(item,niche));
+      const cacheable=rawCandidates.filter((item:any)=>pfV87MatchesNiche(item,niche)&&!pfV87IsEditorialOrMedia(item)&&(targetType!=="businesses"||pfV87LocationEvidence(item,location)));
       if(cacheable.length>=3){
-        const {error:cacheWriteError}=await db.from("lead_search_cache").upsert({cache_key:cacheKey,niche_norm:niche.toLowerCase(),city_norm:location.toLowerCase(),state_norm:"",country_norm:"",source:"combined_v108",results:cacheable.slice(0,180),diagnostics:{plan,providers:providerStatus,osm_count:(osm.results||[]).length},created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3*86400000).toISOString()},{onConflict:"cache_key"});
+        const {error:cacheWriteError}=await db.from("lead_search_cache").upsert({cache_key:cacheKey,niche_norm:niche.toLowerCase(),city_norm:location.toLowerCase(),state_norm:"",country_norm:"",source:"combined_v116",results:cacheable.slice(0,180),diagnostics:{plan,providers:providerStatus,osm_count:(osm.results||[]).length},created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3*86400000).toISOString()},{onConflict:"cache_key"});
         if(cacheWriteError)throw cacheWriteError;
       }
       await db.rpc("pf_release_search_cache",{p_cache_key:cacheKey,p_owner_token:ownerToken});
