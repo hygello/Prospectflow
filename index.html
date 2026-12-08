@@ -124,7 +124,7 @@ button.row:active{background:var(--act)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script>if(!window.supabase){document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\\/script>')}</script>
 <script>
-if(!window.supabase){document.getElementById("main").innerHTML='<section class="card stack"><h2>ClickorFlow could not finish loading</h2><p class="body">The app could not load its secure connection library. Check your internet connection, then reload this page.</p><button class="btn f" onclick="location.reload()">Reload ClickorFlow</button></section>';throw new Error("Supabase client library unavailable");}
+if(!window.supabase){document.getElementById("main").innerHTML='<section class="card stack"><h2>Error</h2><button class="btn f" onclick="location.reload()">Reload</button></section>';throw new Error("Supabase client library unavailable");}
 var PF_SUPABASE_URL="https://skwpjtbqanhfngvoniqh.supabase.co";
 var PF_SUPABASE_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
 var pfDb=window.supabase.createClient(PF_SUPABASE_URL,PF_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -630,7 +630,7 @@ document.addEventListener('click',function(e){
       await pfLoadWorkspaceData();
       pfAccount=result.data.user||result.data.session&&result.data.session.user||null;
       S.scr='app';S.tab='home';S.found=0;S.load=0;draw();document.getElementById('main').scrollTop=0;
-    }catch(error){m.textContent=String(error&&error.message||'Could not sign in. Check your details and try again.');}
+    }catch(error){pfLogDiagnostic(error,'sign_in');m.textContent='Error';}
     finally{el.disabled=false;}
     })();}
   else if(a==='cur'){S.cur=v;draw(1)}else if(a==='plan'){S.plan=+v;draw(1)}
