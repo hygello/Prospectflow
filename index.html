@@ -144,6 +144,7 @@ var pfSequenceEnrollments=[];
 var pfCaptureForms=[];
 var pfReplySuggestions=[];
 var pfCurrentEmailDraft=null;
+var pfPendingCampaignSend=null;
 var pfAccount=null;
 var PF_STATS={prospects:0,discovered:0,newProspects:0,sentEvents:[],inboundMessages:[],discoveredRows:[],pipeline:{new:0,qualified:0,contacted:0,replied:0,customer:0}};
 var L=[];
@@ -310,6 +311,66 @@ async function pfLoadWorkspaceData(){
  var usageResult=await pfDb.from('email_connection_daily_usage').select('connection_id,sent_count,reserved_count,failed_count').eq('usage_date',new Date().toISOString().slice(0,10));if(!usageResult.error)pfMailboxUsage=usageResult.data||[];
 
  return {prospects:PF_STATS.prospects,discovered:PF_STATS.discovered,campaigns:C.length,messages:M.length};
+}
+function pfOpenCampaignComposer(){
+ var eligible=P.filter(function(p){return p.em&&p.em!=='No public email'&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(p.em)&&String(p.st).toLowerCase()!=='replied';});
+ if(!eligible.length){sheet('<h2>No eligible prospects</h2><p class="body">Add prospects with valid email addresses before creating a campaign.</p><button class="btn g f" data-a="cancel">Close</button>');return;}
+ var rows=eligible.slice(0,200).map(function(p){return '<label class="row" style="justify-content:flex-start;min-height:54px;gap:10px"><input type="checkbox" name="pfCampProspect" value="'+pfEscape(p.id)+'" style="width:18px;height:18px"><span class="m"><span class="t">'+pfEscape(p.co)+'</span><span class="s">'+pfEscape(p.em)+'</span></span></label>'}).join('');
+ sheet('<h2>New email campaign</h2><p class="cap">Choose recipients and describe what you are offering. Each selected prospect receives a separately researched message before sending.</p><label class="lb">Campaign name<span class="in"><input id="pfCampName" placeholder="Campaign name"></span></label><label class="lb">Email subject template<span class="in"><input id="pfCampSubject" maxlength="120" placeholder="A short campaign subject"></span></label><label class="lb">Base message<span class="in" style="padding:0"><textarea id="pfCampBody" class="ta" placeholder="Write the core message or offer you want to communicate."></textarea></span></label><label class="lb">What are you offering? <span class="cap">Used to make each prospect email relevant. Be specific.</span><span class="in" style="padding:0"><textarea id="pfCampOffer" class="ta" placeholder="We help independent clinics improve appointment booking through..."></textarea></span></label><div class="sec"><h3>Recipients</h3><button class="btn sm g" data-a="campaign-select-all">Select all</button></div><div class="cap">'+eligible.length+' eligible prospects'+(eligible.length>200?' · showing first 200':'')+'</div><div class="card flush" style="max-height:240px;overflow:auto">'+rows+'</div><div class="msg" id="pfCampMsg"></div><button class="btn f" data-a="campaign-prepare">Prepare and send</button><button class="btn g f" data-a="cancel">Cancel</button>');
+}
+async function pfPrepareAndSendCampaign(){
+ var name=String(document.getElementById('pfCampName')?.value||'').trim(),subject=String(document.getElementById('pfCampSubject')?.value||'').trim(),body=String(document.getElementById('pfCampBody')?.value||'').trim(),offer=String(document.getElementById('pfCampOffer')?.value||'').trim();
+ var ids=Array.from(document.querySelectorAll('input[name="pfCampProspect"]:checked')).map(function(x){return x.value;}),selected=ids.map(function(id){return P.find(function(p){return p.id===id;});}).filter(Boolean);
+ if(!name||!subject||!body||!offer||!selected.length){var m=document.getElementById('pfCampMsg');if(m)m.textContent='Complete all campaign fields, describe your offer, and select at least one recipient.';return;}
+ var unique=[],seen=new Set();selected.forEach(function(p){var e=p.em.toLowerCase();if(!seen.has(e)){seen.add(e);unique.push(p);}});
+ sheet('<h2>Researching '+unique.length+' prospects…</h2><div class="sp"></div><p class="cap">Generating distinct, prospect-specific emails. Nothing will be sent until the deliverability check is reviewed.</p>');
+ var created=await pfDb.from('campaigns').insert({user_id:pfSession.user.id,name:name,subject:subject,body:body,status:'draft'}).select('id').single();
+ if(created.error)throw created.error;
+ var campaignId=created.data.id,prepared=[],failures=[];
+ for(var i=0;i<unique.length;i++){
+  var p=unique[i];
+  try{
+   var r=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id,campaign_context:offer}});
+   if(r.error)throw new Error(await pfFunctionError(r.error));
+   if(r.data?.error)throw new Error(r.data.error);
+   if(!r.data?.subject||!r.data?.body)throw new Error('The generator returned an empty message.');
+   prepared.push({campaign_id:campaignId,prospect_id:p.id,user_id:pfSession.user.id,status:'queued',personalized_subject:r.data.subject,personalized_body:r.data.body,site_insight:r.data.site_insight||null,site_checked_at:r.data.checked_at||new Date().toISOString()});
+  }catch(e){failures.push(p.co+': '+String(e.message||e));}
+ }
+ if(failures.length||prepared.length!==unique.length){
+  if(prepared.length){const saved=await pfDb.from('campaign_prospects').insert(prepared);if(saved.error)throw saved.error;}
+  sheet('<h2>Some messages need attention</h2><p class="body">'+prepared.length+' of '+unique.length+' prospect messages were prepared. No email has been sent.</p><div class="cap">'+failures.slice(0,8).map(pfEscape).join('<br>')+'</div><button class="btn g f" data-a="cancel">Close</button>');
+  await pfLoadWorkspaceData();return;
+ }
+ const saved=await pfDb.from('campaign_prospects').insert(prepared);if(saved.error)throw saved.error;
+ close();
+ await pfSendCampaignNow(campaignId,null,false);
+}
+async function pfSendCampaignNow(campaignId,jobId,acknowledge){
+ sheet('<h2>Checking deliverability…</h2><div class="sp"></div><p class="cap">Checking sender-domain authentication and campaign wording before sending.</p>');
+ var totalSent=0,totalFailed=0,remaining=0,currentJob=jobId,loops=0;
+ while(loops<20){
+  var r=await pfDb.functions.invoke('send-email-campaign',{body:{campaign_id:campaignId,job_id:currentJob||undefined,acknowledge_deliverability:!!acknowledge}});
+  if(r.error){
+   var details={};try{if(r.error.context&&r.error.context.clone)details=await r.error.context.clone().json();}catch(e){}
+   if(details.requires_confirmation){
+    pfPendingCampaignSend={campaignId:campaignId,jobId:currentJob||null};
+    var warnings=details.audit?.warnings||[];
+    sheet('<h2>Deliverability warnings</h2><p class="body">Review these warnings before you decide whether to proceed.</p><div class="cap">'+warnings.map(function(x){return '• '+pfEscape(x.label||x.message||'Warning')}).join('<br>')+'</div><p class="cap">SPF: '+pfEscape(details.audit?.spf||'unknown')+' · DKIM: '+pfEscape(details.audit?.dkim||'unknown')+' · DMARC: '+pfEscape(details.audit?.dmarc||'unknown')+'</p><button class="btn f" data-a="campaign-send-confirm">I reviewed the warnings — send</button><button class="btn g f" data-a="cancel">Do not send</button>');
+    return;
+   }
+   throw new Error(details.error||await pfFunctionError(r.error));
+  }
+  if(r.data?.error)throw new Error(r.data.error);
+  totalSent+=Number(r.data?.sent||0);totalFailed+=Number(r.data?.failed||0);remaining=Number(r.data?.remaining||0);currentJob=r.data?.job_id||currentJob;
+  if(r.data?.complete||remaining===0)break;
+  if(!currentJob)throw new Error('The send process did not return a resumable job ID.');
+  acknowledge=true;loops++;
+ }
+ await pfDb.from('campaigns').update({status:remaining===0?'completed':'queued',updated_at:new Date().toISOString()}).eq('id',campaignId).eq('user_id',pfSession.user.id);
+ await pfLoadWorkspaceData();draw(1);
+ toast('Campaign batch finished: '+totalSent+' sent, '+totalFailed+' failed'+(remaining?' · '+remaining+' remaining':'')+'.');
+ if(remaining>0)sheet('<h2>Campaign paused</h2><p class="body">'+totalSent+' sent in this run. '+remaining+' recipients remain because the current mailbox capacity or batch limit was reached.</p><button class="btn f" data-a="campaign-resume" data-v="'+campaignId+'" data-job="'+(currentJob||'')+'">Continue sending</button><button class="btn g f" data-a="cancel">Close</button>');
 }
 async function pfCreateSequenceStep(){
  var campaign=document.getElementById('pfSeqCampaign')?.value,delay=Number(document.getElementById('pfSeqDelay')?.value||3),subject=String(document.getElementById('pfSeqSubject')?.value||'').trim(),body=String(document.getElementById('pfSeqBody')?.value||'').trim();
@@ -481,6 +542,10 @@ document.addEventListener('click',function(e){
   else if(a==='oauth'){pfConnectOAuth(v).catch(function(e){toast(String(e.message||e));})}
   else if(a==='sync'){pfSyncMailbox(v).catch(function(e){toast(String(e.message||e));})}
   else if(a==='warmup-toggle'){pfToggleWarmup(v,el.dataset.enabled==='1').catch(function(e){toast(String(e.message||e));})}
+  else if(a==='campaign-select-all'){document.querySelectorAll('input[name="pfCampProspect"]').forEach(function(x){x.checked=true;})}
+  else if(a==='campaign-prepare'){pfPrepareAndSendCampaign().catch(function(e){sheet('<h2>Campaign could not be prepared</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
+  else if(a==='campaign-send-confirm'){var pendingCampaign=pfPendingCampaignSend;pfPendingCampaignSend=null;if(pendingCampaign)pfSendCampaignNow(pendingCampaign.campaignId,pendingCampaign.jobId,true).catch(function(e){sheet('<h2>Sending stopped</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
+  else if(a==='campaign-resume'){pfSendCampaignNow(v,el.dataset.job||null,true).catch(function(e){sheet('<h2>Sending stopped</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
   else if(a==='sequence-add'){pfCreateSequenceStep().catch(function(e){toast(String(e.message||e));})}
   else if(a==='sequence-delete'){pfDeleteSequenceStep(v).catch(function(e){toast(String(e.message||e));})}
   else if(a==='capture-create'){pfCreateCaptureForm().catch(function(e){toast(String(e.message||e));})}
@@ -503,7 +568,7 @@ document.addEventListener('click',function(e){
   else if(a==='send'){pfSendInboxReply()}
   else if(a==='dmsg'){pfDeleteInboxMessage()}
   else if(a==='pause'){var c=C.filter(function(x){return x.id==v})[0];c.st=c.st==='sending'?'paused':'sending';draw(1);toast('Campaign '+(c.st==='sending'?'running':'paused'))}
-  else if(a==='add'||a==='newc'){sheet('<h2>'+(a==='add'?'Add prospect':'New campaign')+'</h2><label class="in"><input placeholder="'+(a==='add'?'Company name':'Campaign name')+'"></label><label class="in"><input placeholder="'+(a==='add'?'Email address':'Mailbox')+'"></label><button class="btn f" data-a="cancel">Save</button>')}
+  else if(a==='add'){sheet('<h2>Add prospect</h2><label class="in"><input id="pfNewProspectName" placeholder="Company name"></label><label class="in"><input id="pfNewProspectEmail" placeholder="Email address"></label><button class="btn f" data-a="cancel">Close</button>')}else if(a==='newc'){pfOpenCampaignComposer()}
   else if(a==='acct'){sheet('<div class="row" style="padding:0;border:0"><div class="ini">'+pfInitials()+'</div><div class="m"><div class="t">'+pfEscape(pfAccountName())+'</div><div class="s">'+pfEscape(pfAccountEmail())+'</div></div></div><section class="card flush"><button class="row" data-a="go" data-v="stats"><div class="m t">Analytics</div></button><button class="row" data-a="go" data-v="set"><div class="m t">Settings</div></button><button class="row" data-a="go" data-v="renew"><div class="m t">Renew subscription</div></button></section><div class="cap">Appearance</div><div class="seg">'+['dark','light'].map(function(x){return '<button data-a="th" data-v="'+x+'" class="'+((document.documentElement.dataset.theme||'dark')===x?'on':'')+'">'+(x==='dark'?'Dark':'Light')+'</button>'}).join('')+'</div><button class="btn g f red" data-a="signout">Sign out</button>')}
   else if(a==='th'){document.documentElement.dataset.theme=v;el.parentNode.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b===el)})}
   else if(a==='menu'){sheet('<section class="card flush"><button class="row" style="min-height:56px" data-a="scm" data-v="story"><div class="m t">Story</div></button><button class="row" style="min-height:56px" data-a="scm" data-v="pricing"><div class="m t">Pricing</div></button></section><button class="btn f" data-a="go" data-v="up">Get started</button><button class="btn g f" data-a="go" data-v="in">Sign in</button>')}
