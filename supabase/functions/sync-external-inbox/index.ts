@@ -82,7 +82,7 @@ Deno.serve(async(req:Request)=>{
    return out(200,{success:true,decoded,hidden_automated:hidden,automated_lead_replies:leadReplies});
   }
   connectionId=String(b.connection_id||"");const mode=String(b.mode||"incremental");
-  const {data:conn,error:ce}=await db.from("email_connections").select("id,provider,account_email,status,last_synced_at,pipeline_backfilled_at").eq("id",connectionId).eq("user_id",uid).single();
+  const {data:conn,error:ce}=await db.from("email_connections").select("id,provider,account_email,status,last_synced_at,pipeline_backfilled_at,last_error").eq("id",connectionId).eq("user_id",uid).single();
   if(ce||!conn)return out(404,{error:"Mailbox connection not found."});
   if(!["gmail","outlook"].includes(conn.provider))return out(400,{error:"Choose a Gmail or Outlook mailbox."});
   const {data:secretCipher,error:se}=await db.rpc("read_email_provider_secret",{p_connection_id:connectionId,p_user_id:uid});
@@ -123,7 +123,7 @@ Deno.serve(async(req:Request)=>{
    const encrypted=await crypt(JSON.stringify(tokens),root,"encrypt"),{error:save}=await db.rpc("store_email_provider_secret",{p_connection_id:connectionId,p_user_id:uid,p_secret_ciphertext:encrypted});
    if(save)throw save;
   }
-  const after=mode==="last30"||!conn.pipeline_backfilled_at?new Date(Date.now()-30*86400000):(conn.last_synced_at?new Date(new Date(conn.last_synced_at).getTime()-86400000):null);
+  const retrySweep=/skipped|could not be parsed|sync failed/i.test(String(conn.last_error||""));const after=mode==="last30"||!conn.pipeline_backfilled_at||retrySweep?new Date(Date.now()-30*86400000):(conn.last_synced_at?new Date(new Date(conn.last_synced_at).getTime()-86400000):null);
   let items:any[]=[];
   if(conn.provider==="outlook"){
    const folders=[{id:"inbox",label:"Inbox",junk:false},{id:"junkemail",label:"Junk / Spam",junk:true}];
