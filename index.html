@@ -330,7 +330,7 @@ async function pfPrepareAndSendCampaign(){
  for(var i=0;i<unique.length;i++){
   var p=unique[i];
   try{
-   var r=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id,campaign_context:offer}});
+   var r=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id,campaign_context:'Offer: '+offer+'. Campaign brief: '+body.slice(0,250)+'. Subject direction: '+subject}});
    if(r.error)throw new Error(await pfFunctionError(r.error));
    if(r.data?.error)throw new Error(r.data.error);
    if(!r.data?.subject||!r.data?.body)throw new Error('The generator returned an empty message.');
