@@ -499,24 +499,14 @@ Deno.serve(async (req: Request) => {
     await Promise.all(inspectionWorkers);
     const scrapyPages=new Map<string,any>();let scrapyStatus="not_run",scrapyPagesRead=0;
     if(inspectionTargets.length){
-      const n8nWebhookUrl=Deno.env.get("PLIKO_N8N_WEBHOOK_URL")||"";
-      const n8nWebhookToken=Deno.env.get("PLIKO_N8N_WEBHOOK_TOKEN")||"";
-      const useN8n=!!(n8nWebhookUrl&&n8nWebhookToken);
       const crawlPayload={urls:inspectionTargets.slice(0,8).map(({result})=>result.link)};
-      const directHeaders={"Authorization":authHeader,"Content-Type":"application/json"};
-      const n8nHeaders={...directHeaders,"x-pliko-internal-token":n8nWebhookToken};
-      let scrapyResponse:Response|null=null,usedN8n=false;
       try{
-        if(useN8n){
-          try{
-            scrapyResponse=await fetch(n8nWebhookUrl,{method:"POST",headers:n8nHeaders,body:JSON.stringify(crawlPayload),signal:AbortSignal.timeout(45000)});
-            if(scrapyResponse.ok)usedN8n=true;
-            else console.warn("n8n crawler workflow returned HTTP",scrapyResponse.status,"; falling back to direct Scrapy");
-          }catch(n8nError){console.warn("n8n crawler workflow unavailable; falling back to direct Scrapy",String(n8nError))}
-        }
-        if(!scrapyResponse||!scrapyResponse.ok){
-          scrapyResponse=await fetch("https://pliko-scrapy-crawler.onrender.com/crawl",{method:"POST",headers:directHeaders,body:JSON.stringify(crawlPayload),signal:AbortSignal.timeout(40000)});
-        }
+        const scrapyResponse=await fetch("https://pliko-scrapy-crawler.onrender.com/crawl",{
+          method:"POST",
+          headers:{"Authorization":authHeader,"Content-Type":"application/json"},
+          body:JSON.stringify(crawlPayload),
+          signal:AbortSignal.timeout(40000)
+        });
         if(scrapyResponse.ok){
           const scraped=await scrapyResponse.json();
           for(const item of (Array.isArray(scraped.results)?scraped.results:[])){
@@ -531,14 +521,14 @@ Deno.serve(async (req: Request) => {
             previous.social_profiles=[...new Set([...(previous.social_profiles||[]),...(item.social_profiles||[])])];
             scrapyPages.set(key,previous);scrapyPagesRead++;
           }
-          scrapyStatus=(usedN8n?"n8n_":useN8n?"direct_fallback_":"")+(scrapyPagesRead?"completed":"empty");
+          scrapyStatus=scrapyPagesRead?"completed":"empty";
         }else{
           scrapyStatus="http_"+scrapyResponse.status;
-          console.warn("Direct Scrapy fallback returned HTTP",scrapyResponse.status);
+          console.warn("Direct Scrapy enrichment returned HTTP",scrapyResponse.status);
         }
       }catch(scrapyError){
         scrapyStatus="unavailable";
-        console.warn("Scrapy crawler unavailable; using existing website inspector",String(scrapyError));
+        console.warn("Scrapy enrichment unavailable; using existing website inspector",String(scrapyError));
       }
     }
     for(const [index,result] of rawCandidates.slice(0,36).entries()){const url=result.link?safePublicUrl(result.link):null,source=result.source||"website";const inspected=inspectionPages.get(index)||{emails:[],website:result.website||null,title:result.title,description:result.snippet};const scraped=scrapyPages.get(websiteKey(result.link))||{};const page={...inspected,business_name:scraped.business_name||inspected.business_name,title:scraped.title||inspected.title,description:scraped.description||inspected.description,emails:[...(inspected.emails||[]),...(scraped.emails||[])],phones:scraped.phones||[],social_profiles:scraped.social_profiles||[]};const email=[result.email,...(page.emails||[])].filter(Boolean).map(cleanEmail).find(Boolean)||null;const website=result.website|| (source==="website"&&url?page.website||url.origin:null);const businessName=pfCleanBusinessName(page.business_name||page.title)||pfCleanBusinessName(result.title)|| (url?pfCleanBusinessName(url.hostname.replace(/^www\./,"").split(".")[0].replace(/[-_]+/g," ")):null);const evidence=[businessName,result.snippet,result.link,result.location].filter(Boolean).join(" ");if(pfV87Adult(evidence)){rejectionReasons.adult_or_unsafe=(rejectionReasons.adult_or_unsafe||0)+1;continue}if(pfV87Conflict(evidence,location)){rejectionReasons.location_conflict=(rejectionReasons.location_conflict||0)+1;continue}const nt=pfV87NicheTerms(niche),hits=pfV87MatchesNiche({title:businessName,snippet:result.snippet,link:result.link,website},niche)?nt.length:0;const score=Math.min(100,20+(nt.length?Math.round(50*hits/nt.length):0)+(keywords.filter(x=>evidence.toLowerCase().includes(x.toLowerCase())).length*5)+(String(result.location||location).toLowerCase().includes(location.toLowerCase())?15:0)+(website?7:0)+(email?8:0));if(score<(Number(input.minimum_score)||60)){rejectionReasons.below_relevance_score=(rejectionReasons.below_relevance_score||0)+1;continue}const phone=result.phone||((String(evidence).match(/(?:\+?\d[\d\s().-]{7,}\d)/)||[])[0]||null);const item={user_id:user.id,search_id:search.id,source,source_url:result.source_url||result.link||result.profile_url||result.listing_url,business_name:businessName,email,website,industry:niche,location:result.location||location||null,description:String(page.description||result.snippet||"Public result.").slice(0,1200),email_status:email?"published":"unavailable",confidence:score/100,buying_signals:page.signals||[],buying_signal_score:Math.min(100,(page.signals||[]).reduce((n:any,x:any)=>n+Number(x.score||0),0)*12),raw_result:{title:result.title,snippet:result.snippet,link:result.link,profile_url:result.profile_url||null,query:result.query,search_source:result.search_source,search_provider:result.search_provider,buying_signals:page.signals||[],buying_signal_score:Math.min(100,(page.signals||[]).reduce((n:any,x:any)=>n+Number(x.score||0),0)*12),match_label:score>=75?"Qualified":"Possible match",score,evidence:{niche_hits:hits,niche_terms:nt.length,email_published:!!email,website_found:!!website},why_match:"Matched "+hits+"/"+nt.length+" niche terms"+(email?"; public email found":"")+(website?"; website found":""),contact_info:{phone:phone?[phone]:[],social:(String(result.link||"").match(/(?:instagram|facebook|tiktok|linkedin|pinterest|reddit|quora|youtube|x|twitter)\.com\/([^/?#]+)/i)||[])[1]?[String(result.link||"").match(/(?:instagram|facebook|tiktok|linkedin|pinterest|reddit|quora|youtube|x|twitter)\.com\/([^/?#]+)/i)[1]]:[]},discovery_method:result.search_source==="directory_extracted"?"directory_page_expansion_and_business_site_crawl":"multi_source_public_search_and_business_site_crawl",listing_url:result.listing_url}};if(!item.business_name)continue;const social=(item.raw_result?.contact_info?.social||[])[0],domainKey=websiteKey(item.website),phoneKey=phone?"phone:"+String(phone).replace(/\D/g,""):"",socialKey=social?"social:"+String(social).toLowerCase():"",keys=[domainKey?"domain:"+domainKey:"",email?"email:"+email:"",phoneKey,socialKey].filter(Boolean);if(!keys.length)keys.push("name:"+item.business_name.toLowerCase()+"|"+String(location||"").toLowerCase());if(!keys.some(k=>seenCandidateKeys.has(k))){keys.forEach(k=>seenCandidateKeys.add(k));byKey.set(keys[0],item)}}
