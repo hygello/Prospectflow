@@ -1,4 +1,4 @@
-FROM docker.n8n.io/n8nio/n8n:3.4.5
+FROM docker.io/n8nio/n8n:3.4.5
 ENV N8N_PORT=10000 \
     N8N_LISTEN_ADDRESS=0.0.0.0 \
     N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true \
