@@ -499,20 +499,23 @@ Deno.serve(async (req: Request) => {
     await Promise.all(inspectionWorkers);
     const scrapyPages=new Map<string,any>();let scrapyStatus="not_run",scrapyPagesRead=0;
     if(inspectionTargets.length){
+      const n8nWebhookUrl=Deno.env.get("PLIKO_N8N_WEBHOOK_URL")||"";
+      const n8nWebhookToken=Deno.env.get("PLIKO_N8N_WEBHOOK_TOKEN")||"";
+      const useN8n=!!(n8nWebhookUrl&&n8nWebhookToken);
+      const crawlPayload={urls:inspectionTargets.slice(0,8).map(({result})=>result.link)};
+      const directHeaders={"Authorization":authHeader,"Content-Type":"application/json"};
+      const n8nHeaders={...directHeaders,"x-pliko-internal-token":n8nWebhookToken};
+      let scrapyResponse:Response|null=null;
       try{
-        const n8nWebhookUrl=Deno.env.get("PLIKO_N8N_WEBHOOK_URL")||"";
-        const n8nWebhookToken=Deno.env.get("PLIKO_N8N_WEBHOOK_TOKEN")||"";
-        const useN8n=!!(n8nWebhookUrl&&n8nWebhookToken);
-        const crawlPayload={urls:inspectionTargets.slice(0,8).map(({result})=>result.link)};
-        const crawlHeaders:Record<string,string>={"Authorization":authHeader,"Content-Type":"application/json"};
-        if(useN8n)crawlHeaders["x-pliko-internal-token"]=n8nWebhookToken;
-        const crawlUrl=useN8n?n8nWebhookUrl:"https://pliko-scrapy-crawler.onrender.com/crawl";
-        const scrapyResponse=await fetch(crawlUrl,{
-          method:"POST",
-          headers:crawlHeaders,
-          body:JSON.stringify(crawlPayload),
-          signal:AbortSignal.timeout(useN8n?45000:40000)
-        });
+        if(useN8n){
+          try{
+            scrapyResponse=await fetch(n8nWebhookUrl,{method:"POST",headers:n8nHeaders,body:JSON.stringify(crawlPayload),signal:AbortSignal.timeout(45000)});
+            if(!scrapyResponse.ok)console.warn("n8n crawler workflow returned HTTP",scrapyResponse.status,"; falling back to direct Scrapy");
+          }catch(n8nError){console.warn("n8n crawler workflow unavailable; falling back to direct Scrapy",String(n8nError))}
+        }
+        if(!scrapyResponse||!scrapyResponse.ok){
+          scrapyResponse=await fetch("https://pliko-scrapy-crawler.onrender.com/crawl",{method:"POST",headers:directHeaders,body:JSON.stringify(crawlPayload),signal:AbortSignal.timeout(40000)});
+        }
         if(scrapyResponse.ok){
           const scraped=await scrapyResponse.json();
           for(const item of (Array.isArray(scraped.results)?scraped.results:[])){
@@ -529,11 +532,11 @@ Deno.serve(async (req: Request) => {
           }
           scrapyStatus=(useN8n?"n8n_":"")+(scrapyPagesRead?"completed":"empty");
         }else{
-          scrapyStatus=(useN8n?"n8n_http_":"http_")+scrapyResponse.status;
-          console.warn("Scrapy crawler returned HTTP",scrapyResponse.status);
+          scrapyStatus="http_"+scrapyResponse.status;
+          console.warn("Direct Scrapy fallback returned HTTP",scrapyResponse.status);
         }
       }catch(scrapyError){
-        scrapyStatus=useN8n?"n8n_unavailable":"unavailable";
+        scrapyStatus="unavailable";
         console.warn("Scrapy crawler unavailable; using existing website inspector",String(scrapyError));
       }
     }
