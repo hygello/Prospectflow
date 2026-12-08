@@ -178,10 +178,16 @@ Deno.serve(async (req: Request) => {
     if (authError || !authData.user) return json({error:"Your session is invalid. Please sign in again."},401);
     const user = authData.user;
     const db = createClient(supabaseUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
-    const {data:subscriptions,error:subError} = await db.from("subscriptions").select("id,status,ends_at").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}).limit(5);
-    if (subError) throw subError;
-    const active = (subscriptions||[]).some((s:any)=>!s.ends_at || new Date(s.ends_at).getTime()>Date.now());
-    if (!active) return json({error:"An active ProspectFlow subscription is required to run Lead Finder."},403);
+    const appMeta = (user.app_metadata || {}) as Record<string, any>;
+    const lifetime = String(user.email || "").toLowerCase() === "bahdboidancer@gmail.com"
+      && appMeta.lifetime_access === true
+      && appMeta.access_grant === "complimentary_lifetime";
+    if (!lifetime) {
+      const {data:subscriptions,error:subError} = await db.from("subscriptions").select("id,status,ends_at").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}).limit(5);
+      if (subError) throw subError;
+      const active = (subscriptions||[]).some((s:any)=>!s.ends_at || new Date(s.ends_at).getTime()>Date.now());
+      if (!active) return json({error:"An active ProspectFlow subscription is required to run Lead Finder."},403);
+    }
      const {data:rateAllowed,error:rateError}=await db.rpc("pf_take_user_rate_slot",{p_user_id:user.id,p_action:"lead_finder",p_limit:5,p_window_seconds:60});
      if(rateError)throw rateError;
      if(!rateAllowed)return json({error:"Please wait before starting another lead search."},429);
@@ -192,7 +198,7 @@ Deno.serve(async (req: Request) => {
     const input = await req.json();
     const niche = String(input.niche||"").trim().slice(0,100);
     const location = String(input.location||"").trim().slice(0,100);
-    const targetType = ["businesses","creators","both"].includes(input.target_type) ? input.target_type : "businesses";
+    const targetType = ["businesses","creators","professionals","both"].includes(input.target_type) ? input.target_type : "businesses";
     const keywords = Array.isArray(input.keywords) ? input.keywords.map((x:any)=>String(x).trim().slice(0,60)).filter(Boolean).slice(0,8) : [];
     const allowedSources = ["websites","directories","instagram","facebook","tiktok"];
     const sources = Array.isArray(input.sources) ? input.sources.filter((x:string)=>allowedSources.includes(x)) : allowedSources;
