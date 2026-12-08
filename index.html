@@ -297,9 +297,10 @@ async function pfLoadWorkspaceData(){
  return {prospects:PF_STATS.prospects,discovered:PF_STATS.discovered,campaigns:C.length,messages:M.length};
 }
 async function pfSyncMailbox(provider){
+ try{await pfLoadEmailConnections();}catch(loadError){toast('Could not load connected mailboxes: '+String(loadError.message||loadError));return;}
  var conn=provider?pfConnections.find(function(x){return provider==='custom_imap_smtp'?x.provider==='custom_imap_smtp':x.provider===provider;}):(pfConnections.find(function(x){return x.is_primary&&x.status==='connected';})||pfConnections.find(function(x){return x.status==='connected';}));
- if(!conn){toast('Connect a mailbox in Settings first.');return;}
- if(conn.status!=='connected'){toast('Reconnect this mailbox in Settings first.');return;}
+ if(!conn){toast('No connected mailbox was returned by Supabase. Open Settings and check the mailbox status.');return;}
+ if(conn.status!=='connected'){toast('Mailbox status is '+String(conn.status||'unknown')+'. Reconnect it in Settings.');return;}
  toast('Syncing '+(conn.account_email||conn.provider)+'…');
  var name=conn.provider==='custom_imap_smtp'?'email-imap-smtp':'sync-external-inbox';
  var body=conn.provider==='custom_imap_smtp'?{action:'sync',connection_id:conn.id,mode:'incremental'}:{connection_id:conn.id,mode:'incremental'};
