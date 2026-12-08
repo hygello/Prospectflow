@@ -325,7 +325,7 @@ async function pfV87Osm(location,niche=""){
 }
 async function pfV87Provider(provider,q,db,userId,monthStart,budget){
  const key=provider==="tavily"?Deno.env.get("TAVILY_API_KEY"):Deno.env.get("EXA_API_KEY");if(!key)return {results:[],status:"not_configured"};
- const rate=await db.rpc("pf_take_provider_rate_slot",{p_provider:provider,p_interval_seconds:1000});if(rate.error)throw rate.error;if(!rate.data)return {results:[],status:"rate_limited"};
+ const rate=await db.rpc("pf_take_provider_rate_slot",{p_provider:provider,p_interval_seconds:1});if(rate.error)throw rate.error;if(!rate.data)return {results:[],status:"rate_limited"};
  const free=provider==="tavily"?1000:2500,cost=provider==="tavily"?0.008:0.004,reserve=await db.rpc("pf_reserve_provider_search",{p_provider:provider,p_month_start:monthStart,p_free_allowance:free,p_unit_cost:cost,p_budget:budget});
  if(reserve.error)throw reserve.error;const slot=reserve.data?.[0];if(!slot?.allowed)return {results:[],status:"provider_limit_reached"};
  let ok=false,results=[];
