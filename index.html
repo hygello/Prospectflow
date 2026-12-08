@@ -162,7 +162,24 @@ function pfAccountName(){var u=pfAccount||pfSession&&pfSession.user||{},md=u.use
 function pfAccountEmail(){var u=pfAccount||pfSession&&pfSession.user||{};return u.email||''}
 function pfInitials(){var n=pfAccountName().trim().split(/\s+/).filter(Boolean);return (n.length>1?n[0][0]+n[n.length-1][0]:n[0]?n[0].slice(0,2):'AC').toUpperCase()}
 function pfRelativeTime(v){if(!v)return '';var d=new Date(v),ms=Date.now()-d.getTime();if(!Number.isFinite(ms))return '';if(ms<60000)return 'Just now';if(ms<3600000)return Math.floor(ms/60000)+'m ago';if(ms<86400000)return Math.floor(ms/3600000)+'h ago';if(ms<604800000)return Math.floor(ms/86400000)+'d ago';return d.toLocaleDateString()}
-function pfSenderName(v){var s=String(v||'Unknown sender'),m=s.match(/^\s*([^<]+?)\s*<[^>]+>/);return (m?m[1]:s.replace(/<[^>]+>/g,'')).trim()||s}
+function pfSenderName(v){
+ if(v==null||v==='')return 'Unknown sender';
+ if(Array.isArray(v)){var parts=v.map(pfSenderName).filter(function(x){return x&&x!=='Unknown sender';});return parts.join(', ')||'Unknown sender';}
+ if(typeof v==='object'){
+  var name=v.display_name||v.displayName||v.name||v.personal||v.full_name||v.fullName;
+  var email=v.email||v.address||v.mailbox||v.value;
+  if(name&&typeof name==='object')name=pfSenderName(name);
+  if(email&&typeof email==='object')email=pfSenderName(email);
+  if(name&&email){var ns=String(name).trim(),es=String(email).trim();return ns.indexOf(es)>=0?ns:ns+' <'+es+'>';}
+  if(name)return String(name).trim()||'Unknown sender';
+  if(email)return pfSenderName(email);
+  if(v.from)return pfSenderName(v.from);
+  if(v.sender)return pfSenderName(v.sender);
+  return 'Unknown sender';
+ }
+ var s=String(v).trim(),m=s.match(/^\\s*([^<]+?)\\s*<[^>]+>/);
+ return (m?m[1]:s.replace(/<[^>]+>/g,'')).trim()||'Unknown sender';
+}
 function pfInboxRows(){return M.filter(function(m){if(S.inb==='hidden')return !!m.hidden;if(S.inb==='spam')return !!m.junk;return !m.hidden&&!m.junk&&m.direction==='inbound';})}
 function head(t,s,r){return '<header class="head"><div>'+logo(17)+'<h1 style="margin-top:8px">'+t+'</h1><p class="sub">'+s+'</p></div>'+(r===undefined?'<button class="av" data-a="acct" aria-label="Account">'+pfInitials()+'</button>':r)+'</header>'}
 function back(t,to){return '<div class="top"><button class="btn g sm" data-a="go" data-v="'+to+'">'+ic('back')+'Back</button>'+logo(17)+'</div><h1>'+t+'</h1>'}
