@@ -17,13 +17,7 @@
         240,
         300
       ],
-      "webhookId": "pliko-flow-scrapy-crawl",
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "PLIKO_INTERNAL_HEADER_CREDENTIAL_ID",
-          "name": "Pliko Internal Token"
-        }
-      }
+      "webhookId": "pliko-flow-scrapy-crawl"
     },
     {
       "parameters": {
