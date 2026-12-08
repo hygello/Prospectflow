@@ -505,12 +505,13 @@ Deno.serve(async (req: Request) => {
       const crawlPayload={urls:inspectionTargets.slice(0,8).map(({result})=>result.link)};
       const directHeaders={"Authorization":authHeader,"Content-Type":"application/json"};
       const n8nHeaders={...directHeaders,"x-pliko-internal-token":n8nWebhookToken};
-      let scrapyResponse:Response|null=null;
+      let scrapyResponse:Response|null=null,usedN8n=false;
       try{
         if(useN8n){
           try{
             scrapyResponse=await fetch(n8nWebhookUrl,{method:"POST",headers:n8nHeaders,body:JSON.stringify(crawlPayload),signal:AbortSignal.timeout(45000)});
-            if(!scrapyResponse.ok)console.warn("n8n crawler workflow returned HTTP",scrapyResponse.status,"; falling back to direct Scrapy");
+            if(scrapyResponse.ok)usedN8n=true;
+            else console.warn("n8n crawler workflow returned HTTP",scrapyResponse.status,"; falling back to direct Scrapy");
           }catch(n8nError){console.warn("n8n crawler workflow unavailable; falling back to direct Scrapy",String(n8nError))}
         }
         if(!scrapyResponse||!scrapyResponse.ok){
@@ -530,7 +531,7 @@ Deno.serve(async (req: Request) => {
             previous.social_profiles=[...new Set([...(previous.social_profiles||[]),...(item.social_profiles||[])])];
             scrapyPages.set(key,previous);scrapyPagesRead++;
           }
-          scrapyStatus=(useN8n?"n8n_":"")+(scrapyPagesRead?"completed":"empty");
+          scrapyStatus=(usedN8n?"n8n_":useN8n?"direct_fallback_":"")+(scrapyPagesRead?"completed":"empty");
         }else{
           scrapyStatus="http_"+scrapyResponse.status;
           console.warn("Direct Scrapy fallback returned HTTP",scrapyResponse.status);
