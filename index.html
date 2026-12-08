@@ -151,7 +151,7 @@ var PF_STATS={prospects:0,discovered:0,newProspects:0,sentEvents:[],inboundMessa
 var L=[];
 var PL=[[1,50,69102,0],[3,147,203160,2],[6,294,406320,2],[12,588,812640,2]];
 var S={scr:'landing',tab:'home',mode:'up',cur:'USD',plan:3,ren:0,agree:0,ok:0,prov:'Resend',gm:0,ol:0,per:30,flt:'all',q:'',inb:'inbox',src:['Websites','Directories'],found:0,load:0,added:{},searchText:'Dentists in Lagos',lastSearchId:null,monthlySearchUsage:null};
-var undo=null,tt,pend=null,ct;
+var undo=null,tt,pend=null,ct;\nwindow.addEventListener('error',function(event){pfLogDiagnostic(event.error||event.message,'window_error');});\nwindow.addEventListener('unhandledrejection',function(event){pfLogDiagnostic(event.reason,'unhandled_rejection');});
 function pfStatsForPeriod(days){
  var since=Date.now()-Number(days||30)*86400000;
  var sent=PF_STATS.sentEvents.filter(function(x){return new Date(x.occurred_at).getTime()>=since;});
@@ -287,6 +287,13 @@ function draw(keep){var m=document.getElementById('main'),y=m.scrollTop,sc=S.scr
 function sheet(h){document.getElementById('sheet').innerHTML='<div class="grab"></div>'+h;document.getElementById('ov').classList.add('show')}
 function close(){document.getElementById('ov').classList.remove('show')}
 function toast(msg,u){var t=document.getElementById('toast'),b=document.getElementById('tundo');document.getElementById('tmsg').textContent=msg;b.hidden=!u;undo=u||null;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show');undo=null},4200)}
+
+function pfLogDiagnostic(error,operation){
+  var e=error&&typeof error==='object'?error:{message:String(error||'Unknown error')};
+  var payload={operation:String(operation||'ui_action').slice(0,100),page:location.pathname,error:{name:String(e.name||'Error').slice(0,80),message:String(e.message||e.error||e||'Unknown error').slice(0,700),code:String(e.code||'').slice(0,80),status:Number(e.status||e.statusCode||0)||null}};
+  try{pfDb.functions.invoke('client-diagnostics',{body:payload}).catch(function(logError){console.warn('Diagnostic logging unavailable',logError&&logError.message||'');});}catch(_){}
+}
+function pfErrorToast(error,operation){pfLogDiagnostic(error,operation);toast('Error');}
 function pfFunctionError(error){
   return (async function(){
     var message=error&&error.message?error.message:'The request failed.';
@@ -349,7 +356,7 @@ function pfIsValidCampaignEmail(value){var email=String(value||'').trim();return
 async function pfOpenCampaignComposer(){
  var needs=P.filter(function(p){return p.website&&pfNeedsCompanyNameResolution(p.co);}).slice(0,50);
  if(needs.length){
-  sheet('<h2>Verifying company names…</h2><div class="sp"></div><p class="cap">Checking the businesses’ public websites so campaign recipients and email drafts use their actual names.</p>');
+  sheet('<h2>Loading…</h2><div class="sp"></div>');
   try{var check=await pfDb.functions.invoke('lead-finder',{body:{action:'resolve_company_names',prospect_ids:needs.map(function(p){return p.id;})}});if(check.error)throw new Error(await pfFunctionError(check.error));if(check.data&&Array.isArray(check.data.resolved)){check.data.resolved.forEach(function(r){var p=P.find(function(x){return x.id===r.id;});if(p)p.co=r.company_name;});}}catch(error){console.warn('Campaign company-name verification unavailable',error);}
  }
  var all=P.filter(function(p){return String(p.st||'').toLowerCase()!=='replied';});
@@ -366,7 +373,7 @@ async function pfPrepareAndSendCampaign(){
  var ids=Array.from(document.querySelectorAll('input[name="pfCampProspect"]:checked')).map(function(x){return x.value;}),selected=ids.map(function(id){return P.find(function(p){return p.id===id;});}).filter(Boolean);
  if(!name||!subject||!offer||!connectionId||!selected.length){var m=document.getElementById('pfCampMsg');if(m)m.textContent='Enter a campaign name, subject direction and offer, choose a mailbox, and select at least one lead.';return;}
  var unique=[],seen=new Set();selected.forEach(function(p){var e=p.em.toLowerCase();if(!seen.has(e)){seen.add(e);unique.push(p);}});
- sheet('<h2>Researching '+unique.length+' leads…</h2><div class="sp"></div><p class="cap">Preparing a separate, prospect-specific email for each selected lead. No messages will be sent during this step.</p>');
+ sheet('<h2>Loading…</h2><div class="sp"></div>');
  var created=await pfDb.from('campaigns').insert({user_id:pfSession.user.id,name:name,subject:subject,body:body||offer,status:'draft',connection_id:connectionId}).select('id').single();
  if(created.error)throw created.error;
  var campaignId=created.data.id,prepared=[],failures=[];
@@ -378,7 +385,7 @@ async function pfPrepareAndSendCampaign(){
    if(r.data?.error)throw new Error(r.data.error);
    if(!r.data?.subject||!r.data?.body)throw new Error('The generator returned an empty message.');
    prepared.push({campaign_id:campaignId,prospect_id:p.id,user_id:pfSession.user.id,status:'queued',personalized_subject:r.data.subject,personalized_body:r.data.body,site_insight:r.data.site_insight||null,site_checked_at:r.data.checked_at||new Date().toISOString()});
-  }catch(e){failures.push({name:p.co,email:p.em,error:String(e.message||e)});}
+  }catch(e){pfLogDiagnostic(e,'campaign_personalization');failures.push({name:p.co,email:p.em,error:'Error'});}
  }
  if(prepared.length){
   const saved=await pfDb.from('campaign_prospects').insert(prepared);
@@ -393,7 +400,7 @@ async function pfShowCampaignReview(){
   var p=P.find(function(x){return x.id===d.prospect_id;})||{co:'Imported lead',em:''};
   return '<section class="card stack"><div class="sec" style="margin:0"><div class="m"><div class="t" style="white-space:normal;overflow-wrap:anywhere;line-height:1.3">'+pfEscape(pfCampaignCompanyLabel(p))+'</div><div class="s" style="white-space:normal;overflow-wrap:anywhere">'+pfEscape(p.ct||'')+' · '+pfEscape(p.em)+'</div></div><span class="pill"><i></i>Personalized</span></div>'+(d.site_insight?'<p class="cap">Research: '+pfEscape(d.site_insight)+'</p>':'<p class="cap">No website detail was returned; inspect the message carefully before sending.</p>')+'<label class="lb">Subject<input class="in" id="pfReviewSubject-'+i+'" maxlength="120" value="'+pfEscape(d.personalized_subject)+'"></label><label class="lb">Email message<textarea class="ta in" id="pfReviewBody-'+i+'" style="min-height:150px" rows="6">'+pfEscape(d.personalized_body)+'</textarea></label></section>';
  }).join('');
- var failureHtml=state.failures.length?'<section class="card stack"><h3>'+state.failures.length+' leads could not be personalized</h3><p class="cap">These leads will not be included in this send.</p>'+state.failures.map(function(f){return '<div class="s">'+pfEscape(f.name)+' · '+pfEscape(f.email)+' — '+pfEscape(f.error)+'</div>'}).join('')+'</section>':'';
+ var failureHtml=state.failures.length?'<section class="card stack"><h3>'+state.failures.length+' leads could not be personalized</h3><p class="cap">These leads will not be included in this send.</p>'+state.failures.map(function(f){return '<div class="s">'+pfEscape(f.name)+' · '+pfEscape(f.email)+' — '+pfEscape('Error')+'</div>'}).join('')+'</section>':'';
  sheet('<h2>Review personalized emails</h2><p class="cap">'+state.prepared.length+' of '+(state.prepared.length+state.failures.length)+' selected leads are ready. Review and edit every email below. Nothing has been sent.</p>'+items+failureHtml+'<div class="msg" id="pfReviewMsg"></div><button class="btn f" data-a="campaign-review-send" '+(!state.prepared.length?'disabled':'')+'>Save edits and send '+state.prepared.length+' emails</button><button class="btn g f" data-a="campaign-review-close">Save as draft and close</button>');
 }
 async function pfSaveCampaignReview(){
@@ -411,7 +418,7 @@ async function pfSaveCampaignReview(){
  return true;
 }
 async function pfSendCampaignNow(campaignId,jobId,acknowledge){
- sheet('<h2>Checking deliverability…</h2><div class="sp"></div><p class="cap">Checking sender-domain authentication and campaign wording before sending.</p>');
+ sheet('<h2>Loading…</h2><div class="sp"></div>');
  var totalSent=0,totalFailed=0,remaining=0,currentJob=jobId,loops=0;
  while(loops<20){
   var r=await pfDb.functions.invoke('send-email-campaign',{body:{campaign_id:campaignId,job_id:currentJob||undefined,acknowledge_deliverability:!!acknowledge}});
@@ -452,13 +459,13 @@ async function pfToggleCaptureForm(id,enabled){var r=await pfDb.functions.invoke
 function pfCopyCaptureCode(id){var el=document.getElementById('pfCaptureCode-'+id);if(!el)return;el.focus();el.select();try{document.execCommand('copy');toast('Embed code copied.')}catch(e){toast('Select and copy the embed code manually.');}}
 async function pfUpdateMailboxSettings(id,patch){var r=await pfDb.functions.invoke('email-provider-connections',{body:Object.assign({action:'update_settings',connection_id:id},patch)});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data&&r.data.error)throw new Error(r.data.error);await pfLoadEmailConnections();draw(1);toast('Mailbox settings saved.');}
 async function pfToggleWarmup(id,enabled){var r=await pfDb.functions.invoke('email-provider-connections',{body:{action:'update_warmup',connection_id:id,enabled:!!enabled}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data&&r.data.error)throw new Error(r.data.error);await pfLoadEmailConnections();draw(1);toast(enabled?'Legitimate warm-up enabled.':'Warm-up disabled.');}
-async function pfRunWarmupAudit(id){sheet('<h2>Checking domain authentication…</h2><div class="sp"></div>');try{var r=await pfDb.functions.invoke('deliverability-audit',{body:{connection_id:id}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data&&r.data.error)throw new Error(r.data.error);var a=r.data.audit||{},warn=a.warnings||[];sheet('<h2>Deliverability check</h2><p class="cap">'+pfEscape(a.domain||'Domain')+' · '+pfEscape(a.checked_at||'')+'</p><div class="row"><div class="m"><div class="t">SPF</div></div><span class="pill">'+pfEscape(a.spf||'unknown')+'</span></div><div class="row"><div class="m"><div class="t">DKIM</div></div><span class="pill">'+pfEscape(a.dkim||'unknown')+'</span></div><div class="row"><div class="m"><div class="t">DMARC</div></div><span class="pill">'+pfEscape(a.dmarc||'unknown')+'</span></div>'+(warn.length?'<div class="cap">Items to review</div><ul>'+warn.map(function(w){return '<li>'+pfEscape(w.label||w)+'</li>'}).join('')+'</ul>':'<p class="cap">No DNS or copy warnings were detected.</p>')+'<button class="btn f" data-a="cancel">Close</button>');}catch(e){sheet('<h2>Domain check failed</h2><p class="body">'+pfEscape(e.message||'Please try again.')+'</p><button class="btn g f" data-a="cancel">Close</button>');}}
+async function pfRunWarmupAudit(id){sheet('<h2>Loading…</h2><div class="sp"></div>');try{var r=await pfDb.functions.invoke('deliverability-audit',{body:{connection_id:id}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data&&r.data.error)throw new Error(r.data.error);var a=r.data.audit||{},warn=a.warnings||[];sheet('<h2>Deliverability check</h2><p class="cap">'+pfEscape(a.domain||'Domain')+' · '+pfEscape(a.checked_at||'')+'</p><div class="row"><div class="m"><div class="t">SPF</div></div><span class="pill">'+pfEscape(a.spf||'unknown')+'</span></div><div class="row"><div class="m"><div class="t">DKIM</div></div><span class="pill">'+pfEscape(a.dkim||'unknown')+'</span></div><div class="row"><div class="m"><div class="t">DMARC</div></div><span class="pill">'+pfEscape(a.dmarc||'unknown')+'</span></div>'+(warn.length?'<div class="cap">Items to review</div><ul>'+warn.map(function(w){return '<li>'+pfEscape(w.label||w)+'</li>'}).join('')+'</ul>':'<p class="cap">No DNS or copy warnings were detected.</p>')+'<button class="btn f" data-a="cancel">Close</button>');}catch(e){sheet('<h2>Domain check failed</h2><p class="body">'+pfEscape(e.message||'Please try again.')+'</p><button class="btn g f" data-a="cancel">Close</button>');}}
 async function pfSyncMailbox(provider){
- try{await pfLoadEmailConnections();}catch(loadError){toast('Could not load connected mailboxes: '+String(loadError.message||loadError));return;}
+ try{await pfLoadEmailConnections();}catch(loadError){pfErrorToast(loadError,'load_mailboxes');return;}
  var conn=provider?pfConnections.find(function(x){return provider==='custom_imap_smtp'?x.provider==='custom_imap_smtp':x.provider===provider;}):(pfConnections.find(function(x){return x.is_primary&&x.status==='connected';})||pfConnections.find(function(x){return x.status==='connected';}));
  if(!conn){toast('No connected mailbox was returned by Supabase. Open Settings and check the mailbox status.');return;}
  if(conn.status!=='connected'){toast('Mailbox status is '+String(conn.status||'unknown')+'. Reconnect it in Settings.');return;}
- toast('Syncing '+(conn.account_email||conn.provider)+'…');
+ toast('Loading…');
  var name=conn.provider==='custom_imap_smtp'?'email-imap-smtp':'sync-external-inbox';
  var body=conn.provider==='custom_imap_smtp'?{action:'sync',connection_id:conn.id,mode:'incremental'}:{connection_id:conn.id,mode:'incremental'};
  var result=await pfDb.functions.invoke(name,{body:body});
@@ -468,8 +475,8 @@ async function pfSyncMailbox(provider){
 }
 function pfImapFields(){return {email:String(document.getElementById('pfImapEmail')?.value||'').trim(),imap_host:String(document.getElementById('pfImapHost')?.value||'').trim(),smtp_host:String(document.getElementById('pfSmtpHost')?.value||'').trim(),smtp_port:Number(document.getElementById('pfSmtpPort')?.value||465),username:String(document.getElementById('pfImapUser')?.value||'').trim(),password:String(document.getElementById('pfImapPass')?.value||'')}}
 function pfOpenImapConnect(){var c=pfConnections.find(function(x){return x.provider==='custom_imap_smtp';}),email=c?c.account_email:'',host=/@gmail\.com$/i.test(email)?'imap.gmail.com':'',smtp=/@gmail\.com$/i.test(email)?'smtp.gmail.com':'';sheet('<div><h2>Other email (IMAP/SMTP)</h2><p class="cap">Connect your mailbox securely. Your password is encrypted before it is saved.</p></div><label class="lb">Email address<span class="in"><input id="pfImapEmail" type="email" value="'+pfEscape(email)+'" placeholder="you@example.com" autocomplete="email"></span></label><label class="lb">IMAP server<span class="in"><input id="pfImapHost" value="'+host+'" placeholder="imap.example.com" autocomplete="off"></span></label><label class="lb">SMTP server<span class="in"><input id="pfSmtpHost" value="'+smtp+'" placeholder="smtp.example.com" autocomplete="off"></span></label><label class="lb">SMTP port<span class="in"><input id="pfSmtpPort" type="number" value="465" min="465" max="587" step="122" inputmode="numeric"></span></label><div class="cap">Secure ports: IMAP 993 · SMTP 465 (SSL) or 587 (STARTTLS)</div><label class="lb">Username<span class="in"><input id="pfImapUser" value="'+pfEscape(email)+'" placeholder="Usually your full email address" autocomplete="username"></span></label><label class="lb">App password<span class="in"><input id="pfImapPass" type="password" placeholder="Mailbox app password" autocomplete="new-password"></span></label><div class="msg" id="pfImapMsg"></div><button class="btn g f" data-a="imap-test">Test connection</button><button class="btn f" data-a="imap-save">Connect mailbox</button>')}
-async function pfTestImapSmtp(){var b=pfImapFields(),msg=document.getElementById('pfImapMsg');if(msg)msg.textContent='Testing secure IMAP and SMTP…';var r=await pfDb.functions.invoke('email-imap-smtp',{body:{action:'test',...b}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data?.error)throw new Error(r.data.error);if(msg)msg.textContent=r.data.message||'Connection test passed.'}
-async function pfConnectImapSmtp(){var b=pfImapFields(),msg=document.getElementById('pfImapMsg'),button=document.querySelector('[data-a="imap-save"]');if(button)button.disabled=true;if(msg)msg.textContent='Verifying and saving mailbox…';try{var r=await pfDb.functions.invoke('email-imap-smtp',{body:{action:'connect',...b}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data?.error)throw new Error(r.data.error);close();await pfLoadWorkspaceData();draw(1);toast('IMAP/SMTP mailbox connected.')}catch(e){if(msg)msg.textContent=String(e.message||'Could not connect mailbox.');if(button)button.disabled=false}}
+async function pfTestImapSmtp(){var b=pfImapFields(),msg=document.getElementById('pfImapMsg');if(msg)msg.textContent='Loading…';var r=await pfDb.functions.invoke('email-imap-smtp',{body:{action:'test',...b}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data?.error)throw new Error(r.data.error);if(msg)msg.textContent='Done'}
+async function pfConnectImapSmtp(){var b=pfImapFields(),msg=document.getElementById('pfImapMsg'),button=document.querySelector('[data-a="imap-save"]');if(button)button.disabled=true;if(msg)msg.textContent='Loading…';try{var r=await pfDb.functions.invoke('email-imap-smtp',{body:{action:'connect',...b}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data?.error)throw new Error(r.data.error);close();await pfLoadWorkspaceData();draw(1);toast('IMAP/SMTP mailbox connected.')}catch(e){if(msg)msg.textContent=String(e.message||'Could not connect mailbox.');if(button)button.disabled=false}}
 async function pfGeneratePersonalizedEmail(id){
  var p=P.find(function(x){return String(x.id)===String(id)});if(!p)return;
  sheet('<h2>Preparing a personalised email…</h2><div class="sp"></div><p class="cap">Reviewing '+pfEscape(p.co)+' and its available business details.</p>');
@@ -480,7 +487,7 @@ async function pfGeneratePersonalizedEmail(id){
   var options=pfConnections.filter(function(c){return c.status==='connected';}).map(function(c){return '<option value="'+pfEscape(c.id)+'">'+pfEscape((c.display_name||c.provider||'Mailbox')+' · '+c.account_email)+'</option>';}).join('');
   var sendControl=options?'<label class="lb">Send from<span class="in"><select id="pfDraftMailbox" style="width:100%;background:transparent;color:var(--tx);border:0;outline:0">'+options+'</select></span></label><button class="btn f" data-a="send-single-draft">Send email</button>':'<p class="cap">Connect a sending mailbox in Settings to send this email.</p>';
   sheet('<div><h2>'+pfEscape(r.data.business_name||p.co)+'</h2><p class="cap">Personalised draft · '+pfEscape(r.data.format||'Personalized format')+(r.data.ai_used?' · AI-assisted':' · Research-based')+'</p></div><label class="lb">Subject<span class="in"><input id="pfDraftSubject" value="'+pfEscape(r.data.subject||'')+'"></span></label><label class="lb">Email message<span class="in" style="padding:0;align-items:flex-start"><textarea class="ta" id="pfDraftBody">'+pfEscape(r.data.body||'')+'</textarea></span></label>'+(r.data.site_insight?'<p class="cap">Business detail used: '+pfEscape(r.data.site_insight)+'</p>':'')+'<div class="msg" id="pfDraftMsg"></div>'+sendControl+'<button class="btn g f" data-a="copy-draft">Copy email</button><button class="btn g f" data-a="cancel">Close</button>');
- }catch(e){sheet('<h2>Could not generate email</h2><p class="body">'+pfEscape(e.message||'Please try again.')+'</p><button class="btn g f" data-a="cancel">Close</button>')}
+ }catch(e){pfLogDiagnostic(e,'generate_email');sheet('<h2>Error</h2><button class="btn g f" data-a="cancel">Close</button>')}
 }
 async function pfSendCurrentProspectDraft(){
  var d=pfCurrentEmailDraft;if(!d)return;
@@ -515,7 +522,7 @@ async function pfOpenInboxMessage(id){
  sheet('<div><h2>'+pfEscape(m.s)+'</h2><p class="cap" style="margin:4px 0 0">From '+pfEscape(m.f)+' · '+pfEscape(m.t)+'</p></div>'+(m.sentiment?'<p class="cap">Reply intent: <strong>'+pfEscape(m.sentiment.replace(/_/g,' '))+'</strong></p>':'')+'<p class="body">'+pfEscape(m.b)+'</p>'+(m.ai_reply_draft&&m.sentiment!=='unsubscribe'&&m.sentiment!=='out_of_office'?'<button class="btn g f" data-a="use-ai-draft">Use AI reply draft</button>':'')+'<button class="btn g f" data-a="suggest-replies">Suggest replies</button><button class="btn f" data-a="reply">Reply</button><button class="btn g f red" data-a="dmsg">Delete message</button>');
 }
 function pfOpenReplyComposer(initial){var mm=M.find(function(x){return x.id===pend});if(!mm)return;var subject=String(mm.s||'').replace(/^Re:\s*/i,'');sheet('<div class="top"><button class="btn g sm" data-a="cancel">Cancel</button><h3>Reply</h3><button class="btn sm" id="sd" data-a="send" '+(initial?'':'disabled')+'>Send</button></div><div><div class="row" style="padding:10px 2px;min-height:0"><span class="cap" style="width:58px">To</span><span class="t" style="font-weight:500">'+pfEscape(mm.f)+'</span></div><div class="row" style="padding:10px 2px;min-height:0"><span class="cap" style="width:58px">Subject</span><span class="t" style="font-weight:500">Re: '+pfEscape(subject)+'</span></div></div><label class="in" style="align-items:flex-start;padding:0"><textarea class="ta" id="rt" placeholder="Write your reply">'+pfEscape(initial||'')+'</textarea></label><div class="msg" id="rm"></div>');setTimeout(function(){var t=document.getElementById('rt');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},420)}
-async function pfSuggestInboxReplies(){var m=M.find(function(x){return String(x.id)===String(pend)});if(!m)return;sheet('<h2>Preparing suggested replies…</h2><div class="sp"></div>');try{var r=await pfDb.functions.invoke('personalize-outreach',{body:{action:'suggest_replies',message_id:m.id}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data?.error)throw new Error(r.data.error);pfReplySuggestions=r.data.replies||[];sheet('<div><h2>Suggested replies</h2><p class="cap">'+(r.data.ai_used?'Generated from this message':'Contextual suggestions')+' · Choose one to edit before sending.</p></div>'+pfReplySuggestions.map(function(x,i){return '<button class="row" style="align-items:flex-start;min-height:0;text-align:left" data-a="choose-suggestion" data-v="'+i+'"><div class="m"><div class="t">'+pfEscape(x.label)+'</div><div class="s" style="white-space:normal">'+pfEscape(x.text)+'</div></div></button>'}).join('')+'<button class="btn g f" data-a="cancel">Cancel</button>')}catch(e){sheet('<h2>Could not suggest replies</h2><p class="body">'+pfEscape(e.message||'Please try again.')+'</p><button class="btn g f" data-a="cancel">Close</button>')}}
+async function pfSuggestInboxReplies(){var m=M.find(function(x){return String(x.id)===String(pend)});if(!m)return;sheet('<h2>Loading…</h2><div class="sp"></div>');try{var r=await pfDb.functions.invoke('personalize-outreach',{body:{action:'suggest_replies',message_id:m.id}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data?.error)throw new Error(r.data.error);pfReplySuggestions=r.data.replies||[];sheet('<div><h2>Suggested replies</h2><p class="cap">'+(r.data.ai_used?'Generated from this message':'Contextual suggestions')+' · Choose one to edit before sending.</p></div>'+pfReplySuggestions.map(function(x,i){return '<button class="row" style="align-items:flex-start;min-height:0;text-align:left" data-a="choose-suggestion" data-v="'+i+'"><div class="m"><div class="t">'+pfEscape(x.label)+'</div><div class="s" style="white-space:normal">'+pfEscape(x.text)+'</div></div></button>'}).join('')+'<button class="btn g f" data-a="cancel">Cancel</button>')}catch(e){sheet('<h2>Could not suggest replies</h2><p class="body">'+pfEscape(e.message||'Please try again.')+'</p><button class="btn g f" data-a="cancel">Close</button>')}}
 async function pfSendInboxReply(){
  var m=M.find(function(x){return String(x.id)===String(pend);}),field=document.getElementById('rt'),body=String(field&&field.value||'').trim();
  if(!m||!body){var msg=document.getElementById('rm');if(msg)msg.textContent='Write a reply before sending.';return;}
@@ -525,14 +532,14 @@ async function pfSendInboxReply(){
   else{result=await pfDb.functions.invoke('reply-external-email',{body:{message_id:m.id,body:body}});}
   if(result.error)throw new Error(await pfFunctionError(result.error));if(result.data&&result.data.error)throw new Error(result.data.error);
   close();await pfLoadWorkspaceData();draw(1);toast('Reply sent.');
- }catch(e){var out=document.getElementById('rm');if(out)out.textContent=String(e.message||'Could not send reply.');if(button)button.disabled=false;}
+ }catch(e){var out=document.getElementById('rm');pfLogDiagnostic(e,'send_reply');if(out)out.textContent='Error';if(button)button.disabled=false;}
 }
 async function pfDeleteInboxMessage(){
  var m=M.find(function(x){return String(x.id)===String(pend);});if(!m)return;
  try{if(m.external_message_id&&m.connection_id){var mark=await pfDb.from('inbox_deleted_messages').upsert({user_id:pfSession.user.id,connection_id:m.connection_id,external_message_id:m.external_message_id},{onConflict:'user_id,connection_id,external_message_id'});if(mark.error)throw mark.error;}
   var del=await pfDb.from('inbox_messages').delete().eq('id',m.id);if(del.error)throw del.error;
   close();await pfLoadWorkspaceData();draw(1);toast('Message deleted.');
- }catch(e){toast(String(e.message||'Could not delete message.'));}
+ }catch(e){pfErrorToast(e,'delete_message');}
 }
 function pfParseFinderQuery(value){
   var q=String(value||'').trim(),at=q.lastIndexOf(' in ');
@@ -572,7 +579,7 @@ async function pfStartLeadSearch(){
     if(!L.length)toast('No new matching leads were found for that search.');
     else toast(L.length+' real leads found and saved.');
   }catch(error){
-    S.load=0;S.found=0;draw(1);toast(await pfFunctionError(error));
+    S.load=0;S.found=0;draw(1);pfErrorToast(error,'lead_finder');
   }
 }
 async function pfImportLead(id){
@@ -589,7 +596,7 @@ async function pfImportLead(id){
     await pfLoadWorkspaceData();
     draw(1);
     toast((response.data&&response.data.prospect&&response.data.prospect.company_name||lead.n)+' added to Prospects.');
-  }catch(error){toast(await pfFunctionError(error));}
+  }catch(error){pfErrorToast(error,'lead_finder');}
 }
 function go(v){close();var o={landing:['landing'],in:['auth','in'],up:['auth','up'],pay:['pay'],renew:['pay',1],check:['check'],app:['app'],stats:['stats'],set:['set']}[v];S.scr=o[0];if(v==='in'||v==='up')S.mode=v;if(v==='pay'||v==='renew')S.ren=v==='renew'?1:0;if(v==='pay'||v==='up'&&0)S.ren=0;
   if(v==='check'){S.ok=0;clearTimeout(ct);ct=setTimeout(function(){S.ok=1;if(S.scr==='check')draw()},2200)}draw();document.getElementById('main').scrollTop=0}
@@ -598,7 +605,7 @@ document.addEventListener('click',function(e){
   if(e.target.id==='tundo'){if(undo)undo();document.getElementById('toast').classList.remove('show');return}
   var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a,v=el.dataset.v;
   if(a==='go')go(v);
-  else if(a==='signout'){pfDb.auth.signOut().then(function(){pfSession=null;pfAccount=null;P=[];M=[];C=[];pfConnections=[];S.scr='landing';S.tab='home';close();draw();toast('Signed out.');}).catch(function(e){toast(String(e.message||e));})}
+  else if(a==='signout'){pfDb.auth.signOut().then(function(){pfSession=null;pfAccount=null;P=[];M=[];C=[];pfConnections=[];S.scr='landing';S.tab='home';close();draw();toast('Signed out.');}).catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='tab'){S.tab=v;draw();document.getElementById('main').scrollTop=0}
   else if(a==='sc'){var x=document.getElementById(v);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})}
   else if(a==='agree'){S.agree=S.agree?0:1;el.classList.toggle('on',!!S.agree)}
@@ -629,43 +636,43 @@ document.addEventListener('click',function(e){
   else if(a==='cur'){S.cur=v;draw(1)}else if(a==='plan'){S.plan=+v;draw(1)}
   else if(a==='pay')go('check');
   else if(a==='per'){S.per=+v;draw(1)}else if(a==='flt'){S.flt=v;draw(1)}else if(a==='inb'){S.inb=v;draw(1)}
-  else if(a==='prov'){S.prov=v;draw(1)}else if(a==='conn'){pfConnectSendingProvider().catch(function(e){toast(String(e.message||e));})}
-  else if(a==='oauth'){pfConnectOAuth(v).catch(function(e){toast(String(e.message||e));})}
-  else if(a==='sync'){pfSyncMailbox(v).catch(function(e){toast(String(e.message||e));})}
-  else if(a==='warmup-toggle'){pfToggleWarmup(v,el.dataset.enabled==='1').catch(function(e){toast(String(e.message||e));})}
+  else if(a==='prov'){S.prov=v;draw(1)}else if(a==='conn'){pfConnectSendingProvider().catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='oauth'){pfConnectOAuth(v).catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='sync'){pfSyncMailbox(v).catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='warmup-toggle'){pfToggleWarmup(v,el.dataset.enabled==='1').catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='campaign-select-all'){document.querySelectorAll('[data-pf-lead-row]').forEach(function(row){if(row.style.display!=='none'){var x=row.querySelector('input[name="pfCampProspect"]');if(x&&!x.disabled)x.checked=true;}});var count=document.querySelectorAll('input[name="pfCampProspect"]:checked').length,elc=document.getElementById('pfCampSelectedCount');if(elc)elc.textContent=count+' selected';}
-  else if(a==='campaign-open'){pfOpenSavedCampaign(v).catch(function(e){sheet('<h2>Could not open campaign</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
+  else if(a==='campaign-open'){pfOpenSavedCampaign(v).catch(function(e){pfLogDiagnostic(e,'open_campaign');sheet('<h2>Error</h2><button class="btn g f" data-a="cancel">Close</button>')})}
   else if(a==='campaign-back'){close();draw(1)}
   else if(a==='campaign-resend-confirm'){var cid=v;sheet('<h2>Resend this campaign?</h2><p class="body">This creates a new sending batch using the saved personalized messages. Anyone who received it before may receive it again. Contacts who replied or are suppressed will still be excluded.</p><button class="btn f" data-a="campaign-resend" data-v="'+pfEscape(cid)+'">Yes, resend campaign</button><button class="btn g f" data-a="campaign-open" data-v="'+pfEscape(cid)+'">Cancel</button>')}
-  else if(a==='campaign-resend'){pfSendCampaignNow(v,null,false).catch(function(e){sheet('<h2>Resending stopped</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
-  else if(a==='campaign-prepare'){pfPrepareAndSendCampaign().catch(function(e){sheet('<h2>Campaign could not be prepared</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
-  else if(a==='campaign-review-send'){(async function(){try{if(await pfSaveCampaignReview()){var st=pfCampaignReview;close();await pfSendCampaignNow(st.campaignId,null,false);}}catch(e){var m=document.getElementById('pfReviewMsg');if(m)m.textContent=String(e.message||e);}})();}
-  else if(a==='campaign-review-close'){(async function(){try{if(await pfSaveCampaignReview()){pfCampaignReview=null;close();await pfLoadWorkspaceData();draw(1);toast('Campaign saved as a draft.');}}catch(e){toast(String(e.message||e));}})();}
-  else if(a==='campaign-send-confirm'){var pendingCampaign=pfPendingCampaignSend;pfPendingCampaignSend=null;if(pendingCampaign)pfSendCampaignNow(pendingCampaign.campaignId,pendingCampaign.jobId,true).catch(function(e){sheet('<h2>Sending stopped</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
-  else if(a==='campaign-resume'){pfSendCampaignNow(v,el.dataset.job||null,true).catch(function(e){sheet('<h2>Sending stopped</h2><p class="body">'+pfEscape(e.message||e)+'</p><button class="btn g f" data-a="cancel">Close</button>')})}
-  else if(a==='sequence-pause'){pfPauseSequence(v,false).catch(function(e){toast(String(e.message||e));})}
-  else if(a==='sequence-stop'){pfPauseSequence(v,true).catch(function(e){toast(String(e.message||e));})}
-  else if(a==='sequence-resume'){pfResumeSequence(v,false).catch(function(e){toast(String(e.message||e));})}
+  else if(a==='campaign-resend'){pfSendCampaignNow(v,null,false).catch(function(e){pfLogDiagnostic(e,'resend_campaign');sheet('<h2>Error</h2><button class="btn g f" data-a="cancel">Close</button>')})}
+  else if(a==='campaign-prepare'){pfPrepareAndSendCampaign().catch(function(e){pfLogDiagnostic(e,'prepare_campaign');sheet('<h2>Error</h2><button class="btn g f" data-a="cancel">Close</button>')})}
+  else if(a==='campaign-review-send'){(async function(){try{if(await pfSaveCampaignReview()){var st=pfCampaignReview;close();await pfSendCampaignNow(st.campaignId,null,false);}}catch(e){var m=document.getElementById('pfReviewMsg');pfLogDiagnostic(e,'imap_test');if(m)m.textContent='Error';}})();}
+  else if(a==='campaign-review-close'){(async function(){try{if(await pfSaveCampaignReview()){pfCampaignReview=null;close();await pfLoadWorkspaceData();draw(1);toast('Campaign saved as a draft.');}}catch(e){pfErrorToast(e,'ui_action');}})();}
+  else if(a==='campaign-send-confirm'){var pendingCampaign=pfPendingCampaignSend;pfPendingCampaignSend=null;if(pendingCampaign)pfSendCampaignNow(pendingCampaign.campaignId,pendingCampaign.jobId,true).catch(function(e){pfLogDiagnostic(e,'send_campaign');sheet('<h2>Error</h2><button class="btn g f" data-a="cancel">Close</button>')})}
+  else if(a==='campaign-resume'){pfSendCampaignNow(v,el.dataset.job||null,true).catch(function(e){pfLogDiagnostic(e,'send_campaign');sheet('<h2>Error</h2><button class="btn g f" data-a="cancel">Close</button>')})}
+  else if(a==='sequence-pause'){pfPauseSequence(v,false).catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='sequence-stop'){pfPauseSequence(v,true).catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='sequence-resume'){pfResumeSequence(v,false).catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='sequence-review'){pfReviewSequenceWarning(v)}
-  else if(a==='sequence-ack'){pfResumeSequence(v,true).catch(function(e){toast(String(e.message||e));})}
-  else if(a==='sequence-add'){pfCreateSequenceStep().catch(function(e){toast(String(e.message||e));})}
-  else if(a==='sequence-delete'){pfDeleteSequenceStep(v).catch(function(e){toast(String(e.message||e));})}
-  else if(a==='capture-create'){pfCreateCaptureForm().catch(function(e){toast(String(e.message||e));})}
-  else if(a==='capture-toggle'){pfToggleCaptureForm(v,el.dataset.enabled==='1').catch(function(e){toast(String(e.message||e));})}
+  else if(a==='sequence-ack'){pfResumeSequence(v,true).catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='sequence-add'){pfCreateSequenceStep().catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='sequence-delete'){pfDeleteSequenceStep(v).catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='capture-create'){pfCreateCaptureForm().catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='capture-toggle'){pfToggleCaptureForm(v,el.dataset.enabled==='1').catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='capture-copy'){pfCopyCaptureCode(v)}
-  else if(a==='mailbox-save'){var lim=document.getElementById('pf-limit-'+v),n=Number(lim&&lim.value);if(!Number.isInteger(n)||n<1||n>500){toast('Daily limit must be between 1 and 500.');return;}pfUpdateMailboxSettings(v,{daily_send_limit:n}).catch(function(e){toast(String(e.message||e));})}
-  else if(a==='mailbox-rotation'){pfUpdateMailboxSettings(v,{rotation_enabled:el.dataset.enabled==='1'}).catch(function(e){toast(String(e.message||e));})}
-  else if(a==='mailbox-pause'){pfUpdateMailboxSettings(v,{paused:el.dataset.paused!=='1'}).catch(function(e){toast(String(e.message||e));})}
+  else if(a==='mailbox-save'){var lim=document.getElementById('pf-limit-'+v),n=Number(lim&&lim.value);if(!Number.isInteger(n)||n<1||n>500){toast('Daily limit must be between 1 and 500.');return;}pfUpdateMailboxSettings(v,{daily_send_limit:n}).catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='mailbox-rotation'){pfUpdateMailboxSettings(v,{rotation_enabled:el.dataset.enabled==='1'}).catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='mailbox-pause'){pfUpdateMailboxSettings(v,{paused:el.dataset.paused!=='1'}).catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='warmup-audit'){pfRunWarmupAudit(v)}
-  else if(a==='imap-connect'){pfOpenImapConnect()}else if(a==='imap-test'){pfTestImapSmtp().catch(function(e){var m=document.getElementById('pfImapMsg');if(m)m.textContent=String(e.message||e);})}else if(a==='imap-save'){pfConnectImapSmtp()}
-  else if(a==='draft-email'){pfGeneratePersonalizedEmail(v)}else if(a==='send-single-draft'){pfSendCurrentProspectDraft().catch(function(e){var m=document.getElementById('pfDraftMsg');if(m)m.textContent=String(e.message||e);})}else if(a==='copy-draft'){pfCopyEmailDraft()}else if(a==='suggest-replies'){pfSuggestInboxReplies()}else if(a==='use-ai-draft'){var current=M.find(function(x){return String(x.id)===String(pend)});pfOpenReplyComposer(current?.ai_reply_draft||'')}else if(a==='choose-suggestion'){pfOpenReplyComposer(pfReplySuggestions[Number(v)]?.text||'')}
+  else if(a==='imap-connect'){pfOpenImapConnect()}else if(a==='imap-test'){pfTestImapSmtp().catch(function(e){var m=document.getElementById('pfImapMsg');pfLogDiagnostic(e,'imap_test');if(m)m.textContent='Error';})}else if(a==='imap-save'){pfConnectImapSmtp()}
+  else if(a==='draft-email'){pfGeneratePersonalizedEmail(v)}else if(a==='send-single-draft'){pfSendCurrentProspectDraft().catch(function(e){var m=document.getElementById('pfDraftMsg');pfLogDiagnostic(e,'imap_test');if(m)m.textContent='Error';})}else if(a==='copy-draft'){pfCopyEmailDraft()}else if(a==='suggest-replies'){pfSuggestInboxReplies()}else if(a==='use-ai-draft'){var current=M.find(function(x){return String(x.id)===String(pend)});pfOpenReplyComposer(current?.ai_reply_draft||'')}else if(a==='choose-suggestion'){pfOpenReplyComposer(pfReplySuggestions[Number(v)]?.text||'')}
   else if(a==='src'){var i=S.src.indexOf(v);i>-1?S.src.splice(i,1):S.src.push(v);draw(1)}
   else if(a==='find'){pfStartLeadSearch()}
   else if(a==='imp'){pfImportLead(v)}
   else if(a==='del'){var p=P.filter(function(x){return x.id==v})[0];pend=p.id;sheet('<h2>Delete prospect?</h2><p class="body">'+p.co+' and its message history will be removed from your pipeline.</p><button class="btn r f" data-a="cdel">Delete</button><button class="btn g f" data-a="cancel">Cancel</button>')}
   else if(a==='cdel'){var ix=P.findIndex(function(x){return x.id===pend}),rm=P.splice(ix,1)[0];close();draw(1);toast('Prospect deleted',function(){P.splice(ix,0,rm);draw(1)})}
   else if(a==='cancel')close();
-  else if(a==='open'){pfOpenInboxMessage(v).catch(function(e){toast(String(e.message||e));})}
+  else if(a==='open'){pfOpenInboxMessage(v).catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='reply'){pfOpenReplyComposer('')}
   else if(a==='send'){pfSendInboxReply()}
   else if(a==='dmsg'){pfDeleteInboxMessage()}
