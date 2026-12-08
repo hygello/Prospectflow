@@ -88,16 +88,18 @@ async def crawl(payload: CrawlRequest, authorization: str | None = Header(defaul
                         "scrapy", "runspider", str(SPIDER),
                         "-a", "urls_json=" + json.dumps(urls),
                         "-s", "PLIKO_OUTPUT_FILE=" + str(output),
+                        "-s", "LOG_LEVEL=INFO",
                         "-O", str(Path(tmp) / "scrapy-feed.json"),
                         "-t", "json",
                     ]
                     process = await asyncio.create_subprocess_exec(
                         *command, cwd=str(SPIDER.parent), env=env,
-                        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
                     )
-                    _, stderr = await process.communicate()
+                    stdout, stderr = await process.communicate()
                     if process.returncode != 0:
-                        print("Scrapy process failed:", (stderr or b"").decode("utf-8", "replace")[-3000:])
+                        details = ((stdout or b"") + b"\n" + (stderr or b"")).decode("utf-8", "replace")
+                        print(f"Scrapy process failed (exit={process.returncode}):", details[-6000:])
                         raise HTTPException(status_code=502, detail="The crawl could not be completed")
                     if not output.exists():
                         return {"ok": True, "count": 0, "results": []}
