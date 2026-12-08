@@ -177,7 +177,7 @@ function pfSenderName(v){
   if(v.sender)return pfSenderName(v.sender);
   return 'Unknown sender';
  }
- var s=String(v).trim(),m=s.match(/^\\s*([^<]+?)\\s*<[^>]+>/);
+ var s=String(v).trim(),m=s.match(/^\s*([^<]+?)\s*<[^>]+>/);
  return (m?m[1]:s.replace(/<[^>]+>/g,'')).trim()||'Unknown sender';
 }
 function pfInboxRows(){return M.filter(function(m){if(S.inb==='hidden')return !!m.hidden;if(S.inb==='spam')return !!m.junk;return !m.hidden&&!m.junk&&m.direction==='inbound';})}
