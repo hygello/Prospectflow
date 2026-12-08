@@ -184,25 +184,81 @@ async function searchWeb(q: string, serperKey?: string, braveKey?: string) {
 async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
  const system="Return JSON only: {queries:[{q,source}]}. Plan 4-8 precise public-web searches for real businesses/professionals/creators. Include the exact location in quotes in every query. Respect target type and selected sources. Never invent facts or contacts. Exclude adult content.";
  const payload={niche,location,target_type:targetType,keywords,selected_sources:sources,deep_search:deep};
- const key=Deno.env.get("GROQ_API_KEY")||Deno.env.get("GROQ_API_TOKEN"),gem=Deno.env.get("GEMINI_API_KEY")||Deno.env.get("GOOGLE_GEMINI_API_KEY")||Deno.env.get("GOOGLE_API_KEY")||Deno.env.get("GEMINI_KEY")||Deno.env.get("GEMINI_API");
+ const keyNames=["GEMINI_API_KEY","GOOGLE_GEMINI_API_KEY","GOOGLE_API_KEY","GEMINI_KEY","GEMINI_API"];
+ const gemEntry=keyNames.map(name=>({name,value:Deno.env.get(name)?.trim()||""})).find(x=>x.value);
+ const groqEntry=["GROQ_API_KEY","GROQ_API_TOKEN"].map(name=>({name,value:Deno.env.get(name)?.trim()||""})).find(x=>x.value);
+ const gem=gemEntry?.value, key=groqEntry?.value;
+ const diag:any={gemini_key_present:!!gem,gemini_key_source:gemEntry?.name||null,groq_key_present:!!key,groq_key_source:groqEntry?.name||null,gemini_models_http_status:null,gemini_available_flash_models:[],gemini_selected_model:null,gemini_generate_http_status:null,gemini_google_error_status:null,gemini_google_error_message:null,gemini_elapsed_ms:null};
  try{
   let content="",provider="",geminiError="",groqError="";
   if(gem){
-   try{const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+encodeURIComponent(gem),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{parts:[{text:JSON.stringify(payload)}]}],generationConfig:{temperature:0.15,responseMimeType:"application/json"}}),signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw new Error(d.error?.message||("Gemini HTTP "+r.status));content=d.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"";if(!content)throw new Error("Gemini returned empty content");provider="gemini"}catch(e){geminiError=String(e?.message||e);content=""}
-  }
+   const started=Date.now();
+   try{
+    const listResponse=await fetch("https://generativelanguage.googleapis.com/v1beta/models?key="+encodeURIComponent(gem),{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(8000)});
+    const listData=await listResponse.json().catch(()=>({}));
+    diag.gemini_models_http_status=listResponse.status;
+    if(!listResponse.ok)throw new Error(listData.error?.message||("Gemini model-list HTTP "+listResponse.status));
+    const available=(listData.models||[]).filter((m:any)=>Array.isArray(m.supportedGenerationMethods)&&m.supportedGenerationMethods.includes("generateContent")).map((m:any)=>String(m.name||"").replace(/^models\//,""));
+    const flash=available.filter((name:string)=>/flash/i.test(name)&&!/audio|image|embedding/i.test(name));
+    diag.gemini_available_flash_models=flash.slice(0,20);
+    const preferred=["gemini-3.5-flash-lite","gemini-3.5-flash","gemini-3.8-flash","gemini-3.1-flash-lite","gemini-flash-latest","gemini-2.5-flash-lite","gemini-2.5-flash"];
+    const candidates=[...preferred.filter(name=>flash.includes(name)),...flash.filter((name:string)=>!preferred.includes(name))];
+    if(!candidates.length)throw new Error("Gemini key authenticated, but Google returned no Flash model with generateContent support. Available models: "+available.slice(0,12).join(", "));
+    const attempts:any[]=[];let lastGeminiError="";
+    for(const model of candidates.slice(0,6)){
+      diag.gemini_selected_model=model;
+      try{
+        const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(gem),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{parts:[{text:JSON.stringify(payload)}]}],generationConfig:{temperature:0.15,responseMimeType:"application/json"}}),signal:AbortSignal.timeout(10000)});
+        const data=await response.json().catch(()=>({}));
+        attempts.push({model,http_status:response.status,error_status:data.error?.status||null});
+        diag.gemini_generate_http_status=response.status;
+        if(!response.ok){
+          lastGeminiError=data.error?.message||("Gemini generateContent HTTP "+response.status);
+          diag.gemini_google_error_status=data.error?.status||null;
+          diag.gemini_google_error_message=lastGeminiError;
+          if(response.status===404||/no longer available|not found|not supported/i.test(lastGeminiError))continue;
+          throw new Error(lastGeminiError);
+        }
+        const candidateText=data.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join("")||"";
+        if(!candidateText)throw new Error("Gemini returned HTTP 200 but no candidate text. finishReason="+String(data.candidates?.[0]?.finishReason||"unknown"));
+        content=candidateText;provider="gemini";diag.gemini_selected_model=model;break;
+      }catch(modelError){
+        lastGeminiError=String((modelError as any)?.message||modelError);
+        if(!/404|no longer available|not found|not supported/i.test(lastGeminiError))throw modelError;
+      }
+    }
+    diag.gemini_model_attempts=attempts;
+    if(!content)throw new Error(lastGeminiError||"No listed Gemini Flash model accepted generateContent.");
+   }catch(e){geminiError=String((e as any)?.message||e);diag.gemini_error=geminiError}
+   finally{diag.gemini_elapsed_ms=Date.now()-started}
+  }else{geminiError="GEMINI_KEY_NOT_VISIBLE_IN_EDGE_FUNCTION_ENVIRONMENT";diag.gemini_error=geminiError}
   if(!content&&key){
-   try{const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:"llama-3.3-70b-versatile",temperature:0.15,max_tokens:900,response_format:{type:"json_object"},messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}]}),signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw new Error(d.error?.message||("Groq HTTP "+r.status));content=d.choices?.[0]?.message?.content||"";if(!content)throw new Error("Groq returned empty content");provider="groq"}catch(e){groqError=String(e?.message||e);content=""}
-  }
-  if(!content)throw new Error([geminiError&&("Gemini: "+geminiError),groqError&&("Groq: "+groqError),!gem&&!key&&"No AI model key configured"].filter(Boolean).join(" | ")||"AI planner returned no content");
-  const parsed=JSON.parse(content.trim()),queries=(Array.isArray(parsed.queries)?parsed.queries:[]).map(x=>({q:String(x.q||"").trim().slice(0,400),source:String(x.source||"web")})).filter(x=>x.q).slice(0,deep?8:6).map(x=>({...x,q:x.q+" -porn -xxx -escort -adult"}));
-  if(queries.length>=3)return {queries,provider,fallback:false,provider_errors:{gemini:geminiError||null,groq:groqError||null}};
+   try{
+    const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:"llama-3.3-70b-versatile",temperature:0.15,max_tokens:900,response_format:{type:"json_object"},messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}]}),signal:AbortSignal.timeout(10000)});
+    const d=await r.json().catch(()=>({}));
+    diag.groq_http_status=r.status;
+    if(!r.ok)throw new Error(d.error?.message||("Groq HTTP "+r.status));
+    content=d.choices?.[0]?.message?.content||"";
+    if(!content)throw new Error("Groq returned empty content");
+    provider="groq";
+   }catch(e){groqError=String((e as any)?.message||e);diag.groq_error=groqError}
+  }else if(!content&&!key){groqError="GROQ_KEY_NOT_VISIBLE_IN_EDGE_FUNCTION_ENVIRONMENT"}
+  if(!content)throw new Error([geminiError&&("Gemini: "+geminiError),groqError&&("Groq: "+groqError)].filter(Boolean).join(" | ")||"AI planner returned no content");
+  const parsed=JSON.parse(content.trim()),queries=(Array.isArray(parsed.queries)?parsed.queries:[]).map((x:any)=>({q:String(x.q||"").trim().slice(0,400),source:String(x.source||"web")})).filter((x:any)=>x.q).slice(0,deep?8:6).map((x:any)=>({...x,q:x.q+" -porn -xxx -escort -adult"}));
+  if(queries.length>=3)return {queries,provider,fallback:false,provider_diagnostics:diag,provider_errors:{gemini:geminiError||null,groq:groqError||null}};
   throw new Error("AI planner returned too few queries");
- }catch(e){return {queries:queriesFor(niche,location,keywords,sources,targetType).slice(0,deep?8:6).map(x=>({...x,q:x.q+' "'+location.replace(/["']/g," ")+'"'})),provider:"deterministic_fallback",fallback:true,error:String(e?.message||e)}}
+ }catch(e){
+  return {queries:queriesFor(niche,location,keywords,sources,targetType).slice(0,deep?8:6).map(x=>({...x,q:x.q+' "'+location.replace(/["']/g," ")+'"'})),provider:"deterministic_fallback",fallback:true,error:String((e as any)?.message||e),provider_diagnostics:diag};
+ }
 }
 function pfV87NicheTerms(niche:string):string[]{
  const n=String(niche||"").toLowerCase();
  const groups:[RegExp,string[]][]=[
   [/dent|dental|orthodont|endodont|periodont|odont/,["dentist","dentists","dental","dentistry","orthodont","endodont","periodont","oral health"]],
+  [/yoga/,["yoga studio","yoga studios","yoga class","yoga classes","yoga instructor","yoga teacher","yoga centre","yoga center","yoga school","yoga therapy","yoga retreat"]],
+  [/gym|fitness|workout/,["gym","fitness center","fitness centre","fitness club","personal trainer","fitness studio","workout classes"]],
+  [/dance/,["dance studio","dance school","dance classes","dance academy","dance instructor"]],
+  [/spa|massage/,["spa","massage therapy","massage therapist","wellness centre","wellness center"]],
   [/pharmac|chemist/,["pharmacy","pharmacist","pharmaceutical","chemist","drugstore"]],
   [/lawyer|legal|attorney|solicitor/,["lawyer","law firm","attorney","solicitor","legal services"]],
   [/restaurant|eatery|food/,["restaurant","eatery","cafe","food"]],
@@ -217,9 +273,38 @@ function pfV87NicheTerms(niche:string):string[]{
 }
 function pfV87MatchesNiche(result:any,niche:string):boolean{
  const evidence=[result?.title,result?.snippet,result?.description,result?.business_name,result?.link,result?.website].filter(Boolean).join(" ").toLowerCase();
- return pfV87NicheTerms(niche).some(term=>evidence.includes(term));
+ return pfV87NicheTerms(niche).some(term=>evidence.includes(term)) || (/yoga/i.test(niche)&&/\byoga\b/i.test(evidence));
 }
-
+function pfV87IsEditorialOrMedia(result:any):boolean{
+ const title=String(result?.title||"").toLowerCase(),raw=String(result?.link||"").toLowerCase();
+ let host="",path="";try{const u=new URL(raw);host=u.hostname.toLowerCase();path=u.pathname.toLowerCase()}catch{}
+ if(host==="youtube.com"||host.endsWith(".youtube.com")||host==="youtu.be")return true;
+ if(path.split("/").some(part=>["blog","blogs","article","articles","news","press","video","videos","watch","playlist","magazine","journal"].includes(part)))return true;
+ return /\b(what is|was ist|how to|wie (?:du|man)|guide|tips|for beginners|beginner'?s guide|anfänger|erklärt|explained|benefits of|meaning of|definition of|history of|workout video|youtube|news|blog|article|review of|top \d+|best \d+)\b/i.test(title);
+}
+function pfV87LocationEvidence(result:any,location:string):boolean{
+ if(String(result?.source||"").toLowerCase()==="openstreetmap")return true;
+ const evidence=[result?.title,result?.snippet,result?.description,result?.business_name,result?.link,result?.website,result?.location].filter(Boolean).join(" ").toLowerCase();
+ const parts=String(location||"").split(",").map(x=>x.trim().toLowerCase()).filter(x=>x.length>=3);
+ if(!parts.length)return true;
+ if(parts.some(part=>evidence.includes(part)))return true;
+ let host="";try{host=new URL(result?.website||result?.link).hostname.toLowerCase()}catch{}
+ if(host.endsWith(".hk")&&/hong kong/i.test(location))return true;
+ return false;
+}
+function pfV87BusinessEvidence(niche:string,result:any,businessName:string,page:any):boolean{
+ if(String(result?.source||"").toLowerCase()==="openstreetmap")return true;
+ const text=[businessName,result?.title,result?.snippet,result?.description,page?.description].filter(Boolean).join(" ").toLowerCase();
+ const n=String(niche||"").toLowerCase();
+ if(/yoga/.test(n))return /\byoga\b.{0,45}\b(studio|studios|class|classes|instructor|teacher|centre|center|school|therapy|retreat|workshop)s?\b|\b(studio|studios|class|classes|instructor|teacher|centre|center|school|therapy|retreat|workshop)s?\b.{0,45}\byoga\b/i.test(text);
+ if(/dent|dental|orthodont/.test(n))return /\b(dentist|dentistry|dental clinic|dental practice|orthodont|endodont|periodont)\b/i.test(text);
+ if(/gym|fitness|workout/.test(n))return /\b(gym|fitness (?:center|centre|club|studio)|personal trainer|training studio)\b/i.test(text);
+ if(/salon|barber|beauty/.test(n))return /\b(salon|barber|beauty (?:salon|clinic|studio)|hairdresser|hair studio)\b/i.test(text);
+ if(/school|education|college/.test(n))return /\b(school|academy|college|university|training institute)\b/i.test(text);
+ if(/restaurant|cafe|food/.test(n))return /\b(restaurant|cafe|eatery|food service|dining)\b/i.test(text);
+ if(/hotel|lodg|guest house/.test(n))return /\b(hotel|lodge|guest house|resort|accommodation)\b/i.test(text);
+ return pfV87MatchesNiche({title:businessName+" "+text},niche)&&/\b(book|booking|appointment|classes|services|service|studio|centre|center|clinic|school|agency|company|firm|shop|store|office|contact|locations?)\b/i.test(text);
+}
 async function pfV87Osm(location,niche=""){
  const results=[];
  try{
@@ -537,7 +622,7 @@ Deno.serve(async (req: Request) => {
         console.warn("Scrapy enrichment unavailable; using existing website inspector",String(scrapyError));
       }
     }
-    for(const [index,result] of rawCandidates.slice(0,36).entries()){const url=result.link?safePublicUrl(result.link):null,source=result.source||"website";if(url&&directoryResult(result,url)&&result.search_source!=="directory_extracted"){rejectionReasons.directory_listing=(rejectionReasons.directory_listing||0)+1;continue;}const inspected=inspectionPages.get(index)||{emails:[],website:result.website||null,title:result.title,description:result.snippet};const scraped=scrapyPages.get(websiteKey(result.link))||{};const page={...inspected,business_name:scraped.business_name||inspected.business_name,title:scraped.title||inspected.title,description:scraped.description||inspected.description,emails:[...(inspected.emails||[]),...(scraped.emails||[])],phones:scraped.phones||[],social_profiles:scraped.social_profiles||[]};const email=[result.email,...(page.emails||[])].filter(Boolean).map(cleanEmail).find(Boolean)||null;const website=result.website|| (source==="website"&&url?page.website||url.origin:null);const businessName=pfCleanBusinessName(page.business_name||page.title)||pfCleanBusinessName(result.title)|| (url?pfCleanBusinessName(url.hostname.replace(/^www\./,"").split(".")[0].replace(/[-_]+/g," ")):null);const evidence=[result.title,businessName,result.snippet,page.description,result.link,result.location].filter(Boolean).join(" ");if(pfV87Adult(evidence)){rejectionReasons.adult_or_unsafe=(rejectionReasons.adult_or_unsafe||0)+1;continue}if(pfV87Conflict(evidence,location)){rejectionReasons.location_conflict=(rejectionReasons.location_conflict||0)+1;continue}const nt=pfV87NicheTerms(niche),hits=pfV87MatchesNiche({title:[result.title,businessName].filter(Boolean).join(" "),snippet:[result.snippet,page.description].filter(Boolean).join(" "),description:page.description,link:result.link,website},niche)?nt.length:0;const score=Math.min(100,20+(nt.length?Math.round(50*hits/nt.length):0)+(keywords.filter(x=>evidence.toLowerCase().includes(x.toLowerCase())).length*5)+(String(result.location||location).toLowerCase().includes(location.toLowerCase())?15:0)+(website?7:0)+(email?8:0));if(score<(Number(input.minimum_score)||60)){rejectionReasons.below_relevance_score=(rejectionReasons.below_relevance_score||0)+1;continue}const phone=result.phone||((String(evidence).match(/(?:\+?\d[\d\s().-]{7,}\d)/)||[])[0]||null);const item={user_id:user.id,search_id:search.id,source,source_url:result.source_url||result.link||result.profile_url||result.listing_url,business_name:businessName,email,website,industry:niche,location:result.location||location||null,description:String(page.description||result.snippet||"Public result.").slice(0,1200),email_status:email?"published":"unavailable",confidence:score/100,buying_signals:page.signals||[],buying_signal_score:Math.min(100,(page.signals||[]).reduce((n:any,x:any)=>n+Number(x.score||0),0)*12),raw_result:{title:result.title,snippet:result.snippet,link:result.link,profile_url:result.profile_url||null,query:result.query,search_source:result.search_source,search_provider:result.search_provider,buying_signals:page.signals||[],buying_signal_score:Math.min(100,(page.signals||[]).reduce((n:any,x:any)=>n+Number(x.score||0),0)*12),match_label:score>=75?"Qualified":"Possible match",score,evidence:{niche_hits:hits,niche_terms:nt.length,email_published:!!email,website_found:!!website},why_match:"Matched "+hits+"/"+nt.length+" niche terms"+(email?"; public email found":"")+(website?"; website found":""),contact_info:{phone:phone?[phone]:[],social:(String(result.link||"").match(/(?:instagram|facebook|tiktok|linkedin|pinterest|reddit|quora|youtube|x|twitter)\.com\/([^/?#]+)/i)||[])[1]?[String(result.link||"").match(/(?:instagram|facebook|tiktok|linkedin|pinterest|reddit|quora|youtube|x|twitter)\.com\/([^/?#]+)/i)[1]]:[]},discovery_method:result.search_source==="directory_extracted"?"directory_page_expansion_and_business_site_crawl":"multi_source_public_search_and_business_site_crawl",listing_url:result.listing_url}};if(!item.business_name)continue;const social=(item.raw_result?.contact_info?.social||[])[0],domainKey=websiteKey(item.website),phoneKey=phone?"phone:"+String(phone).replace(/\D/g,""):"",socialKey=social?"social:"+String(social).toLowerCase():"",keys=[domainKey?"domain:"+domainKey:"",email?"email:"+email:"",phoneKey,socialKey].filter(Boolean);if(!keys.length)keys.push("name:"+item.business_name.toLowerCase()+"|"+String(location||"").toLowerCase());if(!keys.some(k=>seenCandidateKeys.has(k))){keys.forEach(k=>seenCandidateKeys.add(k));byKey.set(keys[0],item)}}
+    for(const [index,result] of rawCandidates.slice(0,36).entries()){const url=result.link?safePublicUrl(result.link):null,source=result.source||"website";if(targetType==="businesses"&&pfV87IsEditorialOrMedia(result)){rejectionReasons.editorial_or_media=(rejectionReasons.editorial_or_media||0)+1;continue;}if(url&&directoryResult(result,url)&&result.search_source!=="directory_extracted"){rejectionReasons.directory_listing=(rejectionReasons.directory_listing||0)+1;continue;}const inspected=inspectionPages.get(index)||{emails:[],website:result.website||null,title:result.title,description:result.snippet};const scraped=scrapyPages.get(websiteKey(result.link))||{};const page={...inspected,business_name:scraped.business_name||inspected.business_name,title:scraped.title||inspected.title,description:scraped.description||inspected.description,emails:[...(inspected.emails||[]),...(scraped.emails||[])],phones:scraped.phones||[],social_profiles:scraped.social_profiles||[]};const email=[result.email,...(page.emails||[])].filter(Boolean).map(cleanEmail).find(Boolean)||null;const website=result.website|| (source==="website"&&url?page.website||url.origin:null);const businessName=pfCleanBusinessName(page.business_name||result.business_name||page.title)||pfCleanBusinessName(result.title)||(targetType==="businesses"?null:(url?pfCleanBusinessName(url.hostname.replace(/^www\\./,"").split(".")[0].replace(/[-_]+/g," ")):null));const evidence=[result.title,businessName,result.snippet,page.description,result.link,result.location].filter(Boolean).join(" ");if(pfV87Adult(evidence)){rejectionReasons.adult_or_unsafe=(rejectionReasons.adult_or_unsafe||0)+1;continue}if(pfV87Conflict(evidence,location)){rejectionReasons.location_conflict=(rejectionReasons.location_conflict||0)+1;continue}const locationMatch=pfV87LocationEvidence({...result,description:page.description,business_name:businessName},location);if(location&&!locationMatch){rejectionReasons.location_not_verified=(rejectionReasons.location_not_verified||0)+1;continue}if(targetType==="businesses"&&(!businessName||pfV87IsEditorialOrMedia({...result,title:[result.title,page.title].filter(Boolean).join(" ")})||!pfV87BusinessEvidence(niche,result,businessName,page))){rejectionReasons.not_a_local_business=(rejectionReasons.not_a_local_business||0)+1;continue}const nt=pfV87NicheTerms(niche),hits=pfV87MatchesNiche({title:[result.title,businessName].filter(Boolean).join(" "),snippet:[result.snippet,page.description].filter(Boolean).join(" "),description:page.description,link:result.link,website},niche)?nt.length:0;const score=Math.min(100,20+(nt.length?Math.round(50*hits/nt.length):0)+(keywords.filter(x=>evidence.toLowerCase().includes(x.toLowerCase())).length*5)+(locationMatch?15:0)+(website?7:0)+(email?8:0));if(score<(Number(input.minimum_score)||60)){rejectionReasons.below_relevance_score=(rejectionReasons.below_relevance_score||0)+1;continue}const phone=result.phone||((String(evidence).match(/(?:\+?\d[\d\s().-]{7,}\d)/)||[])[0]||null);const item={user_id:user.id,search_id:search.id,source,source_url:result.source_url||result.link||result.profile_url||result.listing_url,business_name:businessName,email,website,industry:niche,location:result.location||location||null,description:String(page.description||result.snippet||"Public result.").slice(0,1200),email_status:email?"published":"unavailable",confidence:score/100,buying_signals:page.signals||[],buying_signal_score:Math.min(100,(page.signals||[]).reduce((n:any,x:any)=>n+Number(x.score||0),0)*12),raw_result:{title:result.title,snippet:result.snippet,link:result.link,profile_url:result.profile_url||null,query:result.query,search_source:result.search_source,search_provider:result.search_provider,buying_signals:page.signals||[],buying_signal_score:Math.min(100,(page.signals||[]).reduce((n:any,x:any)=>n+Number(x.score||0),0)*12),match_label:score>=75?"Qualified":"Possible match",score,evidence:{niche_hits:hits,niche_terms:nt.length,email_published:!!email,website_found:!!website},why_match:"Matched "+hits+"/"+nt.length+" niche terms"+(email?"; public email found":"")+(website?"; website found":""),contact_info:{phone:phone?[phone]:[],social:(String(result.link||"").match(/(?:instagram|facebook|tiktok|linkedin|pinterest|reddit|quora|youtube|x|twitter)\.com\/([^/?#]+)/i)||[])[1]?[String(result.link||"").match(/(?:instagram|facebook|tiktok|linkedin|pinterest|reddit|quora|youtube|x|twitter)\.com\/([^/?#]+)/i)[1]]:[]},discovery_method:result.search_source==="directory_extracted"?"directory_page_expansion_and_business_site_crawl":"multi_source_public_search_and_business_site_crawl",listing_url:result.listing_url}};if(!item.business_name)continue;const social=(item.raw_result?.contact_info?.social||[])[0],domainKey=websiteKey(item.website),phoneKey=phone?"phone:"+String(phone).replace(/\D/g,""):"",socialKey=social?"social:"+String(social).toLowerCase():"",keys=[domainKey?"domain:"+domainKey:"",email?"email:"+email:"",phoneKey,socialKey].filter(Boolean);if(!keys.length)keys.push("name:"+item.business_name.toLowerCase()+"|"+String(location||"").toLowerCase());if(!keys.some(k=>seenCandidateKeys.has(k))){keys.forEach(k=>seenCandidateKeys.add(k));byKey.set(keys[0],item)}}
     const enriched=[...byKey.values()].slice(0,18);
     const candidates = enriched;
     const {data:existing,error:existingError}=await db.from("discovered_leads").select("email,website,business_name,location,raw_result").eq("user_id",user.id).limit(5000);if(existingError)throw existingError;
