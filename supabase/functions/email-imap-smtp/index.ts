@@ -72,7 +72,7 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
  syncStep="reading saved mailbox credentials";const {data:cipher,error:se}=await db.rpc("read_email_provider_secret",{p_connection_id:id,p_user_id:uid});
  if(se||!cipher)return out(400,{error:"Saved mailbox credentials are unavailable. Reconnect the mailbox."});
  syncStep="connecting securely to the IMAP server";const cfg=JSON.parse(await decrypt(cipher,root)),c=await connectTls(cfg.imap_host,993);
- const retrySweep=/skipped|could not be parsed|sync failed/i.test(String(co.last_error||""));const sinceDate=new Date(mode==="last30"||!co.pipeline_backfilled_at||retrySweep?Date.now()-30*86400000:(co.last_synced_at?new Date(co.last_synced_at).getTime()-86400000:Date.now()-30*86400000));
+ const sinceDate=new Date(Date.now()-30*86400000);
  const since=String(sinceDate.getUTCDate()).padStart(2,"0")+"-"+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][sinceDate.getUTCMonth()]+"-"+sinceDate.getUTCFullYear();
  let found=0,added=0,skippedHidden=0,skippedSent=0,skippedDuplicate=0,skippedBad=0,matched=0,replies=0,unmatched=0;
  try{
@@ -103,8 +103,7 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
     folderFound[folder.label]=uids.length;for(const uidNum of uids)candidates.push({uid:uidNum,folder});
    }catch(err){throw new Error("Could not complete "+folder.label+" folder search: "+(err instanceof Error?err.message:"IMAP folder error"));}
   }
-  candidates.sort((a,b)=>b.uid-a.uid);
-  const selectedCandidates=candidates.slice(0,100);
+  const selectedCandidates=folders.flatMap(folder=>candidates.filter(x=>x.folder.name===folder.name).sort((a,b)=>b.uid-a.uid).slice(0,100));
   const headerRows:any[]=[];
   for(let offset=0;offset<selectedCandidates.length;offset+=20){
    const batch=selectedCandidates.slice(offset,offset+20);
@@ -147,7 +146,7 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
   for(const x of ev.data||[]){const key=String(x.recipient_email||"").trim().toLowerCase();if(!events.has(key))events.set(key,[]);events.get(key)!.push(x);}
   const hidden=new Set((hi.data||[]).map((x:any)=>x.item_key));
   const externalIds=headerRows.map(x=>"imap:"+id+":"+x.uid);
-  const ex=externalIds.length?await db.from("inbox_messages").select("id,external_message_id").eq("user_id",uid).in("external_message_id",externalIds):{data:[],error:null};
+  const ex=externalIds.length?await db.from("inbox_messages").select("id,external_message_id,prospect_id,campaign_id").eq("user_id",uid).in("external_message_id",externalIds):{data:[],error:null};
   if(ex.error)throw ex.error;
   const existing=new Map((ex.data||[]).map((x:any)=>[x.external_message_id,x]));
   const {data:deletedRows,error:deletedError}=await db.from("inbox_deleted_messages").select("external_message_id").eq("user_id",uid).eq("connection_id",id);
@@ -162,26 +161,27 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
      if(sender===String(co.account_email||"").toLowerCase()&&!toAddresses.includes(sender)){skippedSent++;continue;}
      const externalId="imap:"+id+":"+item.uid;if(deletedExternal.has(externalId))continue;const old=existing.get(externalId);
      const prospect=prospects.get(sender)||null;
-     if(h.automated&&!prospect){if(old){const {error:hideError}=await db.from("inbox_messages").update({automated_hidden:true,from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],decoded_at:new Date().toISOString()}).eq("id",old.id).eq("user_id",uid);if(hideError)throw hideError;}else{const {error:hideError}=await db.from("inbox_messages").insert({user_id:uid,connection_id:id,provider:"custom_imap_smtp",direction:"inbound",from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],automated_hidden:true,decoded_at:new Date().toISOString(),status:"unread",received_at:h.date&&!Number.isNaN(Date.parse(h.date))?new Date(h.date).toISOString():new Date().toISOString(),external_message_id:externalId,external_thread_id:"imap:"+id+":"+item.uid,synced_at:new Date().toISOString(),folder_label:item.folder.label,is_junk:!!item.folder.junk});if(hideError&&hideError.code!=="23505")throw hideError;added++;}continue;}
-     if(old&&hidden.has(old.id)){skippedHidden++;continue;}
-     if(prospect&&["new","contacted"].includes(String(prospect.status||"").trim().toLowerCase())){
-      const {error:stageError}=await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",prospect.id).eq("user_id",uid).eq("status",prospect.status);
-      if(stageError)throw stageError;prospect.status="replied";
-     }
-     if(old){const {error:updateError}=await db.from("inbox_messages").update({from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],automated_hidden:false,decoded_at:new Date().toISOString(),prospect_id:prospect?.id||null}).eq("id",old.id).eq("user_id",uid);if(updateError)throw updateError;if(hidden.has(old.id))skippedHidden++;else skippedDuplicate++;continue;}
      const can=(events.get(sender)||[]).filter((x:any)=>new Date(x.occurred_at).getTime()<=Date.now());
      const headerIds=[String(h.inReplyTo||"").replace(/[<>]/g,"").toLowerCase(),...String(h.references||"").split(/\s+/).map((x:string)=>x.replace(/[<>]/g,"").toLowerCase())].filter(Boolean);
      let event=can.find((x:any)=>headerIds.includes(String(x.provider_message_id||x.event_data?.internet_message_id||"").replace(/[<>]/g,"").toLowerCase()));
      if(!event){const subject=String(h.subject||"").replace(/^(?:\s*(?:re|fw|fwd)\s*:\s*)+/i,"").trim().toLowerCase();event=can.find((x:any)=>String(x.event_data?.subject||"").replace(/^(?:\s*(?:re|fw|fwd)\s*:\s*)+/i,"").trim().toLowerCase()===subject)||null;}
+     const prospectId=prospect?.id||event?.event_data?.prospect_id||old?.prospect_id||null;
+     const campaignId=event?(campaigns.get(event.job_id)||event.event_data?.campaign_id||null):(old?.campaign_id||null);
+     if(h.automated&&!prospect&&!event){if(old){const {error:hideError}=await db.from("inbox_messages").update({automated_hidden:true,from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],decoded_at:new Date().toISOString(),synced_at:new Date().toISOString(),status:"unread",folder_label:item.folder.label,is_junk:!!item.folder.junk}).eq("id",old.id).eq("user_id",uid);if(hideError)throw hideError;}else{const {error:hideError}=await db.from("inbox_messages").insert({user_id:uid,connection_id:id,provider:"custom_imap_smtp",direction:"inbound",from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],automated_hidden:true,decoded_at:new Date().toISOString(),status:"unread",received_at:h.date&&!Number.isNaN(Date.parse(h.date))?new Date(h.date).toISOString():new Date().toISOString(),external_message_id:externalId,external_thread_id:"imap:"+id+":"+item.uid,synced_at:new Date().toISOString(),folder_label:item.folder.label,is_junk:!!item.folder.junk});if(hideError&&hideError.code!=="23505")throw hideError;added++;}continue;}
+     if(old&&hidden.has(old.id)){skippedHidden++;continue;}
+     const replyProspect=prospect||(pr.data||[]).find((x:any)=>x.id===prospectId)||null;
+     if(replyProspect&&["new","contacted"].includes(String(replyProspect.status||"").trim().toLowerCase())){
+      const {error:stageError}=await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",replyProspect.id).eq("user_id",uid).eq("status",replyProspect.status);
+      if(stageError)throw stageError;replyProspect.status="replied";
+     }
      const isCampaignReply=!!event&&headerIds.length>0,isLead=!!prospect;
+     if(old){const analysis=(prospectId||campaignId)?await analyzeReply(h.text||"",replyProspect?.contact_name||""):null;const patch:any={from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],automated_hidden:false,decoded_at:new Date().toISOString(),synced_at:new Date().toISOString(),status:"unread",folder_label:item.folder.label,is_junk:!!item.folder.junk,prospect_id:prospectId,campaign_id:campaignId};if(analysis){patch.reply_sentiment=analysis.sentiment;patch.sentiment_confidence=analysis.confidence;patch.ai_reply_draft=analysis.draft||null;patch.classified_at=new Date().toISOString();}const {error:updateError}=await db.from("inbox_messages").update(patch).eq("id",old.id).eq("user_id",uid);if(updateError)throw updateError;if(prospectId){matched++;await db.from("campaign_sequence_enrollments").update({status:"replied",stopped_reason:"Recipient replied",updated_at:new Date().toISOString()}).eq("prospect_id",prospectId).eq("user_id",uid).eq("status","active");}if(isCampaignReply)replies++;skippedDuplicate++;continue;}
      const body=String(h.text||"").slice(0,204800);
      const received=h.date&&!Number.isNaN(Date.parse(h.date))?new Date(h.date).toISOString():new Date().toISOString();
-     const prospectId=prospect?.id||event?.event_data?.prospect_id||null;
-     const campaignId=event?(campaigns.get(event.job_id)||event.event_data?.campaign_id||null):null;
      const row={user_id:uid,connection_id:id,provider:"custom_imap_smtp",direction:"inbound",from_email:h.from,to_email:h.to,subject:h.subject,body,text_body:body,html_body:String(h.html||"").slice(0,204800),raw_headers:h.raw_headers||[],automated_hidden:false,decoded_at:new Date().toISOString(),status:"unread",received_at:received,external_message_id:externalId,external_thread_id:"imap:"+id+":"+item.uid,synced_at:new Date().toISOString(),prospect_id:prospectId,campaign_id:campaignId,internet_message_id:h.messageId||null,in_reply_to:h.inReplyTo||null,references_header:h.references||null,folder_label:item.folder.label,is_junk:!!item.folder.junk};
      const {error:ins}=await db.from("inbox_messages").insert(row);
      if(ins){if(ins.code==="23505"){skippedDuplicate++;continue;}throw ins;}
-     added++;if(isCampaignReply)replies++;if(prospectId){matched++;const matchedProspect=(pr.data||[]).find((x:any)=>x.id===prospectId);if(matchedProspect&&["new","contacted"].includes(String(matchedProspect.status||"").trim().toLowerCase())){const {error:stageError}=await db.from("prospects").update({status:"replied",updated_at:new Date().toISOString()}).eq("id",prospectId).eq("user_id",uid).eq("status",matchedProspect.status);if(stageError)throw stageError;matchedProspect.status="replied";}}else unmatched++;
+     added++;if(isCampaignReply)replies++;if(prospectId){matched++;await db.from("campaign_sequence_enrollments").update({status:"replied",stopped_reason:"Recipient replied",updated_at:new Date().toISOString()}).eq("prospect_id",prospectId).eq("user_id",uid).eq("status","active");}else unmatched++;
     }catch(err){skippedBad++;console.warn("[Pliko Flow] IMAP message processing failed",{connection_id:id,uid:item.uid,folder:item.folder?.label,error:err instanceof Error?err.message:String(err)});continue;}
    }
   }
