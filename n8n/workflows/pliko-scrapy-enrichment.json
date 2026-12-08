@@ -21,6 +21,20 @@
     },
     {
       "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const input = $input.first().json;\nconst headers = input.headers || {};\nconst authorization = headers.authorization || headers.Authorization;\nif (typeof authorization !== 'string' || !authorization.toLowerCase().startsWith('bearer ')) {\n  throw new Error('A valid signed-in Pliko Flow session is required.');\n}\nconst body = input.body || {};\nconst urls = Array.isArray(body.urls) ? [...new Set(body.urls.map((value) => String(value).trim()))] : [];\nif (urls.length < 1 || urls.length > 8) {\n  throw new Error('Submit between 1 and 8 website URLs per enrichment job.');\n}\nfor (const value of urls) {\n  let url;\n  try { url = new URL(value); } catch { throw new Error('One of the website URLs is invalid.'); }\n  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {\n    throw new Error('Only public HTTP(S) website URLs are accepted.');\n  }\n}\nreturn [{ json: { headers: { authorization }, body: { urls } } }];"
+      },
+      "id": "a2e3fce7-3c90-4f6d-8d9d-6c29c58d1004",
+      "name": "Validate and Normalize Job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        490,
+        300
+      ]
+    },
+    {
+      "parameters": {
         "method": "POST",
         "url": "https://pliko-scrapy-crawler.onrender.com/crawl",
         "sendHeaders": true,
@@ -53,7 +67,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        500,
+        740,
         300
       ]
     },
@@ -70,7 +84,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        760,
+        1000,
         300
       ]
     }
@@ -80,7 +94,7 @@
       "main": [
         [
           {
-            "node": "Run Scrapy Crawler",
+            "node": "Validate and Normalize Job",
             "type": "main",
             "index": 0
           }
@@ -92,6 +106,17 @@
         [
           {
             "node": "Return Enrichment Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Normalize Job": {
+      "main": [
+        [
+          {
+            "node": "Run Scrapy Crawler",
             "type": "main",
             "index": 0
           }
