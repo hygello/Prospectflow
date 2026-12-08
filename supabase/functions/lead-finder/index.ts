@@ -269,17 +269,28 @@ Deno.serve(async (req: Request) => {
     if(cacheError)throw cacheError;
     let plan:any={queries:[],provider:"cache",fallback:false},osm:any={results:[]},providerStatus:any={tavily:"not_run",exa:"not_run"};
     if(cached?.diagnostics){plan=cached.diagnostics.plan||plan;providerStatus=cached.diagnostics.providers||providerStatus;}
-    const rawCandidates:any[]=cached&&Array.isArray(cached.results)?cached.results:[];let directoriesExpanded=0,directoryPagesSkipped=0;
+    const rawCandidates:any[]=cached&&Array.isArray(cached.results)?cached.results:[];let cacheHit=!!cached,directoriesExpanded=0,directoryPagesSkipped=0;
     if(!cached){
+      const ownerToken=crypto.randomUUID();
+      const {data:claimed,error:claimError}=await db.rpc("pf_claim_search_cache",{p_cache_key:cacheKey,p_owner_token:ownerToken,p_lease_seconds:120});
+      if(claimError)throw claimError;
+      if(!claimed){
+        let shared:any=null;
+        for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,1250));const c=await db.from("lead_search_cache").select("results,diagnostics,expires_at").eq("cache_key",cacheKey).gt("expires_at",new Date().toISOString()).maybeSingle();if(c.error)throw c.error;if(c.data){shared=c.data;break}}
+        if(!shared)return json({error:"An identical search is already running. Please retry shortly.",retryable:true},409);
+        rawCandidates.push(...(Array.isArray(shared.results)?shared.results:[]));cacheHit=true;plan=shared.diagnostics?.plan||plan;providerStatus=shared.diagnostics?.providers||providerStatus;
+      }else{
       const {data:dailyRows,error:dailyError}=await db.rpc("pf_reserve_daily_search",{p_user_id:user.id,p_daily_limit:100});
       if(dailyError)throw dailyError;
       if(!dailyRows?.[0]?.allowed)return json({error:"You have reached today's 100 fresh-search limit. Cached searches remain available."},429);
       plan=await pfV87Plan(niche,location,targetType,keywords,sources,deepSearch);
       await db.from("lead_searches").update({diagnostics:{phase:"Searching OpenStreetMap",plan,cache_hit:false}}).eq("id",search.id);
       osm=await pfV87Osm(location);
+      await db.from("lead_searches").update({diagnostics:{phase:"Searching selected public sources",plan,osm_count:(osm.results||[]).length,cache_hit:false}}).eq("id",search.id);
       for(const x of osm.results||[])rawCandidates.push({title:x.title,link:x.website||x.link,source_url:x.link,email:x.email,snippet:x.snippet,source:"openstreetmap",phone:x.phone,website:x.website,location:x.location,osm_id:x.osm_id});
       const queryList=plan.queries||[];
       const batches=await Promise.all(queryList.map(async item=>{try{return {...item,...await publicSearch(item.q),status:"working"}}catch(e){return {...item,results:[],provider:"public web",status:"failed",error:String(e?.message||e)}}}));
+      await db.from("lead_searches").update({diagnostics:{phase:"Qualifying candidates",plan,osm_count:(osm.results||[]).length,queries_made:queryList.length,source_counts:batches.map(b=>({source:b.source,count:(b.results||[]).length,status:b.status}))}}).eq("id",search.id);
       for(const batch of batches)for(const result of batch.results||[]){if(!result.link||pfV87Adult(result.link+" "+result.title+" "+result.snippet))continue;rawCandidates.push({title:result.title||result.link,link:result.link,snippet:result.snippet||"",source:sourceFor(result.link),query:batch.q,search_source:batch.source,search_provider:batch.provider})}
       if(deepSearch||rawCandidates.length<10){
         for(const provider of ["tavily","exa"]){
@@ -295,6 +306,8 @@ Deno.serve(async (req: Request) => {
       for(const batch of batches)for(const result of batch.results||[]){const u=safePublicUrl(result.link);if(!u||!directoryResult(result,u))continue;directoryPagesSkipped++;try{for(const biz of await extractDirectoryBusinesses(result)){if(!biz.title)continue;directoriesExpanded++;rawCandidates.push({title:biz.title,link:biz.link||biz.profile_url||null,profile_url:biz.profile_url||null,email:biz.email||null,snippet:biz.snippet||result.snippet||"",listing_url:biz.listing_url||result.link,source:biz.source||(biz.link?"website":"directory"),search_source:"directory_extracted",search_provider:batch.provider})}}catch(e){console.warn("Directory expansion skipped",String(e))}}
       const {error:cacheWriteError}=await db.from("lead_search_cache").upsert({cache_key:cacheKey,niche_norm:niche.toLowerCase(),city_norm:location.toLowerCase(),state_norm:"",country_norm:"",source:"combined_v87",results:rawCandidates.slice(0,180),diagnostics:{plan,providers:providerStatus,osm_count:(osm.results||[]).length},created_at:new Date().toISOString(),expires_at:new Date(Date.now()+14*86400000).toISOString()},{onConflict:"cache_key"});
       if(cacheWriteError)throw cacheWriteError;
+      await db.rpc("pf_release_search_cache",{p_cache_key:cacheKey,p_owner_token:ownerToken});
+      }
     }
     const byKey=new Map<string,any>();
     for(const result of rawCandidates){const url=result.link?safePublicUrl(result.link):null,source=result.source||"website";const page=source==="website"&&url?await inspectWebsite({link:url.toString(),title:result.title,snippet:result.snippet}):{emails:[],website:result.website||null,title:result.title,description:result.snippet};const email=[result.email,...page.emails].filter(Boolean).map(cleanEmail).find(Boolean)||null;const website=result.website|| (source==="website"&&url?page.website||url.origin:null);const businessName=String(page.title||result.title||"").trim().slice(0,240);const evidence=[businessName,result.snippet,result.link,result.location].filter(Boolean).join(" ");if(pfV87Adult(evidence)||pfV87Conflict(evidence,location))continue;const nt=niche.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2),hits=nt.filter(x=>evidence.toLowerCase().includes(x)).length;const score=Math.min(100,20+(nt.length?Math.round(50*hits/nt.length):0)+(keywords.filter(x=>evidence.toLowerCase().includes(x.toLowerCase())).length*5)+(String(result.location||location).toLowerCase().includes(location.toLowerCase())?15:0)+(website?7:0)+(email?8:0));if(score<(Number(input.minimum_score)||60))continue;const phone=result.phone||((String(evidence).match(/(?:\+?\d[\d\s().-]{7,}\d)/)||[])[0]||null);const item={user_id:user.id,search_id:search.id,source,source_url:result.source_url||result.link||result.profile_url||result.listing_url,business_name:businessName,email,website,industry:niche,location:result.location||location||null,description:String(page.description||result.snippet||"Public result.").slice(0,1200),email_status:email?"published":"unavailable",confidence:score/100,raw_result:{title:result.title,snippet:result.snippet,link:result.link,profile_url:result.profile_url||null,query:result.query,search_source:result.search_source,search_provider:result.search_provider,match_label:score>=75?"Qualified":"Possible match",score,evidence:{niche_hits:hits,niche_terms:nt.length,email_published:!!email,website_found:!!website},contact_info:{phone:phone?[phone]:[]},discovery_method:result.search_source==="directory_extracted"?"directory_page_expansion_and_business_site_crawl":"multi_source_public_search_and_business_site_crawl",listing_url:result.listing_url}};if(!item.business_name)continue;const key=websiteKey(item.website)||(email?"email:"+email:phone?"phone:"+String(phone).replace(/\D/g,""):"name:"+item.business_name.toLowerCase()+"|"+String(location||"").toLowerCase());if(!byKey.has(key))byKey.set(key,item)}
@@ -313,9 +326,9 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       saved = data||[];
     }
-    const diagnostics={phase:"Completed",plan,providers:providerStatus,osm_count:(osm.results||[]).length,cache_hit:!!cached,cache_ttl_days:14,monthly_budget_usd:budget,paid_overage_enabled:budget>0,source_counts:Object.fromEntries([...byKey.values()].reduce((m,x)=>{m.set(x.source,(m.get(x.source)||0)+1);return m},new Map())),duplicates_skipped:enriched.length-fresh.length,qualified_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,queries_made:plan.queries?.length||0};
+    const diagnostics={phase:"Completed",plan,providers:providerStatus,osm_count:(osm.results||[]).length,cache_hit:cacheHit,cache_ttl_days:14,monthly_budget_usd:budget,paid_overage_enabled:budget>0,source_counts:Object.fromEntries([...byKey.values()].reduce((m,x)=>{m.set(x.source,(m.get(x.source)||0)+1);return m},new Map())),duplicates_skipped:enriched.length-fresh.length,qualified_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,queries_made:plan.queries?.length||0};
     await db.from("lead_searches").update({status:"completed",results_count:saved.length,diagnostics}).eq("id",search.id);
-    return json({search_id:search.id,results:saved,total_found:enriched.length,saved_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,queries_made:diagnostics.queries_made,pages_read:0,cache_hit:!!cached,diagnostics,source_diagnostics:Object.entries(diagnostics.source_counts).map(([source,count])=>({source,lead_count:count,status:"working"})),widened:[],note:"Only public evidence is used. Contact details are never fabricated."});
+    return json({search_id:search.id,results:saved,total_found:enriched.length,saved_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,queries_made:diagnostics.queries_made,pages_read:0,cache_hit:cacheHit,diagnostics,source_diagnostics:Object.entries(diagnostics.source_counts).map(([source,count])=>({source,lead_count:count,status:"working"})),widened:[],note:"Only public evidence is used. Contact details are never fabricated."});
   } catch (error) {
     console.error("lead-finder error",error);
     return json({error:error instanceof Error?error.message:"Lead search failed."},500);
