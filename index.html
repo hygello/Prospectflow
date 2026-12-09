@@ -388,7 +388,7 @@ var pfSettingsPage='home';
 function pfSettingsSections(){
  var source=SettingsContentView(),out=[],start=source.indexOf('<section');
  if(start<0)return out;
- var re=/<\\/?section\\b[^>]*>/gi,m,depth=0,sectionStart=-1;
+ var re=/<\/?section\b[^>]*>/gi,m,depth=0,sectionStart=-1;
  re.lastIndex=start;
  while((m=re.exec(source))){
   if(/^<section/i.test(m[0])){if(depth===0)sectionStart=m.index;depth++;}
