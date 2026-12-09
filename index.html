@@ -850,7 +850,7 @@ document.addEventListener('click',function(e){
   else if(a==='sequence-ack'){pfResumeSequence(v,true).catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='sequence-add'){pfCreateSequenceStep().catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='sequence-delete'){pfDeleteSequenceStep(v).catch(function(e){pfErrorToast(e,'ui_action');})}
-  else if(a==='meeting-create'){pfCreateMeetingLink().catch(function(e){pfErrorToast(e,'create_meeting_link');})}
+  else if(a==='meeting-create'){pfOpenMeetingDialog()}else if(a==='meeting-create-submit'){pfCreateMeetingLink().catch(function(e){pfErrorToast(e,'create_meeting_link');})}else if(a==='meeting-copy-select'){var cpy=document.getElementById('pfMeetingCopyValue');if(cpy){cpy.focus();cpy.select();}}
   else if(a==='meeting-toggle'){pfToggleMeetingLink(v,el.dataset.enabled==='1').catch(function(e){pfErrorToast(e,'toggle_meeting_link');})}
   else if(a==='meeting-copy'){pfCopyMeetingLink(v)}
   else if(a==='crm-create'){pfCreateCrmWebhook()}else if(a==='crm-create-submit'){pfSubmitCrmWebhook().catch(function(e){pfErrorToast(e,'crm_webhook');})}else if(a==='crm-delete-confirm'){pfConfirmDeleteCrmWebhook(v).catch(function(e){pfErrorToast(e,'crm_webhook');})}
