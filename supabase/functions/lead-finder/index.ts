@@ -144,7 +144,7 @@ async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
         content=candidateText;provider="gemini";diag.gemini_selected_model=model;break;
       }catch(modelError){
         lastGeminiError=String((modelError as any)?.message||modelError);
-        if(!/404|408|429|5\\d\\d|UNAVAILABLE|RESOURCE_EXHAUSTED|temporarily unavailable|high demand|timed out|timeout|network|fetch failed|connection reset|aborted|no longer available|not found|not supported/i.test(lastGeminiError))throw modelError;
+        if(!/404|408|429|5\d\d|UNAVAILABLE|RESOURCE_EXHAUSTED|temporarily unavailable|high demand|timed out|timeout|network|fetch failed|connection reset|aborted|no longer available|not found|not supported/i.test(lastGeminiError))throw modelError;
       }
     }
     diag.gemini_model_attempts=attempts;
