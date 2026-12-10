@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.120.0";
 import PostalMime from "npm:postal-mime@2.7.6";
-const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
+const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-pf-cron-secret","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const out=(s:number,d:unknown)=>new Response(JSON.stringify(d),{status:s,headers:cors});
 const te=new TextEncoder(),td=new TextDecoder();
 async function crypt(v:string,root:string,mode:"encrypt"|"decrypt"){
@@ -51,12 +51,23 @@ Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return out(405,{error:"Method not allowed"});
  const root=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!;
  if(!root)return out(500,{error:"Mailbox sync is not configured."});
- const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,""),auth=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}}}),{data:u,error:ue}=await auth.auth.getUser(token);
- if(ue||!u.user)return out(401,{error:"Please sign in again."});
- const uid=u.user.id,db=createClient(url,root,{auth:{persistSession:false,autoRefreshToken:false}});
+ const db=createClient(url,root,{auth:{persistSession:false,autoRefreshToken:false}});
+ let b:any={};try{b=await req.json()}catch{return out(400,{error:"Invalid request body."})}
+ const internal=b.internal_scheduler===true&&!!b.internal_user_id&&!!req.headers.get("x-pf-cron-secret");
+ let uid="";
+ if(internal){
+  if(b.action!=="sync")return out(403,{error:"Internal access is limited to mailbox sync."});
+  const candidate=req.headers.get("x-pf-cron-secret")||"",{data:valid,error:secretError}=await db.rpc("pf_validate_scheduler_secret",{p_candidate:candidate});
+  if(secretError||!valid)return out(401,{error:"Invalid scheduler credentials."});
+  uid=String(b.internal_user_id);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uid))return out(400,{error:"Invalid internal mailbox owner."});
+ }else{
+  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,""),auth=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}}}),{data:u,error:ue}=await auth.auth.getUser(token);
+  if(ue||!u.user)return out(401,{error:"Please sign in again."});
+  uid=u.user.id;
+ }
  let connectionId="";
  try{
-  const b=await req.json();
    const isRedecode=b.action==="redecode";
    const {data:rateAllowed,error:rateError}=await db.rpc("pf_take_user_rate_slot",{p_user_id:uid,p_action:isRedecode?"inbox_redecode":"inbox_sync",p_limit:isRedecode?10:1,p_window_seconds:isRedecode?60:15});
    if(rateError)throw rateError;
@@ -197,6 +208,7 @@ Deno.serve(async(req:Request)=>{
    const isBounce=/delivery status notification|undeliverable|delivery failed|returned mail|failure notice|mail delivery subsystem|could not be delivered|permanent delivery failure/i.test(feedbackText)||/^(?:mailer-daemon|postmaster)@/i.test(emails(m.from_email)[0]||"");
    if(isComplaint||isBounce){
     const targets=[...new Set(emails(feedbackText).filter((x:string)=>!own.has(x)))];
+    if(targets.length){for(const target of targets){const {error:suppressionError}=await db.from("email_suppressions").upsert({user_id:uid,email:target,reason:isComplaint?"complaint":"bounce"},{onConflict:"user_id,email"});if(suppressionError)throw suppressionError;}}
     const matchedEvents=(bounceEventsResult.data||[]).filter((e:any)=>e.status==="sent"&&targets.includes(String(e.recipient_email||"").toLowerCase()));
     const affected=new Set<string>();
     for(const ev of matchedEvents){
