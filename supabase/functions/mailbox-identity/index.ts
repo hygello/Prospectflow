@@ -10,7 +10,7 @@ const byteLength=(s:string)=>new TextEncoder().encode(s).length;
 function decodeBase64(s:string){const raw=atob(s);return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 function inspectWebp(bytes:Uint8Array){
  const riffSize=bytes[4]|(bytes[5]<<8)|(bytes[6]<<16)|(bytes[7]<<24),chunkSize=bytes[16]|(bytes[17]<<8)|(bytes[18]<<16)|(bytes[19]<<24);
- if(bytes.length<30||riffSize+8!==bytes.length||chunkSize+20!==bytes.length||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WEBP"||String.fromCharCode(...bytes.slice(12,16))!=="VP8 ")throw Error("Only genuine, static WebP images are accepted. Re-save the picture as WebP and try again.");
+ if(bytes.length<30||riffSize+8!==bytes.length||chunkSize+20+(chunkSize&1)!==bytes.length||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WEBP"||String.fromCharCode(...bytes.slice(12,16))!=="VP8 ")throw Error("Only genuine, static WebP images are accepted. Re-save the picture as WebP and try again.");
  if(bytes[23]!==0x9d||bytes[24]!==0x01||bytes[25]!==0x2a)throw Error("The image is malformed or uses an unsupported WebP variant.");
  const width=(bytes[26]|((bytes[27]&0x3f)<<8)),height=(bytes[28]|((bytes[29]&0x3f)<<8));
  if(!width||!height||width>1024||height>1024||width*height>1048576)throw Error("Images must be no larger than 1024 × 1024 pixels.");
