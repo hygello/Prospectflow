@@ -52,3 +52,48 @@ create trigger mailbox_identity_image_cap
 before insert or update of images, user_id
 on public.mailbox_identities
 for each row execute function private.enforce_mailbox_identity_image_cap();
+
+-- Server-only sliding-window throttle for image processing requests.
+create table if not exists public.mailbox_identity_rate_limits (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  window_started_at timestamptz not null default now(),
+  request_count integer not null default 0 check (request_count >= 0)
+);
+alter table public.mailbox_identity_rate_limits enable row level security;
+revoke all on public.mailbox_identity_rate_limits from anon, authenticated;
+grant all on public.mailbox_identity_rate_limits to service_role;
+
+create or replace function public.consume_mailbox_identity_rate_limit(
+  p_user_id uuid,
+  p_max integer default 8,
+  p_window_seconds integer default 60
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $$
+declare
+  current_count integer;
+begin
+  insert into public.mailbox_identity_rate_limits(user_id, window_started_at, request_count)
+  values (p_user_id, now(), 1)
+  on conflict (user_id) do update
+    set request_count = case
+      when public.mailbox_identity_rate_limits.window_started_at
+           <= now() - make_interval(secs => greatest(1, p_window_seconds))
+      then 1
+      else public.mailbox_identity_rate_limits.request_count + 1
+    end,
+    window_started_at = case
+      when public.mailbox_identity_rate_limits.window_started_at
+           <= now() - make_interval(secs => greatest(1, p_window_seconds))
+      then now()
+      else public.mailbox_identity_rate_limits.window_started_at
+    end
+  returning request_count into current_count;
+  return current_count <= greatest(1, p_max);
+end;
+$$;
+revoke all on function public.consume_mailbox_identity_rate_limit(uuid, integer, integer) from public, anon, authenticated;
+grant execute on function public.consume_mailbox_identity_rate_limit(uuid, integer, integer) to service_role;
