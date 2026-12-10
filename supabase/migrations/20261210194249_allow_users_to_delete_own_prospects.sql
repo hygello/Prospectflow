@@ -1,0 +1,1 @@
+create policy prospects_delete_own on public.prospects for delete to authenticated using ((select auth.uid()) = user_id);
