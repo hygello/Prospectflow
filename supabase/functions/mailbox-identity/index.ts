@@ -12,14 +12,14 @@ function inspectWebp(bytes:Uint8Array){
  const u32=(o:number)=>bytes[o]|(bytes[o+1]<<8)|(bytes[o+2]<<16)|(bytes[o+3]<<24);
  const tag=(o:number)=>String.fromCharCode(...bytes.slice(o,o+4));
  if(bytes.length<30||tag(0)!=="RIFF"||tag(8)!=="WEBP"||u32(4)+8!==bytes.length)throw Error("Only genuine WebP images are accepted.");
- let offset=12,width=0,height=0,extended=false,frame=false,alpha=false;
+ let offset=12,width=0,height=0,extended=false,frame=false,alpha=false,alphaFlag=false;
  while(offset+8<=bytes.length){
   const kind=tag(offset),size=u32(offset+4),start=offset+8,end=start+size;
   if(size<0||end>bytes.length)throw Error("The image is malformed.");
   if(offset===12&&kind==="VP8X"){
    if(size!==10)throw Error("The image is malformed.");
    const flags=bytes[start];
-   if(flags&0x2e)throw Error("Images containing embedded metadata or animation are not accepted.");
+   if(flags&0x2e)throw Error("Images containing embedded metadata or animation are not accepted.");alphaFlag=!!(flags&0x10);
    width=1+bytes[start+4]+(bytes[start+5]<<8)+(bytes[start+6]<<16);
    height=1+bytes[start+7]+(bytes[start+8]<<8)+(bytes[start+9]<<16);
    extended=true;
@@ -32,7 +32,7 @@ function inspectWebp(bytes:Uint8Array){
   }else throw Error("Unsupported image chunks, metadata or animation were detected.");
   offset=end+(size&1);
  }
- if(offset!==bytes.length||!frame||!width||!height||width>1024||height>1024||width*height>1048576)throw Error("Images must be static and no larger than 1024 × 1024 pixels.");
+ if(offset!==bytes.length||!frame||alphaFlag!==alpha||!width||!height||width>1024||height>1024||width*height>1048576)throw Error("Images must be static and no larger than 1024 × 1024 pixels.");
 }
 function normalizeImage(bytes:Uint8Array){
  inspectWebp(bytes);
