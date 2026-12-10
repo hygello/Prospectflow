@@ -125,6 +125,49 @@ Deno.serve(async (req: Request) => {
       .select("id,user_id,subscription_id,amount_minor,currency,tx_ref,provider_transaction_id,status")
       .eq("tx_ref", txRef).maybeSingle();
     if (!tx) {
+      // Credit bundles share the existing Flutterwave webhook endpoint with subscriptions.
+      const { data: creditPurchase } = await admin.from("lead_search_credit_purchases")
+        .select("id,user_id,credits,amount_minor,currency,tx_ref,status")
+        .eq("tx_ref", txRef).maybeSingle();
+      if (creditPurchase) {
+        if (creditPurchase.status === "successful") return json({ received: true, verified: true, duplicate: true });
+        const verified = await verifyByReference(secretKey, txRef, data?.id ? String(data.id) : null);
+        const payment = verified.data;
+        const paidMinor = Number(payment?.amount) * 100;
+        const expectedMinor = Number(creditPurchase.amount_minor);
+        const valid = verified.ok && payment?.status === "successful" &&
+          String(payment?.tx_ref ?? "") === txRef &&
+          String(payment?.currency ?? "").toUpperCase() === "NGN" &&
+          Number.isFinite(paidMinor) && Math.round(paidMinor) === expectedMinor &&
+          Math.abs(paidMinor - expectedMinor) < 0.00001;
+        if (valid) {
+          const { error: grantError } = await admin.rpc("pf_grant_lead_search_credits", {
+            p_purchase_id: creditPurchase.id,
+            p_provider_transaction_id: String(payment?.id ?? data?.id ?? ""),
+          });
+          if (grantError) console.error("Flutterwave webhook credit grant failed", grantError);
+          await admin.schema("private").from("flutterwave_webhook_events").insert({
+            event_id: event?.id ? String(event.id) : null, tx_ref: txRef,
+            event_type: event?.event ?? null, signature_valid: true, payload: event,
+            processed_at: new Date().toISOString(),
+            processing_error: grantError ? "Verified payment; credit grant needs retry" : null,
+          });
+          return json({ received: true, verified: !grantError });
+        }
+        if (payment?.status === "failed" || payment?.status === "cancelled") {
+          await admin.from("lead_search_credit_purchases").update({
+            status: "failed",
+            provider_transaction_id: String(payment?.id ?? data?.id ?? "") || null,
+          }).eq("id", creditPurchase.id).eq("status", "pending");
+        }
+        await admin.schema("private").from("flutterwave_webhook_events").insert({
+          event_id: event?.id ? String(event.id) : null, tx_ref: txRef,
+          event_type: event?.event ?? null, signature_valid: true, payload: event,
+          processed_at: new Date().toISOString(),
+          processing_error: "Credit payment is not yet verified",
+        });
+        return json({ received: true, verified: false });
+      }
       await admin.schema("private").from("flutterwave_webhook_events").insert({
         event_id: event?.id ? String(event.id) : null, tx_ref: txRef,
         event_type: event?.event ?? null, signature_valid: true, payload: event,
