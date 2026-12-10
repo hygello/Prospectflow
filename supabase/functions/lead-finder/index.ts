@@ -121,7 +121,7 @@ async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
     const available=(listData.models||[]).filter((m:any)=>Array.isArray(m.supportedGenerationMethods)&&m.supportedGenerationMethods.includes("generateContent")).map((m:any)=>String(m.name||"").replace(/^models\//,""));
     const flash=available.filter((name:string)=>/flash/i.test(name)&&!/audio|image|embedding/i.test(name));
     diag.gemini_available_flash_models=flash.slice(0,20);
-    const preferred=["gemini-3.5-flash-lite","gemini-3.5-flash","gemini-3.8-flash","gemini-3.1-flash-lite","gemini-flash-latest","gemini-2.5-flash-lite","gemini-2.5-flash"];
+    const preferred=["gemini-3.5-flash-lite","gemini-2.5-flash-lite","gemini-3.1-flash-lite","gemini-flash-lite-latest","gemini-3.5-flash","gemini-2.5-flash"];
     const candidates=[...preferred.filter(name=>flash.includes(name)),...flash.filter((name:string)=>!preferred.includes(name))];
     if(!candidates.length)throw new Error("Gemini key authenticated, but Google returned no Flash model with generateContent support. Available models: "+available.slice(0,12).join(", "));
     const attempts:any[]=[];let lastGeminiError="";
@@ -136,7 +136,7 @@ async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
           lastGeminiError=data.error?.message||("Gemini generateContent HTTP "+response.status);
           diag.gemini_google_error_status=data.error?.status||null;
           diag.gemini_google_error_message=lastGeminiError;
-          if(response.status===404||/no longer available|not found|not supported/i.test(lastGeminiError))continue;
+          if(response.status===404||response.status===408||response.status===429||response.status>=500||data.error?.status==="UNAVAILABLE"||data.error?.status==="RESOURCE_EXHAUSTED"||/no longer available|not found|not supported|temporarily unavailable|high demand/i.test(lastGeminiError))continue;
           throw new Error(lastGeminiError);
         }
         const candidateText=data.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join("")||"";
@@ -144,7 +144,7 @@ async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
         content=candidateText;provider="gemini";diag.gemini_selected_model=model;break;
       }catch(modelError){
         lastGeminiError=String((modelError as any)?.message||modelError);
-        if(!/404|no longer available|not found|not supported/i.test(lastGeminiError))throw modelError;
+        if(!/404|408|429|5\d\d|UNAVAILABLE|RESOURCE_EXHAUSTED|temporarily unavailable|high demand|timed out|timeout|network|fetch failed|connection reset|aborted|no longer available|not found|not supported/i.test(lastGeminiError))throw modelError;
       }
     }
     diag.gemini_model_attempts=attempts;
