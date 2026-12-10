@@ -361,6 +361,7 @@ Deno.serve(async (req: Request) => {
   let activeSearchId:string|null=null;
   let trialUserId:string|null=null;
   let trialSearchClaimed=false;
+  let reservedCreditTransactionId:string|null=null;
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -445,19 +446,29 @@ Deno.serve(async (req: Request) => {
     const sources = Array.isArray(input.sources) ? input.sources.filter((x:string)=>allowedSources.includes(x)) : allowedSources;
     const deepSearch = !!input.deep_search;
     if (niche.length<2) return json({error:"Enter a niche with at least 2 characters."},400);
+    let monthlyUsage:any=null;
     if(!hasActiveSubscription){
       const {data:claimed,error:claimError}=await db.rpc("pf_claim_lead_finder_trial",{p_user_id:user.id});
       if(claimError)throw claimError;
-      if(!claimed)return json({error:"Your free trial search has already been used. Choose a PlikoFlow subscription to continue.",code:"SUBSCRIPTION_REQUIRED",trial_used:true},403);
-      trialSearchClaimed=true;trialUserId=user.id;
+      if(claimed){
+        trialSearchClaimed=true;trialUserId=user.id;
+        const {data:wallet}=await db.from("lead_search_credit_wallets").select("balance").eq("user_id",user.id).maybeSingle();
+        monthlyUsage={allowed:true,used:1,month_start:null,credit_balance:Number(wallet?.balance||0),credit_used:false,credit_transaction_id:null};
+      }
     }
-    const {data:monthlyReservation,error:monthlyReservationError}=hasActiveSubscription?await db.rpc("pf_reserve_monthly_lead_search",{p_user_id:user.id,p_limit:30}):{data:[{allowed:true,used:1,month_start:null}],error:null};
-    if(monthlyReservationError)throw monthlyReservationError;
-    const monthlyUsage=Array.isArray(monthlyReservation)?monthlyReservation[0]:monthlyReservation;
+    if(!monthlyUsage){
+      const {data:reservation,error:reservationError}=await db.rpc("pf_reserve_monthly_lead_search_with_credits",{p_user_id:user.id,p_limit:hasActiveSubscription?30:0});
+      if(reservationError)throw reservationError;
+      monthlyUsage=Array.isArray(reservation)?reservation[0]:reservation;
+    }
     if(!monthlyUsage?.allowed){
-      return json({error:"You have used all 30 Lead Finder searches for this month. Your allowance resets on the 1st of next month.",monthly_search_limit:30,monthly_searches_used:Number(monthlyUsage?.used||30),monthly_searches_remaining:0,month_start:monthlyUsage?.month_start||null},429);
+      if(!hasActiveSubscription){
+        return json({error:"Your free trial search has already been used and you have no extra credits. Choose a subscription or buy a credit bundle to continue.",code:"SUBSCRIPTION_REQUIRED",trial_used:true},403);
+      }
+      return json({error:"You have used your 30 included searches and have no extra credits remaining. Buy a credit bundle to continue.",code:"SEARCH_LIMIT_REACHED",monthly_search_limit:30,monthly_searches_used:Number(monthlyUsage?.used||30),monthly_searches_remaining:0,credit_balance:Number(monthlyUsage?.credit_balance||0)},429);
     }
-    const monthlySearchUsage={limit:hasActiveSubscription?30:1,used:Number(monthlyUsage.used||1),remaining:hasActiveSubscription?Math.max(0,30-Number(monthlyUsage.used||1)):0,month_start:monthlyUsage.month_start};
+    reservedCreditTransactionId=monthlyUsage.credit_used?String(monthlyUsage.credit_transaction_id||"")||null:null;
+    const monthlySearchUsage={limit:hasActiveSubscription?30:(trialSearchClaimed?1:0),used:Number(monthlyUsage.used??0),remaining:hasActiveSubscription?Math.max(0,30-Number(monthlyUsage.used??0)):0,month_start:monthlyUsage.month_start,credit_balance:Number(monthlyUsage.credit_balance||0),credit_used:!!monthlyUsage.credit_used};
     const {data:search,error:searchInsertError} = await db.from("lead_searches").insert({
       user_id:user.id,niche,location:location||null,target_type:targetType,keywords,sources,status:"running"
     }).select("id").single();
@@ -596,6 +607,7 @@ Deno.serve(async (req: Request) => {
     if(trialSearchClaimed){const {error:trialCompleteError}=await db.rpc("pf_complete_lead_finder_trial",{p_user_id:user.id});if(trialCompleteError)throw trialCompleteError;}
     return json({search_id:search.id,results:saved.map((lead:any)=>({...lead,phone:(lead.raw_result?.contact_info?.phone||[])[0]||null,raw_result:undefined})),total_found:enriched.length,saved_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,queries_made:diagnostics.queries_made,pages_read:pagesRead,cache_hit:cacheHit,monthly_search_usage:monthlySearchUsage,diagnostics,source_diagnostics:Object.entries(diagnostics.source_counts).map(([source,count])=>({source,lead_count:count,status:"working"})),widened:[],note:"Only public evidence is used. Contact details are never fabricated."});
   } catch (error) {
+    if(reservedCreditTransactionId){try{const cleanup=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});const {error:refundError}=await cleanup.rpc("pf_refund_lead_search_credit",{p_transaction_id:reservedCreditTransactionId,p_reason:"Lead Finder search failed before completion"});if(refundError)console.error("Lead Finder credit refund failed",refundError);}catch(refundError){console.error("Lead Finder credit refund failed",refundError)}}
     if(trialSearchClaimed&&trialUserId){try{const cleanup=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});await cleanup.rpc("pf_release_lead_finder_trial",{p_user_id:trialUserId});}catch(_){}}
     console.error("lead-finder error",error);
     if(activeSearchId){
