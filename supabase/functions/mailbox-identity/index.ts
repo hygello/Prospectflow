@@ -1,31 +1,55 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.120.0";
-const URL=Deno.env.get("SUPABASE_URL")!,ANON=Deno.env.get("SUPABASE_ANON_KEY")!,ROOT=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+import {ImageMagick,initializeImageMagick,MagickFormat} from "npm:@imagemagick/magick-wasm@0.0.46";
+const wasmBytes=await Deno.readFile(new URL("magick.wasm",import.meta.resolve("npm:@imagemagick/magick-wasm@0.0.46")));
+await initializeImageMagick(wasmBytes);
+const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!,ANON=Deno.env.get("SUPABASE_ANON_KEY")!,ROOT=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const out=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 const byteLength=(s:string)=>new TextEncoder().encode(s).length;
-function validateImages(value:unknown){
- if(!Array.isArray(value)||value.length>3)throw Error("You can upload a maximum of three images.");
- return value.map((item:any)=>{
-  const data=String(item?.data_url||"");
-  const m=data.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/);
-  if(!m)throw Error("Use a PNG, JPEG, WebP or GIF image.");
-  const raw=atob(m[2]);
-  if(raw.length>5120)throw Error("Every image must be 5 KB or smaller after compression.");
-  return {name:String(item.name||"Image").slice(0,80),type:m[1],data_url:data};
+function decodeBase64(s:string){const raw=atob(s);return Uint8Array.from(raw,c=>c.charCodeAt(0))}
+function inspectWebp(bytes:Uint8Array){
+ if(bytes.length<30||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WEBP"||String.fromCharCode(...bytes.slice(12,16))!=="VP8 ")throw Error("Only genuine, static WebP images are accepted. Re-save the picture as WebP and try again.");
+ if(bytes[23]!==0x9d||bytes[24]!==0x01||bytes[25]!==0x2a)throw Error("The image is malformed or uses an unsupported WebP variant.");
+ const width=(bytes[26]|((bytes[27]&0x3f)<<8)),height=(bytes[28]|((bytes[29]&0x3f)<<8));
+ if(!width||!height||width>1024||height>1024||width*height>1048576)throw Error("Images must be no larger than 1024 × 1024 pixels.");
+}
+function normalizeImage(bytes:Uint8Array){
+ inspectWebp(bytes);
+ return ImageMagick.read(bytes,(img)=>{
+  if(img.width<1||img.height<1||img.width>1024||img.height>1024||img.width*img.height>1048576)throw Error("Image dimensions exceed the safe processing limit.");
+  img.strip();img.resize(128,128);
+  let result=new Uint8Array();
+  for(const quality of [65,50,35,20,10]){img.quality=quality;result=img.write(MagickFormat.WebP,data=>data);if(result.length<=5120)break;}
+  if(!result.length||result.length>5120)throw Error("This image cannot be safely compressed below 5 KB.");
+  return result;
  });
+}
+async function validateImages(value:unknown){
+ if(!Array.isArray(value)||value.length>3)throw Error("You can upload a maximum of three images.");
+ let total=0;const normalized=[];
+ for(const item of value){
+  const data=String(item?.data_url||""),m=data.match(/^data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})$/);
+  if(!m)throw Error("Only static WebP images are accepted. Unsupported or disguised files are rejected.");
+  const raw=atob(m[1]),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));total+=bytes.length;
+  if(bytes.length>65536||total>196608)throw Error("Image upload exceeds the safe request size.");
+  const safe=await normalizeImage(bytes);let binary="";
+  for(let i=0;i<safe.length;i++)binary+=String.fromCharCode(safe[i]);
+  normalized.push({name:String(item.name||"Image").replace(/[\\/\\\\\u0000-\u001f]/g,"").slice(0,80),type:"image/webp",data_url:"data:image/webp;base64,"+btoa(binary)});
+ }
+ return normalized;
 }
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return out({error:"Method not allowed."},405);
  const authHeader=req.headers.get("Authorization")||"",token=authHeader.replace(/^Bearer\s+/i,"");
  if(!token)return out({error:"Please sign in again."},401);
- const auth=createClient(URL,ANON,{global:{headers:{Authorization:authHeader}},auth:{persistSession:false,autoRefreshToken:false}});
+ const auth=createClient(SUPABASE_URL,ANON,{global:{headers:{Authorization:authHeader}},auth:{persistSession:false,autoRefreshToken:false}});
  const {data:{user},error:ue}=await auth.auth.getUser(token);
  if(ue||!user)return out({error:"Please sign in again."},401);
- const db=createClient(URL,ROOT,{auth:{persistSession:false,autoRefreshToken:false}});
+ const db=createClient(SUPABASE_URL,ROOT,{auth:{persistSession:false,autoRefreshToken:false}});
  try{
-  const b=await req.json(),action=String(b.action||"");
+  const declaredLength=Number(req.headers.get("content-length")||0);if(declaredLength>262144)return out({error:"Image request is too large."},413);const b=await req.json(),action=String(b.action||"");
   if(action==="list"){
    const {data:connections,error:ce}=await db.from("email_connections").select("id,provider,account_email,display_name,status").eq("user_id",user.id).eq("status","connected").in("provider",["gmail","outlook","custom_imap_smtp","resend","brevo"]).order("created_at",{ascending:false});
    if(ce)throw ce;
@@ -37,7 +61,7 @@ Deno.serve(async(req:Request)=>{
    const connectionId=String(b.connection_id||"");
    const {data:connection,error:ce}=await db.from("email_connections").select("id").eq("id",connectionId).eq("user_id",user.id).eq("status","connected").maybeSingle();
    if(ce)throw ce;if(!connection)return out({error:"Choose a connected mailbox first."},404);
-   const images=validateImages(b.images);
+   const images=await validateImages(b.images);
    const {data:existing,error:ee}=await db.from("mailbox_identities").select("id,images").eq("user_id",user.id).neq("connection_id",connectionId);
    if(ee)throw ee;
    const otherCount=(existing||[]).reduce((n:any,x:any)=>n+(Array.isArray(x.images)?x.images.length:0),0);
