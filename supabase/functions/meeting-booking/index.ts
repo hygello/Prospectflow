@@ -40,7 +40,7 @@ function slotsFor(link:any,date:string,bookings:any[]){
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  const url=new URL(req.url),slug=url.searchParams.get("slug")||"";
- if(!slug)return json({error:"Booking link not found."},404);
+ if(!/^[a-z0-9-]{3,80}-[a-f0-9]{32}$/i.test(slug))return json({error:"Booking link not found."},404);
  const supabase=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
  const {data:link,error}=await supabase.from("meeting_booking_links").select("*").eq("slug",slug).eq("enabled",true).maybeSingle();
  if(error||!link)return json({error:"This booking link is unavailable."},404);
