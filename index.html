@@ -1113,7 +1113,9 @@ pfDb.auth.onAuthStateChange(function(event,session){
 });
 (async function(){
  try{
-  var auth=await pfDb.auth.getSession();
+  // Supabase may stall while acquiring its persisted-session lock (especially on mobile browsers with stale tabs). Bound this wait so the initial boot screen can never remain forever.
+  var auth=await Promise.race([pfDb.auth.getSession(),new Promise(function(_,reject){setTimeout(function(){reject(new Error('Session restore timed out. Please retry sign-in.'));},8000);})]);
+  if(auth.error)throw auth.error;
   pfSession=auth.data&&auth.data.session||null;pfAccount=pfSession&&pfSession.user||null;
   if(pfSession){
    var hasCachedDashboard=pfRestoreDashboardCache(pfSession.user.id);
