@@ -1,6 +1,6 @@
 {
-  "name": "ClickorFlow",
-  "short_name": "ClickorFlow",
+  "name": "Pliko Flow",
+  "short_name": "Pliko",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#09090b",
