@@ -1,8 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
+const APP_ORIGIN=(Deno.env.get("APP_ORIGIN")||"").replace(/\/+$/,"");
 const cors = {
-  "Access-Control-Allow-Origin": "https://prospectflow-solutions.onrender.com",
+  "Access-Control-Allow-Origin": APP_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, verif-hash",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -111,7 +112,7 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const secretKey = Deno.env.get("FLW_SECRET_KEY");
   const secretHash = Deno.env.get("FLW_SECRET_HASH");
-  const redirectUrl = "https://prospectflow-solutions.onrender.com/billing-return.html";
+  const redirectUrl = APP_ORIGIN + "/billing-return.html";
 
   if (!supabaseUrl || !serviceKey || !anonKey) return json({ error: "Server configuration incomplete" }, 500);
   if (!secretKey) return json({ error: "Flutterwave secret key is missing. Configure FLW_SECRET_KEY in Supabase Function Secrets." }, 503);

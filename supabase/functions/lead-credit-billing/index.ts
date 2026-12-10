@@ -1,8 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
+const APP_ORIGIN=(Deno.env.get("APP_ORIGIN")||"").replace(/\/+$/,"");
 const cors={
- "Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com",
+ "Access-Control-Allow-Origin":APP_ORIGIN,
  "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, verif-hash",
  "Access-Control-Allow-Methods":"POST, OPTIONS",
  "Vary":"Origin"
@@ -85,7 +86,7 @@ Deno.serve(async(req:Request)=>{
   }).select("id,credits,amount_minor,tx_ref").single();
   if(insertError||!purchase){console.error("Credit purchase record failed",insertError);return json({error:"Could not prepare your credit purchase. Please try again."},500);}
   try{
-   const payload={tx_ref:txRef,amount:amountMinor/100,currency:"NGN",redirect_url:"https://prospectflow-solutions.onrender.com/billing-return.html?type=credits",customer:{email:user.email},customizations:{title:"Pliko Flow Lead Finder credits",description:credits+" additional Lead Finder searches"}};
+   const payload={tx_ref:txRef,amount:amountMinor/100,currency:"NGN",redirect_url:APP_ORIGIN+"/billing-return.html?type=credits",customer:{email:user.email},customizations:{title:"Pliko Flow Lead Finder credits",description:credits+" additional Lead Finder searches"}};
    const response=await fetch("https://api.flutterwave.com/v3/payments",{method:"POST",headers:{Authorization:"Bearer "+secretKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
    const result=await response.json().catch(()=>({})),checkout=result?.data?.link;
    if(!response.ok||result?.status!=="success"||!checkout)throw new Error("Flutterwave checkout could not be created.");
