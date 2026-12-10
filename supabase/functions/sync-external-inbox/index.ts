@@ -4,12 +4,7 @@ import PostalMime from "npm:postal-mime@2.7.6";
 const APP_ORIGIN=(Deno.env.get("APP_ORIGIN")||"").replace(/\/+$/,"");const cors={"Access-Control-Allow-Origin":APP_ORIGIN,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-pf-cron-secret","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const out=(s:number,d:unknown)=>new Response(JSON.stringify(d),{status:s,headers:cors});
 const te=new TextEncoder(),td=new TextDecoder();
-async function crypt(v:string,root:string,mode:"encrypt"|"decrypt"){
- const h=await crypto.subtle.digest("SHA-256",te.encode("prospectflow-email-vault-v1:"+root));
- const k=await crypto.subtle.importKey("raw",h,"AES-GCM",false,[mode]);
- if(mode==="encrypt"){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,te.encode(v)),b=new Uint8Array(12+ct.byteLength);b.set(iv);b.set(new Uint8Array(ct),12);return btoa(String.fromCharCode(...b))}
- const b=Uint8Array.from(atob(v),c=>c.charCodeAt(0));return td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},k,b.slice(12)));
-}
+async function crypt(v:string,key:string,mode:"encrypt"|"decrypt",legacyKey?:string){const run=async(secret:string,action:"encrypt"|"decrypt")=>{const h=await crypto.subtle.digest("SHA-256",te.encode("prospectflow-email-vault-v1:"+secret)),k=await crypto.subtle.importKey("raw",h,"AES-GCM",false,[action]);if(action==="encrypt"){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,te.encode(v)),bytes=new Uint8Array(12+ct.byteLength);bytes.set(iv);bytes.set(new Uint8Array(ct),12);return btoa(String.fromCharCode(...bytes));}const bytes=Uint8Array.from(atob(v),c=>c.charCodeAt(0));return td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.slice(0,12)},k,bytes.slice(12)));};if(mode==="encrypt")return await run(key,"encrypt");const keys=[key,legacyKey].filter((x,i,a)=>!!x&&a.indexOf(x)===i);let last:unknown;for(const candidate of keys){try{return await run(candidate,"decrypt")}catch(e){last=e}}throw last||new Error("Mailbox credentials could not be decrypted.");}
 function emails(value:string){return [...String(value||"").matchAll(/[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)].map(x=>x[0].toLowerCase())}
 function normId(v:string){return String(v||"").trim().replace(/^<|>$/g,"").toLowerCase()}
 function hval(headers:any[],name:string){return String(headers?.find(x=>String(x.name||"").toLowerCase()===name.toLowerCase())?.value||"").trim()}
@@ -49,7 +44,7 @@ async function analyzeReply(text:string,contactName:string){
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return out(405,{error:"Method not allowed"});
- const root=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!;
+ const root=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),vaultKey=Deno.env.get("EMAIL_VAULT_KEY")||root||"",url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!;
  if(!root)return out(500,{error:"Mailbox sync is not configured."});
  const db=createClient(url,root,{auth:{persistSession:false,autoRefreshToken:false}});
  let b:any={};try{b=await req.json()}catch{return out(400,{error:"Invalid request body."})}
@@ -98,7 +93,7 @@ Deno.serve(async(req:Request)=>{
   if(!["gmail","outlook"].includes(conn.provider))return out(400,{error:"Choose a Gmail or Outlook mailbox."});
   const {data:secretCipher,error:se}=await db.rpc("read_email_provider_secret",{p_connection_id:connectionId,p_user_id:uid});
   if(se||!secretCipher)throw Error("Mailbox authorization has expired. Reconnect it.");
-  let tokens=JSON.parse(await crypt(secretCipher,root,"decrypt"));
+  let tokens=JSON.parse(await crypt(secretCipher,vaultKey,"decrypt",root));
   let gmailFetch:(url:string,init?:RequestInit)=>Promise<Response>=async()=>new Response(null,{status:500});
   const refreshGmail=async()=>{
    if(!tokens.refresh_token){await db.from("email_connections").update({status:"needs_reauth",last_error:"Gmail authorization needs reconnecting."}).eq("id",connectionId).eq("user_id",uid);throw Object.assign(new Error("Gmail needs reconnecting. Select Reconnect Gmail in Settings."),{code:"needs_reauth"})}
@@ -110,7 +105,7 @@ Deno.serve(async(req:Request)=>{
     throw Error("Gmail could not renew its access. Try again shortly.");
    }
    tokens={...tokens,...fresh,refresh_token:fresh.refresh_token||tokens.refresh_token,expires_at:Date.now()+Number(fresh.expires_in||3600)*1000};
-   const encrypted=await crypt(JSON.stringify(tokens),root,"encrypt"),{error:save}=await db.rpc("store_email_provider_secret",{p_connection_id:connectionId,p_user_id:uid,p_secret_ciphertext:encrypted});
+   const encrypted=await crypt(JSON.stringify(tokens),vaultKey,"encrypt"),{error:save}=await db.rpc("store_email_provider_secret",{p_connection_id:connectionId,p_user_id:uid,p_secret_ciphertext:encrypted});
    if(save)throw save;
    console.info("[ProspectFlow] Gmail access token refreshed",{connection_id:connectionId});
   };
@@ -131,7 +126,7 @@ Deno.serve(async(req:Request)=>{
    const rr=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params}),fresh=await rr.json().catch(()=>({}));
    if(!rr.ok)throw Error("Mailbox token refresh failed. Reconnect your mailbox.");
    tokens={...tokens,...fresh,refresh_token:fresh.refresh_token||tokens.refresh_token,expires_at:Date.now()+Number(fresh.expires_in||3600)*1000};
-   const encrypted=await crypt(JSON.stringify(tokens),root,"encrypt"),{error:save}=await db.rpc("store_email_provider_secret",{p_connection_id:connectionId,p_user_id:uid,p_secret_ciphertext:encrypted});
+   const encrypted=await crypt(JSON.stringify(tokens),vaultKey,"encrypt"),{error:save}=await db.rpc("store_email_provider_secret",{p_connection_id:connectionId,p_user_id:uid,p_secret_ciphertext:encrypted});
    if(save)throw save;
   }
   const retrySweep=/skipped|could not be parsed|sync failed/i.test(String(conn.last_error||""));const after=mode==="last30"||!conn.pipeline_backfilled_at||retrySweep?new Date(Date.now()-30*86400000):(conn.last_synced_at?new Date(new Date(conn.last_synced_at).getTime()-86400000):null);
