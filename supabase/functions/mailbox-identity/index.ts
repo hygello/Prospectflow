@@ -17,7 +17,8 @@ function inspectWebp(bytes:Uint8Array){
 }
 function normalizeImage(bytes:Uint8Array){
  inspectWebp(bytes);
- const readSettings=new MagickReadSettings({format:MagickFormat.WebP,syncImageWithExifProfile:false});readSettings.setDefine("profile:skip","*");\n return ImageMagick.read(bytes,readSettings,(img)=>{
+ const readSettings=new MagickReadSettings({format:MagickFormat.WebP,syncImageWithExifProfile:false});readSettings.setDefine("profile:skip","*");
+ return ImageMagick.read(bytes,readSettings,(img)=>{
   if(img.width<1||img.height<1||img.width>1024||img.height>1024||img.width*img.height>1048576)throw Error("Image dimensions exceed the safe processing limit.");
   img.comment=null;img.label=null;if(img.width>=img.height)img.resize(128,Math.max(1,Math.round(128*img.height/img.width)));else img.resize(Math.max(1,Math.round(128*img.width/img.height)),128);
   let result=new Uint8Array();
