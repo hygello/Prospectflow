@@ -836,7 +836,7 @@ async function pfStartLeadSearch(){
     L=(payload.results||[]).map(function(r){
       var score=Number(r.raw_result&&r.raw_result.score);
       if(!score)score=Math.round(Number(r.confidence||0)*100);
-      return{id:r.id,n:r.business_name||'Unnamed business',c:[r.industry,r.location].filter(Boolean).join(' · ')||'Business lead',sc:score,email:r.email||'',phone:(r.raw_result&&r.raw_result.contact_info&&Array.isArray(r.raw_result.contact_info.phone)?r.raw_result.contact_info.phone[0]:'')||r.phone||'',website:r.website||'',description:r.description||'',source:r.source||'',contact:r.contact_name||'',bs:Array.isArray(r.buying_signals)?r.buying_signals:[],bscore:Math.min(100,Number(r.buying_signal_score||0)*(Number(r.buying_signal_score||0)>0&&Number(r.buying_signal_score||0)<=10?12:1)),imported:!!r.imported_to_prospects};
+      return{id:r.id,n:r.business_name||'Unnamed business',c:[r.industry,r.location].filter(Boolean).join(' · ')||'Business lead',sc:score,email:r.email||'',phone:r.phone||'',website:r.website||'',description:r.description||'',source:r.source||'',contact:r.contact_name||'',bs:Array.isArray(r.buying_signals)?r.buying_signals:[],bscore:Math.min(100,Number(r.buying_signal_score||0)*(Number(r.buying_signal_score||0)>0&&Number(r.buying_signal_score||0)<=10?12:1)),imported:!!r.imported_to_prospects};
     });
     S.added={};L.forEach(function(l){if(l.imported)S.added[l.id]=1;});
     S.found=1;S.load=0;draw(1);
