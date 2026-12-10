@@ -9,11 +9,30 @@ const out=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,h
 const byteLength=(s:string)=>new TextEncoder().encode(s).length;
 function decodeBase64(s:string){const raw=atob(s);return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 function inspectWebp(bytes:Uint8Array){
- const riffSize=bytes[4]|(bytes[5]<<8)|(bytes[6]<<16)|(bytes[7]<<24),chunkSize=bytes[16]|(bytes[17]<<8)|(bytes[18]<<16)|(bytes[19]<<24);
- if(bytes.length<30||riffSize+8!==bytes.length||chunkSize+20+(chunkSize&1)!==bytes.length||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WEBP"||String.fromCharCode(...bytes.slice(12,16))!=="VP8 ")throw Error("Only genuine, static WebP images are accepted. Re-save the picture as WebP and try again.");
- if(bytes[23]!==0x9d||bytes[24]!==0x01||bytes[25]!==0x2a)throw Error("The image is malformed or uses an unsupported WebP variant.");
- const width=(bytes[26]|((bytes[27]&0x3f)<<8)),height=(bytes[28]|((bytes[29]&0x3f)<<8));
- if(!width||!height||width>1024||height>1024||width*height>1048576)throw Error("Images must be no larger than 1024 × 1024 pixels.");
+ const u32=(o:number)=>bytes[o]|(bytes[o+1]<<8)|(bytes[o+2]<<16)|(bytes[o+3]<<24);
+ const tag=(o:number)=>String.fromCharCode(...bytes.slice(o,o+4));
+ if(bytes.length<30||tag(0)!=="RIFF"||tag(8)!=="WEBP"||u32(4)+8!==bytes.length)throw Error("Only genuine WebP images are accepted.");
+ let offset=12,width=0,height=0,extended=false,frame=false,alpha=false;
+ while(offset+8<=bytes.length){
+  const kind=tag(offset),size=u32(offset+4),start=offset+8,end=start+size;
+  if(size<0||end>bytes.length)throw Error("The image is malformed.");
+  if(offset===12&&kind==="VP8X"){
+   if(size!==10)throw Error("The image is malformed.");
+   const flags=bytes[start];
+   if(flags&0x2e)throw Error("Images containing embedded metadata or animation are not accepted.");
+   width=1+bytes[start+4]+(bytes[start+5]<<8)+(bytes[start+6]<<16);
+   height=1+bytes[start+7]+(bytes[start+8]<<8)+(bytes[start+9]<<16);
+   extended=true;
+  }else if(kind==="ALPH"&&extended&&!alpha&&!frame){alpha=true;}
+  else if(kind==="VP8 "&&!frame){
+   if(size<10||bytes[start+3]!==0x9d||bytes[start+4]!==0x01||bytes[start+5]!==0x2a)throw Error("The image is malformed.");
+   const frameWidth=bytes[start+6]|((bytes[start+7]&0x3f)<<8),frameHeight=bytes[start+8]|((bytes[start+9]&0x3f)<<8);
+   if(!extended){width=frameWidth;height=frameHeight;}else if(width!==frameWidth||height!==frameHeight)throw Error("The image dimensions are inconsistent.");
+   frame=true;
+  }else throw Error("Unsupported image chunks, metadata or animation were detected.");
+  offset=end+(size&1);
+ }
+ if(offset!==bytes.length||!frame||!width||!height||width>1024||height>1024||width*height>1048576)throw Error("Images must be static and no larger than 1024 × 1024 pixels.");
 }
 function normalizeImage(bytes:Uint8Array){
  inspectWebp(bytes);
