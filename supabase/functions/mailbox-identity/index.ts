@@ -1,8 +1,18 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.120.0";
-import {ImageMagick,initializeImageMagick,MagickFormat,MagickReadSettings} from "npm:@imagemagick/magick-wasm@0.0.46";
-const wasmBytes=await Deno.readFile(new URL("magick.wasm",import.meta.resolve("npm:@imagemagick/magick-wasm@0.0.46")));
-await initializeImageMagick(wasmBytes);
+let magickRuntime: Promise<any> | null = null;
+async function getMagickRuntime(){
+ if(!magickRuntime){
+  magickRuntime=(async()=>{
+   const {ImageMagick,initializeImageMagick,MagickFormat,MagickReadSettings}=await import("npm:@imagemagick/magick-wasm@0.0.46");
+   const packageUrl=import.meta.resolve("npm:@imagemagick/magick-wasm@0.0.46");
+   const wasmBytes=await Deno.readFile(new URL("magick.wasm",packageUrl));
+   await initializeImageMagick(wasmBytes);
+   return {ImageMagick,MagickFormat,MagickReadSettings};
+  })();
+ }
+ return await magickRuntime;
+}
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!,ANON=Deno.env.get("SUPABASE_ANON_KEY")!,ROOT=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const out=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -33,10 +43,11 @@ function inspectWebp(bytes:Uint8Array){
  }
  if(offset!==bytes.length||!frame||alphaFlag!==alpha||!width||!height||width>1024||height>1024||width*height>1048576)throw Error("Images must be static and no larger than 1024 × 1024 pixels.");
 }
-function normalizeImage(bytes:Uint8Array){
+async function normalizeImage(bytes:Uint8Array){
  inspectWebp(bytes);
+ const runtime=await getMagickRuntime(),ImageMagick=runtime.ImageMagick,MagickFormat=runtime.MagickFormat,MagickReadSettings=runtime.MagickReadSettings;
  const readSettings=new MagickReadSettings({format:MagickFormat.WebP,syncImageWithExifProfile:false});readSettings.setDefine("profile:skip","*");
- return ImageMagick.read(bytes,readSettings,(img)=>{
+ return await ImageMagick.read(bytes,readSettings,(img)=>{
   if(img.width<1||img.height<1||img.width>1024||img.height>1024||img.width*img.height>1048576)throw Error("Image dimensions exceed the safe processing limit.");
   img.comment=null;img.label=null;if(img.width>=img.height)img.resize(128,Math.max(1,Math.round(128*img.height/img.width)));else img.resize(Math.max(1,Math.round(128*img.width/img.height)),128);
   let result=new Uint8Array();
