@@ -543,7 +543,7 @@ function SettingsView(){
  if(page==='identity')return pfIdentityPage();
  var titles={email:'Email sending',mail:'Mailboxes',warm:'Warm-up and limits',follow:'Follow-ups',meet:'Meeting links',capture:'Lead capture',crm:'CRM webhooks',sub:'Subscription'};
  if(page!=='home'){
-  var map={email:[0],mail:[1,2],warm:[3],follow:[4],meet:[5],capture:[6],crm:[7],sub:[8]},content=(map[page]||[]).map(function(i){return sections[i]||''}).join('');
+  var map={email:[0],mail:[1,2],warm:[3,4],follow:[5],meet:[6],capture:[8],crm:[7],sub:[9]},content=(map[page]||[]).map(function(i){return sections[i]||''}).join('');
   return '<div class="top"><button class="btn g sm" data-a="st-back">'+ic('back')+'Back</button><span class="logo"><b>Pliko</b> Flow</span></div><div><h1>'+titles[page]+'</h1></div>'+content;
  }
  var active=pfAccountEmail()||'Signed-in account';
