@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type, x-supabase-api-version, x-pf-cron-secret","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type, x-supabase-api-version, x-pf-cron-secret, x-pliko-secret, x-pliko-integration","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
 const hex=(buf:ArrayBuffer)=>Array.from(new Uint8Array(buf)).map(x=>x.toString(16).padStart(2,"0")).join("");
 const randomSecret=()=>{const b=new Uint8Array(32);crypto.getRandomValues(b);return "pliko_whsec_"+Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join("");};
@@ -28,7 +28,16 @@ Deno.serve(async(req:Request)=>{
   const {data:valid,error}=await db.rpc("pf_validate_scheduler_secret",{p_candidate:cronSecret});
   internal=!error&&valid===true;
  }
- if(internal){
+ const inboundSecret=req.headers.get("x-pliko-secret")||"";
+ const inboundIntegration=req.headers.get("x-pliko-integration")||"";
+ let inbound=false;
+ if(!internal&&inboundSecret&&inboundIntegration){
+  const {data:hook}=await db.from("crm_webhook_integrations").select("id,user_id").eq("id",inboundIntegration).eq("signing_secret",inboundSecret).eq("enabled",true).maybeSingle();
+  if(hook){uid=hook.user_id;inbound=true;}
+ }
+ if(inbound){
+  // A per-integration secret authenticates CRM-to-PlikoFlow updates.
+ }else if(internal){
   // Internal service/cron requests are authenticated server-to-server.
   uid=null;
  }else{
@@ -39,6 +48,8 @@ Deno.serve(async(req:Request)=>{
  }
  let b:any;try{b=await req.json()}catch{return json(400,{error:"Invalid JSON body."});}
  const action=String(b.action||"");
+ if(inbound&&action!=="inbound_update")return json(403,{error:"This credential is only valid for CRM-to-PlikoFlow prospect updates."});
+ if(!inbound&&action==="inbound_update")return json(401,{error:"Use the integration ID and inbound secret headers to authenticate."});
  if(internal&&!["dispatch","worker"].includes(action))return json(403,{error:"Internal access is limited to event dispatch and delivery processing."});
   if(action==="worker"){
   if(!internal)return json(403,{error:"Internal worker access required."});
@@ -76,6 +87,40 @@ Deno.serve(async(req:Request)=>{
    }
   }
   return json(200,{success:true,claimed:(jobs||[]).length,delivered,retried,failed});
+ }
+ if(action==="rotate_secret"){
+  const id=String(b.integration_id||"");
+  const secret=randomSecret();
+  const {data,error}=await db.from("crm_webhook_integrations").update({signing_secret:secret,updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",uid).select("id").maybeSingle();
+  if(error||!data)return json(404,{error:"Webhook integration not found."});
+  return json(200,{success:true,signing_secret:secret,secret_notice:"The new secret is shown once. Update your CRM endpoint before using it."});
+ }
+ if(action==="inbound_update"){
+  if(!inbound||!uid)return json(401,{error:"Valid integration credentials required."});
+  const prospectId=String(b.prospect_id||b.entity_id||"").trim();
+  const email=String(b.email||"").trim().toLowerCase();
+  if(!prospectId&&!email)return json(400,{error:"Provide prospect_id or email to identify the prospect."});
+  const allowedStatus=["new","qualified","contacted","replied","customer","not_interested"];
+  const patch:any={updated_at:new Date().toISOString()};
+  if(b.status!==undefined){
+   const status=String(b.status).trim().toLowerCase().replace(/[ -]+/g,"_");
+   if(!allowedStatus.includes(status))return json(400,{error:"Unsupported status. Use new, qualified, contacted, replied, customer or not_interested."});
+   patch.status=status;
+  }
+  if(b.notes!==undefined)patch.notes=String(b.notes).slice(0,10000);
+  if(b.contact_name!==undefined)patch.contact_name=String(b.contact_name).slice(0,200);
+  if(b.phone!==undefined)patch.phone=String(b.phone).slice(0,80);
+  if(b.email!==undefined){if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json(400,{error:"Invalid email address."});patch.email=email||null;}
+  if(Object.keys(patch).length===1)return json(400,{error:"No supported prospect fields were supplied."});
+  let lookup=db.from("prospects").select("id").eq("user_id",uid);
+  if(prospectId)lookup=lookup.eq("id",prospectId);else lookup=lookup.ilike("email",email);
+  const {data:matches,error:lookupError}=await lookup.limit(2);
+  if(lookupError)return json(500,{error:"Could not find the matching prospect."});
+  if(!matches||matches.length===0)return json(404,{error:"No matching prospect belongs to this PlikoFlow account."});
+  if(matches.length>1)return json(409,{error:"More than one prospect has this email. Send prospect_id to update the exact record."});
+  const {data:updated,error}=await db.from("prospects").update(patch).eq("id",matches[0].id).eq("user_id",uid).select("id,status,updated_at").single();
+  if(error||!updated)return json(500,{error:"Could not update this prospect."});
+  return json(200,{success:true,prospect:updated});
  }
  if(action==="list"){
   const {data:items,error}=await db.from("crm_webhook_integrations").select("id,name,endpoint_url,events,enabled,created_at,updated_at").eq("user_id",uid).order("created_at",{ascending:false});
