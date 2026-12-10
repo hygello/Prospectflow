@@ -468,7 +468,7 @@ Deno.serve(async (req: Request) => {
       return json({error:"You have used your 30 included searches and have no extra credits remaining. Buy a credit bundle to continue.",code:"SEARCH_LIMIT_REACHED",monthly_search_limit:30,monthly_searches_used:Number(monthlyUsage?.used||30),monthly_searches_remaining:0,credit_balance:Number(monthlyUsage?.credit_balance||0)},429);
     }
     reservedCreditTransactionId=monthlyUsage.credit_used?String(monthlyUsage.credit_transaction_id||"")||null:null;
-    const monthlySearchUsage={limit:hasActiveSubscription?30:(trialSearchClaimed?1:0),used:Number(monthlyUsage.used??0),remaining:hasActiveSubscription?Math.max(0,30-Number(monthlyUsage.used??0)):0,month_start:monthlyUsage.month_start,credit_balance:Number(monthlyUsage.credit_balance||0),credit_used:!!monthlyUsage.credit_used};
+    const monthlySearchUsage={limit:hasActiveSubscription?30:(trialSearchClaimed?1:0),used:Number(monthlyUsage.used??0),remaining:hasActiveSubscription?Math.max(0,30-Number(monthlyUsage.used??0)):0,month_start:monthlyUsage.month_start,credit_balance:Number(monthlyUsage.credit_balance||0),credit_used:!!monthlyUsage.credit_used,trial_search:trialSearchClaimed};
     const {data:search,error:searchInsertError} = await db.from("lead_searches").insert({
       user_id:user.id,niche,location:location||null,target_type:targetType,keywords,sources,status:"running"
     }).select("id").single();
