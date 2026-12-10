@@ -509,6 +509,28 @@ async function pfLoadEmailConnections(){
  if(result.data&&result.data.error)throw new Error(result.data.error);
  pfConnections=result.data&&result.data.connections||[];return pfConnections;
 }
+function pfDashboardCacheKey(uid){return 'pf_dashboard_v1_'+String(uid||'').replace(/[^a-zA-Z0-9_-]/g,'');}
+function pfSaveDashboardCache(){
+ try{
+  if(!pfSession||!pfSession.user||!pfSession.user.id)return;
+  var snapshot={version:1,saved_at:Date.now(),prospects:PF_STATS.prospects,pipeline:PF_STATS.pipeline,
+   prospectDates:P.map(function(p){return {created_at:p.created_at||null};}),
+   sentEvents:PF_STATS.sentEvents.map(function(x){return {status:x.status,occurred_at:x.occurred_at};}),
+   inboundMessages:PF_STATS.inboundMessages.map(function(x){return {status:x.status,received_at:x.received_at,created_at:x.created_at};})};
+  localStorage.setItem(pfDashboardCacheKey(pfSession.user.id),JSON.stringify(snapshot));
+ }catch(e){console.warn('Dashboard cache could not be saved');}
+}
+function pfRestoreDashboardCache(uid){
+ try{
+  var raw=localStorage.getItem(pfDashboardCacheKey(uid));if(!raw)return false;
+  var x=JSON.parse(raw);if(!x||x.version!==1||!Array.isArray(x.prospectDates)||!Array.isArray(x.sentEvents)||!Array.isArray(x.inboundMessages)||!x.pipeline)return false;
+  PF_STATS.prospects=Number(x.prospects||0);PF_STATS.pipeline=x.pipeline;
+  P=x.prospectDates.map(function(p){return {created_at:p.created_at||null};});
+  PF_STATS.sentEvents=x.sentEvents;PF_STATS.inboundMessages=x.inboundMessages;
+  PF_STATS.discoveredRows=[];PF_STATS.discovered=0;M=[];C=[];
+  return true;
+ }catch(e){return false;}
+}
 async function pfLoadWorkspaceData(){
  var since=new Date(Date.now()-90*86400000).toISOString();
  var core=await Promise.all([
@@ -528,6 +550,7 @@ async function pfLoadWorkspaceData(){
  M=(results[2].data||[]).map(function(m){return{id:m.id,f:m.from_email||'Unknown sender',s:m.subject||'(No subject)',t:pfRelativeTime(m.received_at||m.created_at),u:m.status==='unread',b:m.text_body||m.body||'',direction:m.direction||'inbound',hidden:!!m.automated_hidden,junk:!!m.is_junk,provider:m.provider,connection_id:m.connection_id,external_message_id:m.external_message_id,external_thread_id:m.external_thread_id,created_at:m.created_at,received_at:m.received_at,campaign_id:m.campaign_id,sentiment:m.reply_sentiment||'',sentiment_confidence:m.sentiment_confidence||null,ai_reply_draft:m.ai_reply_draft||''};});
  var jobs=results[4].data||[],campRows=results[3].data||[];
  C=campRows.map(function(c){var related=jobs.filter(function(j){return j.campaign_id===c.id;}),tot=related.reduce(function(a,j){return a+Number(j.total_recipients||0);},0),sent=PF_STATS.sentEvents.filter(function(e){return related.some(function(j){return j.id===e.job_id;});}).length,rep=PF_STATS.inboundMessages.filter(function(m){return m.campaign_id===c.id;}).length,conn=pfConnections.find(function(x){return x.id===c.connection_id;})||pfConnections.find(function(x){return related.some(function(j){return j.connection_id===x.id;});}),st=related.some(function(j){return j.status==='sending';})?'sending':related.some(function(j){return j.status==='queued';})?'queued':related.length&&related.every(function(j){return j.status==='completed';})?'completed':c.status||'draft';return{id:c.id,n:c.name||c.subject||'Untitled campaign',m:conn?(conn.display_name||conn.provider)+' · '+conn.account_email:(related[0]&&related[0].provider||'No sender'),tot:tot,sent:sent,rep:rep,st:st};});
+ pfSaveDashboardCache();
  pfLoadWorkspaceExtras().catch(function(e){pfLogDiagnostic(e,'load_workspace_extras');console.warn('Additional workspace data is temporarily unavailable');});
  return {prospects:PF_STATS.prospects,discovered:PF_STATS.discovered,campaigns:C.length,messages:M.length};
 }
@@ -952,11 +975,20 @@ pfDb.auth.onAuthStateChange(function(event,session){
   var auth=await pfDb.auth.getSession();
   pfSession=auth.data&&auth.data.session||null;pfAccount=pfSession&&pfSession.user||null;
   if(pfSession){
-   S.scr='boot';draw(1);
+   var hasCachedDashboard=pfRestoreDashboardCache(pfSession.user.id);
+   S.tab='home';
+   if(hasCachedDashboard){S.scr='app';draw();}
+   else{S.scr='boot';draw(1);}
    var workspaceLoad=pfLoadWorkspaceData();
-   await Promise.race([workspaceLoad.then(function(){return true;},function(){return true;}),new Promise(function(resolve){setTimeout(resolve,550);})]);
-   S.scr='app';S.tab='home';draw();
-   workspaceLoad.then(function(){if(pfSession&&S.scr==='app')draw(1);}).catch(function(e){pfLogDiagnostic(e,'workspace_startup');console.warn('Dashboard data is temporarily unavailable');});
+   try{
+    await workspaceLoad;
+    if(pfSession&&S.scr==='boot'){S.scr='app';draw();}
+    else if(pfSession&&S.scr==='app'&&S.tab==='home')draw(1);
+   }catch(loadError){
+    pfLogDiagnostic(loadError,'workspace_startup');
+    if(pfSession&&hasCachedDashboard){S.scr='app';S.tab='home';draw();}
+    else if(pfSession){S.scr='app';S.tab='home';draw();toast('Dashboard data is temporarily unavailable.');}
+   }
   }else{
    S.scr='landing';
   }
