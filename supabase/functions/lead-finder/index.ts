@@ -645,7 +645,7 @@ Deno.serve(async (req: Request) => {
     const fresh:any[]=[];for(const item of enriched){const domain=websiteKey(item.website),email=String(item.email||"").toLowerCase(),nameKey=String(item.business_name||"").toLowerCase().trim()+"|"+String(item.location||"").toLowerCase().trim();const phone=(item.raw_result?.contact_info?.phone||[])[0],phoneKey=phone?String(phone).replace(/\D/g,""):"",social=(item.raw_result?.contact_info?.social||[])[0],socialKey=social?String(social).toLowerCase():"";const duplicate=(domain&&existingWebsites.has(domain))||(email&&existingEmails.has(email))||(phoneKey&&existingPhones.has(phoneKey))||(socialKey&&existingSocials.has(socialKey))||(!domain&&!email&&!phoneKey&&!socialKey&&existingNames.has(nameKey));if(duplicate)continue;fresh.push(item);if(domain)existingWebsites.add(domain);if(email)existingEmails.add(email);if(phoneKey)existingPhones.add(phoneKey);if(socialKey)existingSocials.add(socialKey);if(!domain&&!email&&!phoneKey&&!socialKey)existingNames.add(nameKey);if(fresh.length>=60)break}
     let saved:any[] = [];
     if (fresh.length) {
-      const {data,error} = await db.from("discovered_leads").insert(fresh).select("id,source,source_url,business_name,contact_name,email,website,industry,location,description,email_status,confidence,imported_to_prospects,created_at");
+      const {data,error} = await db.from("discovered_leads").insert(fresh).select("id,source,source_url,business_name,contact_name,email,website,industry,location,description,email_status,confidence,imported_to_prospects,raw_result,created_at");
       if (error) throw error;
       saved = data||[];
     }
