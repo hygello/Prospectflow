@@ -9,7 +9,7 @@ const out=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,h
 const byteLength=(s:string)=>new TextEncoder().encode(s).length;
 function decodeBase64(s:string){const raw=atob(s);return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 function inspectWebp(bytes:Uint8Array){
- if(bytes.length<30||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WEBP"||String.fromCharCode(...bytes.slice(12,16))!=="VP8 ")throw Error("Only genuine, static WebP images are accepted. Re-save the picture as WebP and try again.");
+ const riffSize=bytes[4]|(bytes[5]<<8)|(bytes[6]<<16)|(bytes[7]<<24),chunkSize=bytes[16]|(bytes[17]<<8)|(bytes[18]<<16)|(bytes[19]<<24);\n if(bytes.length<30||riffSize+8!==bytes.length||chunkSize+20!==bytes.length||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WEBP"||String.fromCharCode(...bytes.slice(12,16))!=="VP8 ")throw Error("Only genuine, static WebP images are accepted. Re-save the picture as WebP and try again.");
  if(bytes[23]!==0x9d||bytes[24]!==0x01||bytes[25]!==0x2a)throw Error("The image is malformed or uses an unsupported WebP variant.");
  const width=(bytes[26]|((bytes[27]&0x3f)<<8)),height=(bytes[28]|((bytes[29]&0x3f)<<8));
  if(!width||!height||width>1024||height>1024||width*height>1048576)throw Error("Images must be no larger than 1024 × 1024 pixels.");
@@ -66,12 +66,12 @@ Deno.serve(async(req:Request)=>{
    if(ee)throw ee;
    const otherCount=(existing||[]).reduce((n:any,x:any)=>n+(Array.isArray(x.images)?x.images.length:0),0);
    if(otherCount+images.length>3)return out({error:"Your account can store three images in total across all mailboxes."},400);
-   const clean=(v:any,max:number)=>String(v??"").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,max);
+   const clean=(v:any,max:number)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
    const payload={user_id:user.id,connection_id:connectionId,sender_name:clean(b.sender_name,120),job_title:clean(b.job_title,120),company_name:clean(b.company_name,160),phone:clean(b.phone,60),website:clean(b.website,300),signature_text:clean(b.signature_text,2000),signature_html:clean(b.signature_html,10000),images,updated_at:new Date().toISOString()};
    const {data:saved,error:se}=await db.from("mailbox_identities").upsert(payload,{onConflict:"user_id,connection_id"}).select("*").single();
    if(se)throw se;
    return out({success:true,identity:saved});
   }
   return out({error:"Unknown action."},400);
- }catch(e){return out({error:e instanceof Error?e.message:"Could not save mailbox identity."},400);}
+ }catch(e){return out({error:"The request could not be processed. Check the image file and try again."},400);}
 });
