@@ -21,9 +21,5 @@ create index if not exists mailbox_identities_user_idx on public.mailbox_identit
 alter table public.mailbox_identities enable row level security;
 drop policy if exists "Users can read their mailbox identities" on public.mailbox_identities;
 create policy "Users can read their mailbox identities" on public.mailbox_identities for select to authenticated using (user_id = auth.uid());
-drop policy if exists "Users can insert their mailbox identities" on public.mailbox_identities;
-create policy "Users can insert their mailbox identities" on public.mailbox_identities for insert to authenticated with check (user_id = auth.uid() and exists (select 1 from public.email_connections c where c.id = connection_id and c.user_id = auth.uid()));
-drop policy if exists "Users can update their mailbox identities" on public.mailbox_identities;
-create policy "Users can update their mailbox identities" on public.mailbox_identities for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid() and exists (select 1 from public.email_connections c where c.id = connection_id and c.user_id = auth.uid()));
-drop policy if exists "Users can delete their mailbox identities" on public.mailbox_identities;
-create policy "Users can delete their mailbox identities" on public.mailbox_identities for delete to authenticated using (user_id = auth.uid());
+-- Writes are performed only by the authenticated mailbox-identity Edge Function
+-- using the service role after validating ownership, image count and image bytes.
