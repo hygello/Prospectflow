@@ -1122,7 +1122,9 @@ pfDb.auth.onAuthStateChange(function(event,session){
    else{S.scr='boot';draw(1);}
    var workspaceLoad=pfLoadWorkspaceData();
    try{
-    await workspaceLoad;
+    // Never leave a signed-in user trapped on the boot skeleton if a Supabase
+    // table request stalls. Keep the data load running in the background.
+    await Promise.race([workspaceLoad,new Promise(function(_,reject){setTimeout(function(){reject(new Error('Dashboard startup timed out'));},15000);})]);
     if(pfSession&&S.scr==='boot'){S.scr='app';draw();}
     else if(pfSession&&S.scr==='app'&&S.tab==='home')draw(1);
    }catch(loadError){
