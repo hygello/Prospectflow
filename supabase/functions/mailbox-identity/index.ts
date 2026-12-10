@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.120.0";
-import {ImageMagick,initializeImageMagick,MagickFormat} from "npm:@imagemagick/magick-wasm@0.0.46";
+import {ImageMagick,initializeImageMagick,MagickFormat,MagickReadSettings} from "npm:@imagemagick/magick-wasm@0.0.46";
 const wasmBytes=await Deno.readFile(new URL("magick.wasm",import.meta.resolve("npm:@imagemagick/magick-wasm@0.0.46")));
 await initializeImageMagick(wasmBytes);
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!,ANON=Deno.env.get("SUPABASE_ANON_KEY")!,ROOT=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -17,9 +17,9 @@ function inspectWebp(bytes:Uint8Array){
 }
 function normalizeImage(bytes:Uint8Array){
  inspectWebp(bytes);
- return ImageMagick.read(bytes,(img)=>{
+ const readSettings=new MagickReadSettings({format:MagickFormat.WebP,syncImageWithExifProfile:false});readSettings.setDefine("profile:skip","*");\n return ImageMagick.read(bytes,readSettings,(img)=>{
   if(img.width<1||img.height<1||img.width>1024||img.height>1024||img.width*img.height>1048576)throw Error("Image dimensions exceed the safe processing limit.");
-  img.strip();if(img.width>=img.height)img.resize(128,Math.max(1,Math.round(128*img.height/img.width)));else img.resize(Math.max(1,Math.round(128*img.width/img.height)),128);
+  img.comment=null;img.label=null;if(img.width>=img.height)img.resize(128,Math.max(1,Math.round(128*img.height/img.width)));else img.resize(Math.max(1,Math.round(128*img.width/img.height)),128);
   let result=new Uint8Array();
   for(const quality of [65,50,35,20,10]){img.quality=quality;result=img.write(MagickFormat.WebP,data=>data);if(result.length<=5120)break;}
   if(!result.length||result.length>5120)throw Error("This image cannot be safely compressed below 5 KB.");
