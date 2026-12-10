@@ -489,10 +489,10 @@ Deno.serve(async (req: Request) => {
     if(input.action==="import"){
       const leadId=String(input.lead_id||"").trim();
       if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(leadId))return json({error:"A valid lead ID is required."},400);
-      const {data:lead,error:leadError}=await db.from("discovered_leads").select("id,user_id,prospect_id,imported_to_prospects,business_name,contact_name,email,website,industry,location,source,source_url,description").eq("id",leadId).eq("user_id",user.id).maybeSingle();
+      const {data:lead,error:leadError}=await db.from("discovered_leads").select("id,user_id,prospect_id,imported_to_prospects,business_name,contact_name,email,website,industry,location,source,source_url,description,raw_result").eq("id",leadId).eq("user_id",user.id).maybeSingle();
       if(leadError)throw leadError;
       if(!lead)return json({error:"This lead was not found in your account."},404);
-      const prospectFields="id,company_name,contact_name,email,website,industry,location,source,status,notes";
+      const prospectFields="id,company_name,contact_name,email,phone,website,industry,location,source,status,notes";
       if(lead.prospect_id){
         const {data:existingProspect,error:existingProspectError}=await db.from("prospects").select(prospectFields).eq("id",lead.prospect_id).eq("user_id",user.id).maybeSingle();
         if(existingProspectError)throw existingProspectError;
@@ -501,7 +501,7 @@ Deno.serve(async (req: Request) => {
       const notes=[lead.description,lead.source_url?"Source: "+lead.source_url:null].filter(Boolean).join("\n").slice(0,2000)||null;
       const {data:prospect,error:prospectError}=await db.from("prospects").insert({
         user_id:user.id,company_name:lead.business_name,contact_name:lead.contact_name||null,email:lead.email||null,
-        website:lead.website||null,industry:lead.industry||null,location:lead.location||null,
+        phone:(lead.raw_result?.contact_info?.phone||[])[0]||null,website:lead.website||null,industry:lead.industry||null,location:lead.location||null,
         source:lead.source||"Lead Finder",status:"new",notes
       }).select(prospectFields).single();
       if(prospectError)throw prospectError;
@@ -645,7 +645,7 @@ Deno.serve(async (req: Request) => {
     const fresh:any[]=[];for(const item of enriched){const domain=websiteKey(item.website),email=String(item.email||"").toLowerCase(),nameKey=String(item.business_name||"").toLowerCase().trim()+"|"+String(item.location||"").toLowerCase().trim();const phone=(item.raw_result?.contact_info?.phone||[])[0],phoneKey=phone?String(phone).replace(/\D/g,""):"",social=(item.raw_result?.contact_info?.social||[])[0],socialKey=social?String(social).toLowerCase():"";const duplicate=(domain&&existingWebsites.has(domain))||(email&&existingEmails.has(email))||(phoneKey&&existingPhones.has(phoneKey))||(socialKey&&existingSocials.has(socialKey))||(!domain&&!email&&!phoneKey&&!socialKey&&existingNames.has(nameKey));if(duplicate)continue;fresh.push(item);if(domain)existingWebsites.add(domain);if(email)existingEmails.add(email);if(phoneKey)existingPhones.add(phoneKey);if(socialKey)existingSocials.add(socialKey);if(!domain&&!email&&!phoneKey&&!socialKey)existingNames.add(nameKey);if(fresh.length>=60)break}
     let saved:any[] = [];
     if (fresh.length) {
-      const {data,error} = await db.from("discovered_leads").insert(fresh).select("id,source,source_url,business_name,contact_name,email,website,industry,location,description,email_status,confidence,imported_to_prospects,created_at");
+      const {data,error} = await db.from("discovered_leads").insert(fresh).select("id,source,source_url,business_name,contact_name,email,website,industry,location,description,email_status,confidence,imported_to_prospects,raw_result,created_at");
       if (error) throw error;
       saved = data||[];
     }
@@ -653,7 +653,7 @@ Deno.serve(async (req: Request) => {
     const {data:userProviderUsage}=await db.from("lead_search_user_provider_usage").select("provider,successful_calls,estimated_cost_usd").eq("user_id",user.id).eq("month_start",monthStart);
     const diagnostics={phase:"Completed",plan,providers:providerStatus,monthly_provider_usage:monthlyProviderUsage||[],user_provider_usage:userProviderUsage||[],rejection_reasons:rejectionReasons,osm_count:(osm.results||[]).length,cache_hit:cacheHit,cache_ttl_days:3,monthly_budget_usd:budget,paid_overage_enabled:budget>0,source_counts:Object.fromEntries([...byKey.values()].reduce((m,x)=>{m.set(x.source,(m.get(x.source)||0)+1);return m},new Map())),duplicates_skipped:enriched.length-fresh.length,qualified_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,queries_made:plan.queries?.length||0,pages_read:pagesRead,scrapy_status:scrapyStatus,scrapy_pages_read:scrapyPagesRead,daily_fresh_limit:100};
     await db.from("lead_searches").update({status:"completed",results_count:saved.length,diagnostics}).eq("id",search.id);
-    return json({search_id:search.id,results:saved,total_found:enriched.length,saved_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,queries_made:diagnostics.queries_made,pages_read:pagesRead,cache_hit:cacheHit,monthly_search_usage:monthlySearchUsage,diagnostics,source_diagnostics:Object.entries(diagnostics.source_counts).map(([source,count])=>({source,lead_count:count,status:"working"})),widened:[],note:"Only public evidence is used. Contact details are never fabricated."});
+    return json({search_id:search.id,results:saved.map((lead:any)=>({...lead,phone:(lead.raw_result?.contact_info?.phone||[])[0]||null,raw_result:undefined})),total_found:enriched.length,saved_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,queries_made:diagnostics.queries_made,pages_read:pagesRead,cache_hit:cacheHit,monthly_search_usage:monthlySearchUsage,diagnostics,source_diagnostics:Object.entries(diagnostics.source_counts).map(([source,count])=>({source,lead_count:count,status:"working"})),widened:[],note:"Only public evidence is used. Contact details are never fabricated."});
   } catch (error) {
     console.error("lead-finder error",error);
     if(activeSearchId){
