@@ -68,7 +68,7 @@ Deno.serve(async(req:Request)=>{
    const otherCount=(existing||[]).reduce((n:any,x:any)=>n+(Array.isArray(x.images)?x.images.length:0),0);
    if(otherCount+images.length>3)return out({error:"Your account can store three images in total across all mailboxes."},400);
    const clean=(v:any,max:number)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
-   const payload={user_id:user.id,connection_id:connectionId,sender_name:clean(b.sender_name,120),job_title:clean(b.job_title,120),company_name:clean(b.company_name,160),phone:clean(b.phone,60),website:clean(b.website,300),signature_text:clean(b.signature_text,2000),signature_html:clean(b.signature_html,10000),images,updated_at:new Date().toISOString()};
+   const payload={user_id:user.id,connection_id:connectionId,sender_name:clean(b.sender_name,120),job_title:clean(b.job_title,120),company_name:clean(b.company_name,160),phone:clean(b.phone,60),website:clean(b.website,300),signature_text:clean(b.signature_text,2000),images,updated_at:new Date().toISOString()};
    const {data:saved,error:se}=await db.from("mailbox_identities").upsert(payload,{onConflict:"user_id,connection_id"}).select("*").single();
    if(se)throw se;
    return out({success:true,identity:saved});
