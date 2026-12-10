@@ -106,7 +106,7 @@ h3{margin:0;font-size:16px;font-weight:600}
 .sp{width:34px;height:34px;border-radius:50%;border:3px solid var(--act);border-top-color:var(--tx);animation:spin .8s linear infinite;margin:6px auto}
 
 /* True dashboard-shaped skeletons: geometry follows the live workspace components. */
-.sk{position:relative;overflow:hidden;background:var(--gl);border:1px solid var(--ln);border-radius:16px}
+.sk-sidebar{display:none}\n.sk{position:relative;overflow:hidden;background:var(--gl);border:1px solid var(--ln);border-radius:16px}
 .sk::after{content:"";position:absolute;inset:0;transform:translateX(-110%);background:linear-gradient(100deg,transparent 18%,rgba(255,255,255,.075) 42%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.075) 58%,transparent 82%);animation:pf-skeleton-shimmer 1.55s ease-in-out infinite}
 [data-theme="light"] .sk::after{background:linear-gradient(100deg,transparent 18%,rgba(0,0,0,.035) 42%,rgba(0,0,0,.075) 50%,rgba(0,0,0,.035) 58%,transparent 82%)}
 @keyframes pf-skeleton-shimmer{to{transform:translateX(110%)}}
@@ -118,10 +118,10 @@ h3{margin:0;font-size:16px;font-weight:600}
 .sk-pipeline{display:grid;gap:18px}
 .sk-pipe-row{display:grid;grid-template-columns:1fr 30px;gap:8px;align-items:center}
 .sk-pipe-row .sk-line:last-child{grid-column:1/-1;width:100%;height:6px}
-.sk-shell{display:flex;flex-direction:column;gap:16px}
+.sk-shell{display:flex;flex-direction:column;gap:16px}.sk-period{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:4px}.sk-period .sk{border-radius:12px}
 .sk-top{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .sk-nav{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:14px}
-@media(min-width:960px){.sk-sidebar{position:absolute;left:22px;top:22px;bottom:22px;width:236px;border-radius:28px;padding:24px 18px;display:flex;flex-direction:column;gap:20px;background:var(--bar);border:1px solid var(--ln)}.sk-sidebar .sk-nav{min-height:52px}.sk-stat{min-height:132px}.sk-chart{height:220px}}
+@media(min-width:960px){.sk-sidebar{display:flex;position:absolute;left:22px;top:22px;bottom:22px;width:236px;border-radius:28px;padding:24px 18px;display:flex;flex-direction:column;gap:20px;background:var(--bar);border:1px solid var(--ln)}.sk-sidebar .sk-nav{min-height:52px}.sk-stat{min-height:132px}.sk-chart{height:220px}}
 @media(min-width:960px) and (max-width:1200px){.sk-sidebar{width:220px}}
 @media(prefers-reduced-motion:reduce){.sk::after{animation:none;transform:none;opacity:.25}}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -460,13 +460,13 @@ var V={home:Home,find:Finder,pros:Pros,camps:Camps,inbox:Inbox};
 var T=[['home','Home','home'],['find','Finder','find'],['pros','Prospects','users'],['camps','Campaigns','send'],['inbox','Inbox','mail']];
 function Boot(){
  var stat=function(){return '<section class="card sk-stat"><div class="sk sk-line sm" style="width:42%"></div><div class="sk sk-line" style="width:58%;height:30px;border-radius:8px"></div><div class="sk sk-line sm" style="width:72%"></div></section>'};
- var pipe=function(){return '<div class="sk-pipe-row"><div class="sk sk-line" style="width:42%"></div><div class="sk sk-line" style="width:22px;justify-self:end"></div><div class="sk sk-line"></div></div>'};
- return '<aside class="sk-sidebar"><div class="sk sk-line lg" style="width:58%;height:22px;margin:4px 10px 12px"></div>'+['Home','Finder','Prospects','Campaigns','Inbox'].map(function(x){return '<div class="sk-nav"><span class="sk sk-avatar" style="width:20px;height:20px;border-radius:7px"></span><span class="sk sk-line" style="width:48%"></span></div>'}).join('')+'</aside>'+
+ var pipe=function(){return '<div class="stack" style="gap:8px"><div class="sec" style="margin:0"><div class="sk sk-line" style="width:28%;height:13px"></div><div class="sk sk-line" style="width:24px;height:13px"></div></div><div class="sk sk-line" style="height:6px;width:100%"></div></div>'};
+ return '<aside class="sk-sidebar"><div class="sk sk-line lg" style="width:58%;height:22px;margin:4px 10px 12px"></div>'+['Home','Finder','Prospects','Campaigns','Inbox'].map(function(){return '<div class="sk-nav"><span class="sk sk-avatar" style="width:20px;height:20px;border-radius:7px"></span><span class="sk sk-line" style="width:48%"></span></div>'}).join('')+'</aside>'+
  '<div class="sk-shell">'+
- '<div class="sk-top"><div style="display:grid;gap:10px;width:min(420px,70%)"><div class="sk sk-line lg" style="width:38%;height:28px"></div><div class="sk sk-line sm" style="width:58%"></div></div><div class="sk sk-avatar"></div></div>'+
- '<div class="sk-top"><div class="sk sk-line" style="height:38px;width:33%;border-radius:14px"></div><div class="sk sk-line" style="height:38px;width:33%;border-radius:14px"></div></div>'+
+ '<div style="display:grid;gap:8px"><div class="sk sk-line lg" style="width:36%;height:28px"></div><div class="sk sk-line sm" style="width:52%"></div></div>'+
+ '<div class="seg sk-period"><div class="sk sk-line" style="height:32px"></div><div class="sk sk-line" style="height:32px"></div><div class="sk sk-line" style="height:32px"></div></div>'+
  '<div class="grid">'+stat()+stat()+stat()+stat()+'</div>'+
- '<section class="card stack"><div class="sk sk-line lg" style="width:34%"></div><div class="sk-top" style="justify-content:flex-start"><div class="sk sk-line sm" style="width:48px"></div><div class="sk sk-line sm" style="width:62px"></div></div><div class="sk-chart sk"></div></section>'+
+ '<section class="card stack"><div class="sk sk-line lg" style="width:34%"></div><div class="sk-top" style="justify-content:flex-start"><div class="sk sk-line sm" style="width:42px"></div><div class="sk sk-line sm" style="width:58px"></div></div><div class="sk-chart sk"></div></section>'+
  '<section class="card stack"><div class="sk sk-line lg" style="width:22%"></div><div class="sk-pipeline">'+pipe()+pipe()+pipe()+pipe()+pipe()+'</div></section>'+
  '</div>';
 }
@@ -510,31 +510,36 @@ async function pfLoadEmailConnections(){
 }
 async function pfLoadWorkspaceData(){
  var since=new Date(Date.now()-90*86400000).toISOString();
- var results=await Promise.all([
-  pfDb.from('discovered_leads').select('id,imported_to_prospects,created_at',{count:'exact'}).gte('created_at',since).order('created_at',{ascending:false}).limit(5000),
-  pfDb.from('email_delivery_events').select('id,status,occurred_at,recipient_email,job_id,event_data').gte('occurred_at',since).order('occurred_at',{ascending:false}).limit(5000),
-  pfDb.from('inbox_messages').select('id,prospect_id,campaign_id,direction,from_email,to_email,subject,body,text_body,status,received_at,created_at,provider,connection_id,external_message_id,external_thread_id,folder_label,is_junk,automated_hidden,reply_sentiment,sentiment_confidence,ai_reply_draft').order('received_at',{ascending:false}).limit(1000),
-  pfDb.from('campaigns').select('id,name,subject,status,created_at,connection_id').order('created_at',{ascending:false}).limit(200),
-  pfDb.from('email_campaign_jobs').select('id,campaign_id,provider,status,total_recipients,sent_count,failed_count,created_at,connection_id').order('created_at',{ascending:false}).limit(1000)
+ var core=await Promise.all([
+  pfDb.from('discovered_leads').select('id,imported_to_prospects,created_at',{count:'exact'}).gte('created_at',since).order('created_at',{ascending:false}).limit(1200),
+  pfDb.from('email_delivery_events').select('id,status,occurred_at,recipient_email,job_id,event_data').gte('occurred_at',since).order('occurred_at',{ascending:false}).limit(1500),
+  pfDb.from('inbox_messages').select('id,prospect_id,campaign_id,direction,from_email,to_email,subject,body,text_body,status,received_at,created_at,provider,connection_id,external_message_id,external_thread_id,folder_label,is_junk,automated_hidden,reply_sentiment,sentiment_confidence,ai_reply_draft').order('received_at',{ascending:false}).limit(350),
+  pfDb.from('campaigns').select('id,name,subject,status,created_at,connection_id').order('created_at',{ascending:false}).limit(150),
+  pfDb.from('email_campaign_jobs').select('id,campaign_id,provider,status,total_recipients,sent_count,failed_count,created_at,connection_id').order('created_at',{ascending:false}).limit(300),
+  pfLoadProspects(),
+  pfLoadEmailConnections().catch(function(e){pfLogDiagnostic(e,'load_email_connections');console.warn('Email connection list unavailable');return [];})
  ]);
- results.forEach(function(r){if(r.error)throw r.error;});
- await pfLoadProspects();
- try{await pfLoadEmailConnections();}catch(e){pfLogDiagnostic(e,'load_email_connections');console.warn('Email connection list unavailable');}
+ core.slice(0,5).forEach(function(r){if(r.error)throw r.error;});
+ var results=core.slice(0,5);
  PF_STATS.discoveredRows=results[0].data||[];PF_STATS.discovered=Number(results[0].count||PF_STATS.discoveredRows.length);
  PF_STATS.sentEvents=(results[1].data||[]).filter(function(x){return String(x.status||'').toLowerCase()==='sent';});
  PF_STATS.inboundMessages=(results[2].data||[]).filter(function(x){return x.direction==='inbound'&&!x.is_junk&&!x.automated_hidden&&(x.prospect_id||x.campaign_id);});
  M=(results[2].data||[]).map(function(m){return{id:m.id,f:m.from_email||'Unknown sender',s:m.subject||'(No subject)',t:pfRelativeTime(m.received_at||m.created_at),u:m.status==='unread',b:m.text_body||m.body||'',direction:m.direction||'inbound',hidden:!!m.automated_hidden,junk:!!m.is_junk,provider:m.provider,connection_id:m.connection_id,external_message_id:m.external_message_id,external_thread_id:m.external_thread_id,created_at:m.created_at,received_at:m.received_at,campaign_id:m.campaign_id,sentiment:m.reply_sentiment||'',sentiment_confidence:m.sentiment_confidence||null,ai_reply_draft:m.ai_reply_draft||''};});
  var jobs=results[4].data||[],campRows=results[3].data||[];
  C=campRows.map(function(c){var related=jobs.filter(function(j){return j.campaign_id===c.id;}),tot=related.reduce(function(a,j){return a+Number(j.total_recipients||0);},0),sent=PF_STATS.sentEvents.filter(function(e){return related.some(function(j){return j.id===e.job_id;});}).length,rep=PF_STATS.inboundMessages.filter(function(m){return m.campaign_id===c.id;}).length,conn=pfConnections.find(function(x){return x.id===c.connection_id;})||pfConnections.find(function(x){return related.some(function(j){return j.connection_id===x.id;});}),st=related.some(function(j){return j.status==='sending';})?'sending':related.some(function(j){return j.status==='queued';})?'queued':related.length&&related.every(function(j){return j.status==='completed';})?'completed':c.status||'draft';return{id:c.id,n:c.name||c.subject||'Untitled campaign',m:conn?(conn.display_name||conn.provider)+' · '+conn.account_email:(related[0]&&related[0].provider||'No sender'),tot:tot,sent:sent,rep:rep,st:st};});
+ pfLoadWorkspaceExtras().catch(function(e){pfLogDiagnostic(e,'load_workspace_extras');console.warn('Additional workspace data is temporarily unavailable');});
+ return {prospects:PF_STATS.prospects,discovered:PF_STATS.discovered,campaigns:C.length,messages:M.length};
+}
+async function pfLoadWorkspaceExtras(){
  var automation=await Promise.all([pfDb.from('campaign_sequence_steps').select('id,campaign_id,step_number,delay_days,subject,body').order('campaign_id').order('step_number'),pfDb.from('campaign_sequence_enrollments').select('id,campaign_id,prospect_id,recipient_email,current_step,next_send_at,status,stopped_reason,deliverability_acknowledged,last_deliverability_audit').order('updated_at',{ascending:false}).limit(100),pfDb.from('lead_capture_forms').select('id,name,public_key,fields,enabled,created_at').order('created_at',{ascending:false})]);
  automation.forEach(function(x){if(x.error)throw x.error;});
  pfSequenceSteps=automation[0].data||[];pfSequenceEnrollments=automation[1].data||[];pfCaptureForms=automation[2].data||[];
- var meetings=await Promise.all([pfDb.from('meeting_booking_links').select('id,slug,title,duration_minutes,timezone,weekly_availability,buffer_minutes,enabled,created_at').order('created_at',{ascending:false}),pfDb.from('meeting_bookings').select('id,booking_link_id,guest_name,guest_email,guest_company,starts_at,status').gte('starts_at',new Date().toISOString()).eq('status','confirmed').order('starts_at',{ascending:true}).limit(100)]);meetings.forEach(function(x){if(x.error)throw x.error;});pfMeetingLinks=meetings[0].data||[];pfMeetingBookings=meetings[1].data||[];
-  var crmResult=await pfDb.functions.invoke('crm-webhooks',{body:{action:'list'}});if(crmResult.error)throw new Error(await pfFunctionError(crmResult.error));if(crmResult.data&&crmResult.data.error)throw new Error(crmResult.data.error);pfCrmIntegrations=crmResult.data&&crmResult.data.integrations||[];pfCrmDeliveries=crmResult.data&&crmResult.data.deliveries||[];
-  try{var creditWallet=await pfDb.functions.invoke('lead-credit-billing',{body:{action:'wallet'}});if(!creditWallet.error&&creditWallet.data)S.creditBalance=Number(creditWallet.data.balance||0);}catch(creditLoadError){console.warn('Lead Finder credit wallet is temporarily unavailable',creditLoadError);}
-  var usageResult=await pfDb.from('email_connection_daily_usage').select('connection_id,sent_count,reserved_count,failed_count').eq('usage_date',new Date().toISOString().slice(0,10));if(!usageResult.error)pfMailboxUsage=usageResult.data||[];
-
- return {prospects:PF_STATS.prospects,discovered:PF_STATS.discovered,campaigns:C.length,messages:M.length};
+ var meetings=await Promise.all([pfDb.from('meeting_booking_links').select('id,slug,title,duration_minutes,timezone,weekly_availability,buffer_minutes,enabled,created_at').order('created_at',{ascending:false}),pfDb.from('meeting_bookings').select('id,booking_link_id,guest_name,guest_email,guest_company,starts_at,status').gte('starts_at',new Date().toISOString()).eq('status','confirmed').order('starts_at',{ascending:true}).limit(100)]);
+ meetings.forEach(function(x){if(x.error)throw x.error;});pfMeetingLinks=meetings[0].data||[];pfMeetingBookings=meetings[1].data||[];
+ var crmResult=await pfDb.functions.invoke('crm-webhooks',{body:{action:'list'}});if(crmResult.error)throw new Error(await pfFunctionError(crmResult.error));if(crmResult.data&&crmResult.data.error)throw new Error(crmResult.data.error);pfCrmIntegrations=crmResult.data&&crmResult.data.integrations||[];pfCrmDeliveries=crmResult.data&&crmResult.data.deliveries||[];
+ try{var creditWallet=await pfDb.functions.invoke('lead-credit-billing',{body:{action:'wallet'}});if(!creditWallet.error&&creditWallet.data)S.creditBalance=Number(creditWallet.data.balance||0);}catch(creditLoadError){console.warn('Lead Finder credit wallet is temporarily unavailable',creditLoadError);}
+ var usageResult=await pfDb.from('email_connection_daily_usage').select('connection_id,sent_count,reserved_count,failed_count').eq('usage_date',new Date().toISOString().slice(0,10));if(!usageResult.error)pfMailboxUsage=usageResult.data||[];
+ if(S.scr==='set')draw(1);
 }
 function pfNeedsCompanyNameResolution(value){
  var v=String(value||'').trim();
@@ -953,8 +958,10 @@ pfDb.auth.onAuthStateChange(function(event,session){
   pfSession=auth.data&&auth.data.session||null;pfAccount=pfSession&&pfSession.user||null;
   if(pfSession){
    S.scr='boot';draw(1);
-   await pfLoadWorkspaceData();
-   S.scr='app';S.tab='home';
+   var workspaceLoad=pfLoadWorkspaceData();
+   await Promise.race([workspaceLoad.then(function(){return true;},function(){return true;}),new Promise(function(resolve){setTimeout(resolve,550);})]);
+   S.scr='app';S.tab='home';draw();
+   workspaceLoad.then(function(){if(pfSession&&S.scr==='app')draw(1);}).catch(function(e){pfLogDiagnostic(e,'workspace_startup');console.warn('Dashboard data is temporarily unavailable');});
   }else{
    S.scr='landing';
   }
