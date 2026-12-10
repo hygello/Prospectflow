@@ -436,7 +436,7 @@ function plist(){
  return rows.map(function(p){
   var company=p.co&&p.co!=='Unnamed business'?p.co:(p.ct||'Unnamed lead'),person=p.ct&&p.ct!=='Not set'?p.ct:'';
   var subtitle=[person,p.em&&p.em!=='No public email'?p.em:''].filter(Boolean).join(' · ')||'No contact details yet';
-  return '<button class="row pf-prospect-row" data-a="prospect-details" data-v="'+pfEscape(p.id)+'"><span class="ini">'+pfEscape(String(company).trim().slice(0,2).toUpperCase())+'</span><span class="m"><span class="t">'+pfEscape(company)+'</span><span class="s">'+pfEscape(p.em&&p.em!==\'No public email\'?p.em:\'No email\')+'</span></span>'+pill(p.st)+(pfProspectSelectMode?'<span class="ck '+(pfSelectedProspects.has(String(p.id))?'on':'')+'">✓</span>':'')+'</button>';
+  return '<button class="row pf-prospect-row" data-a="prospect-details" data-v="'+pfEscape(p.id)+'"><span class="ini">'+pfEscape(String(company).trim().slice(0,2).toUpperCase())+'</span><span class="m"><span class="t">'+pfEscape(company)+'</span><span class="s">'+pfEscape(p.em&&p.em!=='No public email'?p.em:'No email')+'</span></span>'+pill(p.st)+(pfProspectSelectMode?'<span class="ck '+(pfSelectedProspects.has(String(p.id))?'on':'')+'">✓</span>':'')+'</button>';
  }).join('');
 }
 function pfCsvCell(value){var v=String(value==null?'':value);return '"'+v.replace(/"/g,'""')+'"';}
