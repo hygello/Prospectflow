@@ -1,8 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
+const APP_ORIGIN=(Deno.env.get("APP_ORIGIN")||"").replace(/\/+$/,"");
 const cors = {
-  "Access-Control-Allow-Origin": "https://prospectflow-solutions.onrender.com",
+  "Access-Control-Allow-Origin": APP_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, verif-hash",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -79,20 +80,25 @@ async function confirmPayment(admin: any, secretKey: string, tx: any, transactio
   }
 
   if (tx.status !== "successful") {
-    const { data: changed, error: txError } = await admin.from("payment_transactions").update({
+    const { error: txError } = await admin.from("payment_transactions").update({
       status: "successful",
       provider_transaction_id: String(payment.id ?? transactionId ?? ""),
       verified_at: now.toISOString(),
-    }).eq("id", tx.id).eq("status", "pending").select("id").maybeSingle();
+    }).eq("id", tx.id).eq("status", "pending");
     if (txError) return { verified: false, status: "pending", error: "Could not record verified payment" };
-    if (changed && planSub.status !== "active") {
-      const start = planSub.ends_at && new Date(planSub.ends_at) > now ? new Date(planSub.ends_at) : now;
-      const end = addUtcMonths(start, months);
-      const { error: subError } = await admin.from("subscriptions").update({
-        status: "active", starts_at: start.toISOString(), ends_at: end.toISOString(), updated_at: now.toISOString(),
-      }).eq("id", tx.subscription_id).eq("user_id", tx.user_id).neq("status", "active");
-      if (subError) return { verified: false, status: "pending", error: "Payment verified but subscription activation failed" };
-    }
+  }
+  if (planSub.status !== "active") {
+    const { data: latestActive, error: latestError } = await admin.from("subscriptions")
+      .select("ends_at").eq("user_id", tx.user_id).eq("status", "active").neq("id", tx.subscription_id)
+      .order("ends_at", { ascending: false }).limit(1).maybeSingle();
+    if (latestError) return { verified: false, status: "pending", error: "Could not load the current subscription end date" };
+    const latestEnd = latestActive?.ends_at ? new Date(latestActive.ends_at) : null;
+    const start = latestEnd && Number.isFinite(latestEnd.getTime()) && latestEnd > now ? latestEnd : now;
+    const end = addUtcMonths(start, months);
+    const { error: subError } = await admin.from("subscriptions").update({
+      status: "active", starts_at: start.toISOString(), ends_at: end.toISOString(), updated_at: now.toISOString(),
+    }).eq("id", tx.subscription_id).eq("user_id", tx.user_id).neq("status", "active");
+    if (subError) return { verified: false, status: "pending", error: "Payment verified but subscription activation failed" };
   }
   return { verified: true, status: "successful" };
 }
@@ -106,7 +112,7 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const secretKey = Deno.env.get("FLW_SECRET_KEY");
   const secretHash = Deno.env.get("FLW_SECRET_HASH");
-  const redirectUrl = "https://prospectflow-solutions.onrender.com/billing-return.html";
+  const redirectUrl = APP_ORIGIN + "/billing-return.html";
 
   if (!supabaseUrl || !serviceKey || !anonKey) return json({ error: "Server configuration incomplete" }, 500);
   if (!secretKey) return json({ error: "Flutterwave secret key is missing. Configure FLW_SECRET_KEY in Supabase Function Secrets." }, 503);
@@ -175,7 +181,6 @@ Deno.serve(async (req: Request) => {
       });
       return json({ received: true, ignored: true });
     }
-    if (tx.status === "successful") return json({ received: true, verified: true, duplicate: true });
     const outcome = await confirmPayment(admin, secretKey, tx, data?.id ? String(data.id) : null);
     await admin.schema("private").from("flutterwave_webhook_events").insert({
       event_id: event?.id ? String(event.id) : null, tx_ref: txRef,
@@ -204,11 +209,16 @@ Deno.serve(async (req: Request) => {
       .select("id,user_id,subscription_id,amount_minor,currency,tx_ref,provider_transaction_id,status")
       .eq("tx_ref", txRef).eq("user_id", authData.user.id).maybeSingle();
     if (lookupError || !tx) return json({ error: "Payment record not found" }, 404);
-    if (tx.status === "successful") return json({ verified: true, status: "successful" });
     const outcome = await confirmPayment(admin, secretKey, tx, transactionId ?? tx.provider_transaction_id);
     if (outcome.error) return json({ error: outcome.error }, 500);
     return json(outcome);
   }
+
+  const { data: checkoutAllowed, error: checkoutRateError } = await admin.rpc("pf_take_user_rate_slot", {
+    p_user_id: authData.user.id, p_action: "flutterwave_checkout", p_limit: 3, p_window_seconds: 300,
+  });
+  if (checkoutRateError) return json({ error: "Checkout is temporarily unavailable. Please try again shortly." }, 503);
+  if (!checkoutAllowed) return json({ error: "Too many checkout attempts. Please wait a few minutes and try again." }, 429);
 
   const priceId = body?.price_id;
   const currency = String(body?.currency ?? "USD").toUpperCase();

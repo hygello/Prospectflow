@@ -1,12 +1,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
-const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-pf-cron-secret","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
+const APP_ORIGIN=(Deno.env.get("APP_ORIGIN")||"").replace(/\/+$/,"");
+const cors={"Access-Control-Allow-Origin":APP_ORIGIN,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-pf-cron-secret","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const out=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:cors});
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return out(405,{error:"POST required"});
  const root=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY");
- if(!root||!url||!anon)return out(500,{error:"Scheduler is not configured."});
+ if(!APP_ORIGIN||!root||!url||!anon)return out(500,{error:"Scheduler is not configured."});
  const secret=req.headers.get("x-pf-cron-secret")||"";
  const db=createClient(url,root,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:valid,error:ve}=await db.rpc("pf_validate_scheduler_secret",{p_candidate:secret});

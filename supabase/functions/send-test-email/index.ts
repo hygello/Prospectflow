@@ -1,11 +1,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.120.0";
-const URL=Deno.env.get("SUPABASE_URL")!,ANON=Deno.env.get("SUPABASE_ANON_KEY")!,ROOT=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+const URL=Deno.env.get("SUPABASE_URL")!,ANON=Deno.env.get("SUPABASE_ANON_KEY")!,ROOT=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,VAULT_KEY=Deno.env.get("EMAIL_VAULT_KEY")||"";
+const APP_ORIGIN=(Deno.env.get("APP_ORIGIN")||"").replace(/\/+$/,"");const cors={"Access-Control-Allow-Origin":APP_ORIGIN,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const out=(x:unknown,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...cors,"Content-Type":"application/json"}});
 const te=new TextEncoder(),td=new TextDecoder();
-async function decrypt(v:string){const b=Uint8Array.from(atob(v),c=>c.charCodeAt(0)),h=await crypto.subtle.digest("SHA-256",te.encode("prospectflow-email-vault-v1:"+ROOT)),k=await crypto.subtle.importKey("raw",h,"AES-GCM",false,["decrypt"]);return td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},k,b.slice(12)))}
-async function encrypt(v:string){const h=await crypto.subtle.digest("SHA-256",te.encode("prospectflow-email-vault-v1:"+ROOT)),k=await crypto.subtle.importKey("raw",h,"AES-GCM",false,["encrypt"]),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,te.encode(v)),a=new Uint8Array(12+ct.byteLength);a.set(iv);a.set(new Uint8Array(ct),12);return btoa(String.fromCharCode(...a))}
+async function decryptWithKey(v:string,key:string){const b=Uint8Array.from(atob(v),c=>c.charCodeAt(0)),h=await crypto.subtle.digest("SHA-256",te.encode("prospectflow-email-vault-v1:"+key)),k=await crypto.subtle.importKey("raw",h,"AES-GCM",false,["decrypt"]);return td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},k,b.slice(12)))}
+async function decrypt(v:string){const keys=[VAULT_KEY,ROOT].filter((x,i,a)=>!!x&&a.indexOf(x)===i);let last:unknown;for(const key of keys){try{return await decryptWithKey(v,key)}catch(e){last=e}}throw last||new Error("Mailbox credentials could not be decrypted.")}
+async function encrypt(v:string){if(!VAULT_KEY)throw new Error("EMAIL_VAULT_KEY is not configured.");const h=await crypto.subtle.digest("SHA-256",te.encode("prospectflow-email-vault-v1:"+VAULT_KEY)),k=await crypto.subtle.importKey("raw",h,"AES-GCM",false,["encrypt"]),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,te.encode(v)),a=new Uint8Array(12+ct.byteLength);a.set(iv);a.set(new Uint8Array(ct),12);return btoa(String.fromCharCode(...a))}
+
 function b64url(v:string){return btoa(unescape(encodeURIComponent(v))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return out({error:"Method not allowed."},405);
