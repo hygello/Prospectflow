@@ -183,6 +183,22 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
      if(!event){const subject=String(h.subject||"").replace(/^(?:\s*(?:re|fw|fwd)\s*:\s*)+/i,"").trim().toLowerCase();event=can.find((x:any)=>String(x.event_data?.subject||"").replace(/^(?:\s*(?:re|fw|fwd)\s*:\s*)+/i,"").trim().toLowerCase()===subject)||null;}
      const prospectId=prospect?.id||event?.event_data?.prospect_id||old?.prospect_id||null;
      const campaignId=event?(campaigns.get(event.job_id)||event.event_data?.campaign_id||null):(old?.campaign_id||null);
+     const feedbackText=String(h.subject||"")+" "+String(h.text||"")+" "+String(h.html||"");
+     const isComplaint=/spam complaint|abuse report|reported as spam|user complaint|feedback loop/i.test(feedbackText)||/^(?:abuse|complaints?)@/i.test(sender);
+     const isBounce=/delivery status notification|undeliverable|delivery failed|returned mail|failure notice|mail delivery subsystem|could not be delivered|permanent delivery failure/i.test(feedbackText)||/^(?:mailer-daemon|postmaster)@/i.test(sender);
+     if(isComplaint||isBounce){
+      const targets=[...new Set((feedbackText.match(/[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\\.[a-z]{2,}/gi)||[]).map((x:string)=>x.toLowerCase()))].filter((x:string)=>x!==String(co.account_email||"").toLowerCase()&&x!==sender);
+      for(const target of targets){
+       const {error:suppressionError}=await db.from("email_suppressions").upsert({user_id:uid,email:target,reason:isComplaint?"complaint":"bounce"},{onConflict:"user_id,email"});
+       if(suppressionError)throw suppressionError;
+       for(const ev of events.get(target)||[]){
+        const status=isComplaint?"complaint":"bounced";
+        const {error:feedbackError}=await db.from("email_delivery_events").update({status,error_message:isComplaint?"Mailbox reported a spam complaint":"Mailbox reported this recipient as undeliverable",event_data:{...(ev.event_data||{}),feedback_source:"custom_imap_delivery_feedback",feedback_message_id:externalId}}).eq("id",ev.id).eq("user_id",uid).eq("status","sent");
+        if(feedbackError)throw feedbackError;
+       }
+      }
+      h.automated=true;
+     }
      if(h.automated&&!prospect&&!event){if(old){const {error:hideError}=await db.from("inbox_messages").update({automated_hidden:true,from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],decoded_at:new Date().toISOString(),synced_at:new Date().toISOString(),status:"unread",folder_label:item.folder.label,is_junk:!!item.folder.junk}).eq("id",old.id).eq("user_id",uid);if(hideError)throw hideError;}else{const {error:hideError}=await db.from("inbox_messages").insert({user_id:uid,connection_id:id,provider:"custom_imap_smtp",direction:"inbound",from_email:h.from,to_email:h.to,subject:h.subject,body:h.text||"",text_body:h.text||"",html_body:h.html||"",raw_headers:h.raw_headers||[],automated_hidden:true,decoded_at:new Date().toISOString(),status:"unread",received_at:h.date&&!Number.isNaN(Date.parse(h.date))?new Date(h.date).toISOString():new Date().toISOString(),external_message_id:externalId,external_thread_id:"imap:"+id+":"+item.uid,synced_at:new Date().toISOString(),folder_label:item.folder.label,is_junk:!!item.folder.junk});if(hideError&&hideError.code!=="23505")throw hideError;added++;}continue;}
      if(old&&hidden.has(old.id)){skippedHidden++;continue;}
      const replyProspect=prospect||(pr.data||[]).find((x:any)=>x.id===prospectId)||null;
