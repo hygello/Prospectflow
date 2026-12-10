@@ -39,7 +39,7 @@ The main app is static; no frontend build is required.
    ```
 3. Serve the root over HTTP, for example:
    ```sh
-   npx serve .
+   npx serve public
    ```
 4. Open the local URL printed by the server. Do not use `file://`; authentication and API requests need an HTTP origin.
 5. The Supabase project URL and publishable key in browser code are public client configuration. Never put a service-role/secret key in frontend code.
@@ -88,7 +88,7 @@ The main Render Static Site does not require server environment variables. Its S
 Render Static Site: `prospectflow-solutions`, repository `hygello/Prospectflow`, branch `main`.
 
 - Build command: `echo 'Static site ready'`
-- Publish directory: `.`
+- Publish directory: `public`
 - Auto-deploy: enabled on commits to `main`
 
 Push reviewed changes to `main`, then confirm the Render deploy has completed before testing.

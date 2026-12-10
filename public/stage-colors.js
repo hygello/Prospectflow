@@ -1,12 +1,12 @@
 /* Shared ProspectFlow stage palette. Change stage colours here once. */
 (function(){
   const colors = Object.freeze({
-    new:"#94A3B8",
-    qualified:"#FACC15",
-    contacted:"#F97316",
-    replied:"#34D399",
-    customer:"#A78BFA",
-    not_interested:"#52525B"
+    new:"#8E8E93",
+    qualified:"#C7C7CC",
+    contacted:"#FFFFFF",
+    replied:"#FF453A",
+    customer:"#FF453A",
+    not_interested:"#636366"
   });
   window.PF_STAGE_COLORS = colors;
   window.PFstageColor = function(status){
