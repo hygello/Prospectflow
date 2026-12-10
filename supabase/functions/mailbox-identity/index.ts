@@ -18,7 +18,7 @@ function normalizeImage(bytes:Uint8Array){
  inspectWebp(bytes);
  return ImageMagick.read(bytes,(img)=>{
   if(img.width<1||img.height<1||img.width>1024||img.height>1024||img.width*img.height>1048576)throw Error("Image dimensions exceed the safe processing limit.");
-  img.strip();img.resize(128,128);
+  img.strip();if(img.width>=img.height)img.resize(128,Math.max(1,Math.round(128*img.height/img.width)));else img.resize(Math.max(1,Math.round(128*img.width/img.height)),128);
   let result=new Uint8Array();
   for(const quality of [65,50,35,20,10]){img.quality=quality;result=img.write(MagickFormat.WebP,data=>data);if(result.length<=5120)break;}
   if(!result.length||result.length>5120)throw Error("This image cannot be safely compressed below 5 KB.");
@@ -49,7 +49,7 @@ Deno.serve(async(req:Request)=>{
  if(ue||!user)return out({error:"Please sign in again."},401);
  const db=createClient(SUPABASE_URL,ROOT,{auth:{persistSession:false,autoRefreshToken:false}});
  try{
-  const declaredLength=Number(req.headers.get("content-length")||0);if(declaredLength>262144)return out({error:"Image request is too large."},413);const b=await req.json(),action=String(b.action||"");
+  const declaredLength=Number(req.headers.get("content-length")||0);if(declaredLength>262144)return out({error:"Image request is too large."},413);const reader=req.body?.getReader();if(!reader)return out({error:"Request body is missing."},400);const chunks:Uint8Array[]=[];let bodySize=0;while(true){const part=await reader.read();if(part.done)break;bodySize+=part.value.length;if(bodySize>262144){await reader.cancel();return out({error:"Image request is too large."},413);}chunks.push(part.value);}const bodyBytes=new Uint8Array(bodySize);let bodyOffset=0;for(const chunk of chunks){bodyBytes.set(chunk,bodyOffset);bodyOffset+=chunk.length;}const b=JSON.parse(new TextDecoder().decode(bodyBytes)),action=String(b.action||"");
   if(action==="list"){
    const {data:connections,error:ce}=await db.from("email_connections").select("id,provider,account_email,display_name,status").eq("user_id",user.id).eq("status","connected").in("provider",["gmail","outlook","custom_imap_smtp","resend","brevo"]).order("created_at",{ascending:false});
    if(ce)throw ce;
@@ -66,7 +66,7 @@ Deno.serve(async(req:Request)=>{
    if(ee)throw ee;
    const otherCount=(existing||[]).reduce((n:any,x:any)=>n+(Array.isArray(x.images)?x.images.length:0),0);
    if(otherCount+images.length>3)return out({error:"Your account can store three images in total across all mailboxes."},400);
-   const clean=(v:any,max:number)=>String(v??"").trim().slice(0,max);
+   const clean=(v:any,max:number)=>String(v??"").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,max);
    const payload={user_id:user.id,connection_id:connectionId,sender_name:clean(b.sender_name,120),job_title:clean(b.job_title,120),company_name:clean(b.company_name,160),phone:clean(b.phone,60),website:clean(b.website,300),signature_text:clean(b.signature_text,2000),signature_html:clean(b.signature_html,10000),images,updated_at:new Date().toISOString()};
    const {data:saved,error:se}=await db.from("mailbox_identities").upsert(payload,{onConflict:"user_id,connection_id"}).select("*").single();
    if(se)throw se;
