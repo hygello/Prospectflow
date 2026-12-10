@@ -1120,19 +1120,16 @@ pfDb.auth.onAuthStateChange(function(event,session){
   if(pfSession){
    var hasCachedDashboard=pfRestoreDashboardCache(pfSession.user.id);
    S.tab='home';
-   if(hasCachedDashboard){S.scr='app';draw();}
-   else{S.scr='boot';draw(1);}
+   // Never render the full-page boot skeleton for a returning or new session.
+   // Open the real workspace immediately; refresh live data in the background.
+   S.scr='app';S.tab='home';draw();
    var workspaceLoad=pfLoadWorkspaceData();
    try{
-    // Never leave a signed-in user trapped on the boot skeleton if a Supabase
-    // table request stalls. Keep the data load running in the background.
-    await Promise.race([workspaceLoad,new Promise(function(_,reject){setTimeout(function(){reject(new Error('Dashboard startup timed out'));},15000);})]);
-    if(pfSession&&S.scr==='boot'){S.scr='app';draw();}
-    else if(pfSession&&S.scr==='app'&&S.tab==='home')draw(1);
+    await Promise.race([workspaceLoad,new Promise(function(_,reject){setTimeout(function(){reject(new Error('Dashboard data is taking longer than expected'));},12000);})]);
+    if(pfSession&&S.scr==='app'&&S.tab==='home')draw(1);
    }catch(loadError){
     pfLogDiagnostic(loadError,'workspace_startup');
-    if(pfSession&&hasCachedDashboard){S.scr='app';S.tab='home';draw();}
-    else if(pfSession){S.scr='app';S.tab='home';draw();toast('Dashboard data is temporarily unavailable.');}
+    if(pfSession){S.scr='app';S.tab='home';draw();toast('Some dashboard data is temporarily unavailable.');}
    }
   }else{
    S.scr='landing';
