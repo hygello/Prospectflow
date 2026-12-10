@@ -489,10 +489,10 @@ Deno.serve(async (req: Request) => {
     if(input.action==="import"){
       const leadId=String(input.lead_id||"").trim();
       if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(leadId))return json({error:"A valid lead ID is required."},400);
-      const {data:lead,error:leadError}=await db.from("discovered_leads").select("id,user_id,prospect_id,imported_to_prospects,business_name,contact_name,email,website,industry,location,source,source_url,description").eq("id",leadId).eq("user_id",user.id).maybeSingle();
+      const {data:lead,error:leadError}=await db.from("discovered_leads").select("id,user_id,prospect_id,imported_to_prospects,business_name,contact_name,email,website,industry,location,source,source_url,description,raw_result").eq("id",leadId).eq("user_id",user.id).maybeSingle();
       if(leadError)throw leadError;
       if(!lead)return json({error:"This lead was not found in your account."},404);
-      const prospectFields="id,company_name,contact_name,email,website,industry,location,source,status,notes";
+      const prospectFields="id,company_name,contact_name,email,phone,website,industry,location,source,status,notes";
       if(lead.prospect_id){
         const {data:existingProspect,error:existingProspectError}=await db.from("prospects").select(prospectFields).eq("id",lead.prospect_id).eq("user_id",user.id).maybeSingle();
         if(existingProspectError)throw existingProspectError;
@@ -501,7 +501,7 @@ Deno.serve(async (req: Request) => {
       const notes=[lead.description,lead.source_url?"Source: "+lead.source_url:null].filter(Boolean).join("\n").slice(0,2000)||null;
       const {data:prospect,error:prospectError}=await db.from("prospects").insert({
         user_id:user.id,company_name:lead.business_name,contact_name:lead.contact_name||null,email:lead.email||null,
-        website:lead.website||null,industry:lead.industry||null,location:lead.location||null,
+        phone:(lead.raw_result?.contact_info?.phone||[])[0]||null,website:lead.website||null,industry:lead.industry||null,location:lead.location||null,
         source:lead.source||"Lead Finder",status:"new",notes
       }).select(prospectFields).single();
       if(prospectError)throw prospectError;
