@@ -145,8 +145,8 @@ Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("o
   const senderOf=(v:string)=>{const m=String(v||"").match(/[a-z0-9.!#$%&'*+/=?^_{}~-]+@[a-z0-9.-]+\.[a-z]{2,}/i);return (m?.[0]||"").toLowerCase()};
   const senders=[...new Set(headerRows.map(x=>senderOf(x.headers.from)).filter(x=>x&&x!==String(co.account_email||"").toLowerCase()))];
   syncStep="matching messages to prospects and sent campaigns";const [pr,ev,hi]=await Promise.all([
-   db.from("prospects").select("id,email,status").eq("user_id",uid),
-   senders.length?db.from("email_delivery_events").select("job_id,recipient_email,provider_message_id,event_data,occurred_at").eq("user_id",uid).eq("status","sent").order("occurred_at",{ascending:false}):Promise.resolve({data:[],error:null}),
+   senders.length?db.from("prospects").select("id,email,status").eq("user_id",uid).in("email",senders):Promise.resolve({data:[],error:null}),
+   senders.length?db.from("email_delivery_events").select("job_id,recipient_email,provider_message_id,event_data,occurred_at").eq("user_id",uid).eq("status","sent").in("recipient_email",senders).order("occurred_at",{ascending:false}):Promise.resolve({data:[],error:null}),
    db.from("user_hidden_items").select("item_key").eq("user_id",uid).eq("item_type","message")
   ]);
   if(pr.error)throw pr.error;if(ev.error)throw ev.error;if(hi.error)throw hi.error;
