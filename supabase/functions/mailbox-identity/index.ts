@@ -6,7 +6,6 @@ await initializeImageMagick(wasmBytes);
 const SUPABASE_URL=Deno.env.get("SUPABASE_URL")!,ANON=Deno.env.get("SUPABASE_ANON_KEY")!,ROOT=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const cors={"Access-Control-Allow-Origin":"https://prospectflow-solutions.onrender.com","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const out=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
-const byteLength=(s:string)=>new TextEncoder().encode(s).length;
 function decodeBase64(s:string){const raw=atob(s);return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 function inspectWebp(bytes:Uint8Array){
  const u32=(o:number)=>bytes[o]|(bytes[o+1]<<8)|(bytes[o+2]<<16)|(bytes[o+3]<<24);
@@ -19,7 +18,7 @@ function inspectWebp(bytes:Uint8Array){
   if(offset===12&&kind==="VP8X"){
    if(size!==10)throw Error("The image is malformed.");
    const flags=bytes[start];
-   if(flags&0x2e)throw Error("Images containing embedded metadata or animation are not accepted.");alphaFlag=!!(flags&0x10);
+   if(flags&0xef)throw Error("Images containing embedded metadata, animation or reserved flags are not accepted.");alphaFlag=!!(flags&0x10);
    width=1+bytes[start+4]+(bytes[start+5]<<8)+(bytes[start+6]<<16);
    height=1+bytes[start+7]+(bytes[start+8]<<8)+(bytes[start+9]<<16);
    extended=true;
