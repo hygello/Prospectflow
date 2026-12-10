@@ -47,6 +47,7 @@ begin
 end;
 $$;
 revoke all on function private.enforce_mailbox_identity_image_cap() from public, anon, authenticated;
+grant execute on function private.enforce_mailbox_identity_image_cap() to service_role;
 drop trigger if exists mailbox_identity_image_cap on public.mailbox_identities;
 create trigger mailbox_identity_image_cap
 before insert or update of images, user_id
