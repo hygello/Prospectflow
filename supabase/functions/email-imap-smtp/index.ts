@@ -6,7 +6,9 @@ const out=(s:number,d:unknown)=>new Response(JSON.stringify(d),{status:s,headers
 const te=new TextEncoder(),td=new TextDecoder();
 const normId=(v:any)=>String(v||"").trim().replace(/^<|>$/g,"").replace(/\s+/g,"").toLowerCase();
 function analyzeReply(text:string,contactName:string){
- const lower=String(text||"").slice(0,5000).toLowerCase();
+ const lines=String(text||"").slice(0,5000).split(/\r?\n/),visible:string[]=[];
+ for(const line of lines){if(/^\s*On .+wrote:/i.test(line))break;if(/^\s*>/.test(line))continue;visible.push(line);}
+ const lower=visible.join("\n").toLowerCase();
  const sentiment=/unsubscribe|remove me|stop emailing|do not contact|don't contact|opt.?out/.test(lower)?"unsubscribe":/out of office|automatic reply|auto.?reply|on leave|away until|vacation responder/.test(lower)?"out_of_office":/not now|later this year|next quarter|not at the moment|circle back|follow up in|maybe next/.test(lower)?"not_now":/interested|sounds good|let's talk|lets talk|schedule|book a call|send (?:me )?(?:more|details)|pricing|quote|proposal|tell me more/.test(lower)?"interested":"neutral";
  const first=String(contactName||"").trim().split(/\s+/)[0],greeting=first?"Hi "+first+",":"Hi there,";
  const draft=sentiment==="interested"?greeting+" Thanks for getting back to me. I'd be happy to share the relevant details and discuss a suitable next step. What would be most useful for you?":sentiment==="not_now"?greeting+" Thanks for letting me know. I understand the timing may not be right. Would it be alright if I checked back at a more convenient time?":"";
