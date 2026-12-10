@@ -1,4 +1,4 @@
-# ClickorFlow Solutions
+# Pliko Flow Solutions
 
 Responsive static web app hosted on Render. The frontend is plain HTML/CSS/JavaScript with Supabase JS. Backend operations run in Supabase Edge Functions. Public search also uses a separate Node.js relay on Render.
 
@@ -10,7 +10,7 @@ Store credentials and recovery codes in a password manager. Share access only us
 |---|---|---|
 | GitHub | Source and deployment source | Account with access to `hygello/Prospectflow` |
 | Render | Static website and Node.js search relay hosting | Workspace owning `prospectflow-solutions` and `prospectflow-google-search` |
-| Supabase | Database, Auth, Edge Functions, encrypted mailbox credentials | **Essentials.ai** organization (connected account label: “Essential solutions”); **ClickorFlow Solutions** project |
+| Supabase | Database, Auth, Edge Functions, encrypted mailbox credentials | **Essentials.ai** organization (connected account label: “Essential solutions”); **Pliko Flow Solutions** project |
 | Flutterwave | Subscription checkout, transaction verification and webhook | Merchant account |
 | Google Cloud | Gmail OAuth client | Project owner account |
 | Microsoft Entra ID / Azure | Outlook / Microsoft Graph OAuth client | App-registration owner account |
@@ -23,8 +23,8 @@ Store credentials and recovery codes in a password manager. Share access only us
 ### Domain and sign-in
 
 - No separate custom domain or registrar is configured. The app uses Render's `onrender.com` hostname; Render manages DNS/TLS.
-- ClickorFlow account sign-in is email/password through Supabase Auth.
-- No Google/Facebook/Apple social sign-in is configured. Google and Microsoft OAuth are for connecting mailboxes, not signing in to ClickorFlow.
+- Pliko Flow account sign-in is email/password through Supabase Auth.
+- No Google/Facebook/Apple social sign-in is configured. Google and Microsoft OAuth are for connecting mailboxes, not signing in to Pliko Flow.
 - Google Fonts is used for typography. Public web search uses Google's public HTML results and other public-source providers.
 
 ## Install and run locally
@@ -143,7 +143,7 @@ The connected Supabase organization is currently on the **Free** plan. Supabase 
 
 ### Restore Supabase
 
-1. Open **ClickorFlow Solutions** in the Supabase Dashboard.
+1. Open **Pliko Flow Solutions** in the Supabase Dashboard.
 2. Because the current organization is on the Free plan, do not assume that a scheduled daily backup exists. Locate the latest manual encrypted export in your private backup storage. Supabase recommends regular Free-plan exports with the CLI `db dump` command; see [Supabase database backups](https://supabase.com/docs/guides/platform/backups).
 3. Prefer restoring to a separate recovery project first. Validate users, subscriptions, payment records, RLS, Edge Functions and mailbox connection records before switching production.
 4. A direct production restore can overwrite newer data. Coordinate a maintenance window and stop writes first. Follow the Supabase CLI restore instructions for the backup format you exported.
