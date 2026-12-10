@@ -193,7 +193,7 @@ button.row:active{background:var(--act)}
 .st-row{min-height:64px;padding:12px 16px;gap:14px}
 .st-icon{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--act)}
 .st-chev{color:var(--t3);width:18px;height:18px;flex:none}
-.st-profile{display:flex;align-items:center;gap:14px}\n.st-appearance{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:start}\n.st-appearance>.m{display:flex;flex-direction:column;gap:5px;min-width:0}\n.st-appearance .seg{width:min(100%,190px);margin-top:7px;gap:4px}\n.st-appearance .seg button{min-width:0;flex:1}\n.pf-choice{padding:8px 0;min-height:56px;border:0;gap:12px}\n.pf-choice input{width:19px;height:19px;flex:none;accent-color:var(--red)}\n.pf-choice .m{display:flex;flex-direction:column;gap:2px}
+.st-profile{display:flex;align-items:center;gap:14px}.st-profile-click{width:100%;text-align:left;color:var(--tx);cursor:pointer;border:0}.st-profile-click:active{background:var(--act)}\n.st-appearance{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:start}\n.st-appearance>.m{display:flex;flex-direction:column;gap:5px;min-width:0}\n.st-appearance .seg{width:min(100%,190px);margin-top:7px;gap:4px}\n.st-appearance .seg button{min-width:0;flex:1}\n.pf-choice{padding:8px 0;min-height:56px;border:0;gap:12px}\n.pf-choice input{width:19px;height:19px;flex:none;accent-color:var(--red)}\n.pf-choice .m{display:flex;flex-direction:column;gap:2px}
 </style>
 <style id="pf-original-typography">
 /* Restore the original Pliko Flow type hierarchy; preserve updated content and layout. */
@@ -399,8 +399,49 @@ function pfSettingsSections(){
 function pfSettingsRow(page,icon,title,sub){
  return '<button class="row st-row" data-a="st-open" data-v="'+page+'"><span class="st-icon">'+ic(icon)+'</span><span class="m"><span class="t">'+title+'</span><br><span class="s">'+sub+'</span></span><span class="st-chev">'+ic('chev')+'</span></button>';
 }
+
+var pfMailboxIdentity={connections:[],identities:[],connectionId:'',images:[],draft:null};
+function pfIdentityFor(id){return pfMailboxIdentity.identities.find(function(x){return String(x.connection_id)===String(id);})||null}
+function pfIdentityLoadForm(id){var x=pfIdentityFor(id);pfMailboxIdentity.connectionId=id;pfMailboxIdentity.images=x&&Array.isArray(x.images)?x.images.slice(0,3):[];pfMailboxIdentity.draft=null}
+function pfIdentityCaptureDraft(){var ids=['pfIdentitySender','pfIdentityTitle','pfIdentityCompany','pfIdentityPhone','pfIdentityWebsite','pfIdentitySignature'],d={};ids.forEach(function(id){var e=document.getElementById(id);if(e)d[id]=e.value});pfMailboxIdentity.draft=d;}
+async function pfIdentityOpen(){var r=await pfDb.functions.invoke('mailbox-identity',{body:{action:'list'}});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data&&r.data.error)throw new Error(r.data.error);pfMailboxIdentity.connections=r.data.connections||[];pfMailboxIdentity.identities=r.data.identities||[];var current=pfMailboxIdentity.connections.find(function(x){return x.id===pfMailboxIdentity.connectionId;})||pfMailboxIdentity.connections[0];pfIdentityLoadForm(current?current.id:'');pfSettingsPage='identity';draw(1)}
+function pfIdentityPage(){
+ var conns=pfMailboxIdentity.connections,id=pfMailboxIdentity.connectionId,x=pfIdentityFor(id)||{},d=pfMailboxIdentity.draft||{},images=pfMailboxIdentity.images||[],other=pfMailboxIdentity.identities.filter(function(i){return i.connection_id!==id;}).reduce(function(n,i){return n+(Array.isArray(i.images)?i.images.length:0);},0);
+ var opts=conns.map(function(c){return '<option value="'+pfEscape(c.id)+'" '+(c.id===id?'selected':'')+'>'+pfEscape((c.display_name||c.provider||'Mailbox')+' · '+c.account_email)+'</option>';}).join('');
+ var rows=images.map(function(im,i){return '<div class="row" style="padding:8px 0;min-height:56px"><img src="'+im.data_url+'" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:10px"><div class="m"><div class="t">'+pfEscape(im.name||('Image '+(i+1)))+'</div><div class="s">Compressed image · maximum 5 KB</div></div><button class="btn sm g" data-a="identity-image-remove" data-v="'+i+'">Remove</button></div>';}).join('');
+ if(!conns.length)return '<div class="top"><button class="btn g sm" data-a="st-back">'+ic('back')+'Back</button><span class="logo"><b>Pliko</b> Flow</span></div><h1>Mailbox identity</h1><section class="card stack"><p class="cap">Connect Gmail, Outlook or IMAP/SMTP before customizing a sender identity.</p><button class="btn g f" data-a="st-back">Back to Settings</button></section>';
+ return '<div class="top"><button class="btn g sm" data-a="st-back">'+ic('back')+'Back</button><span class="logo"><b>Pliko</b> Flow</span></div><div><h1>Mailbox identity</h1><p class="sub">Choose how your emails appear to recipients.</p></div><section class="card stack">'+
+ '<label class="lb">Connected mailbox<span class="in"><select id="pfIdentityConnection" style="width:100%;background:transparent;border:0;color:var(--tx);outline:0">'+opts+'</select></span></label>'+
+ '<label class="lb">Sender name<span class="in"><input id="pfIdentitySender" maxlength="120" placeholder="Name recipients will see" value="'+pfEscape(d.pfIdentitySender!==undefined?d.pfIdentitySender:(x.sender_name||''))+'"></span></label>'+
+ '<label class="lb">Job title<span class="in"><input id="pfIdentityTitle" maxlength="120" placeholder="e.g. Sales Manager" value="'+pfEscape(d.pfIdentityTitle!==undefined?d.pfIdentityTitle:(x.job_title||''))+'"></span></label>'+
+ '<label class="lb">Company<span class="in"><input id="pfIdentityCompany" maxlength="160" placeholder="Company name" value="'+pfEscape(d.pfIdentityCompany!==undefined?d.pfIdentityCompany:(x.company_name||''))+'"></span></label>'+
+ '<label class="lb">Phone<span class="in"><input id="pfIdentityPhone" maxlength="60" placeholder="+234..." value="'+pfEscape(d.pfIdentityPhone!==undefined?d.pfIdentityPhone:(x.phone||''))+'"></span></label>'+
+ '<label class="lb">Website<span class="in"><input id="pfIdentityWebsite" maxlength="300" placeholder="https://example.com" value="'+pfEscape(d.pfIdentityWebsite!==undefined?d.pfIdentityWebsite:(x.website||''))+'"></span></label>'+
+ '<label class="lb">Signature text<span class="in" style="padding:0"><textarea id="pfIdentitySignature" class="ta" style="min-height:100px" maxlength="2000" placeholder="Add a short sign-off and contact details">'+pfEscape(d.pfIdentitySignature!==undefined?d.pfIdentitySignature:(x.signature_text||''))+'</textarea></span></label>'+
+ '<div class="stack" style="gap:8px"><div><h3>Signature images</h3><div class="cap">'+(other+images.length)+' of 3 images used across your account</div></div><p class="cap">Maximum 3 images per person. Every image must be 5 KB or smaller. Images are resized and compressed before upload.</p><input id="pfIdentityImageInput" type="file" accept="image/png,image/jpeg,image/webp" '+(other+images.length>=3?'disabled':'')+'><div id="pfIdentityImageList">'+(rows||'<div class="empty">No signature images added.</div>')+'</div></div>'+
+ '<section class="card stack" style="background:var(--act);box-shadow:none"><h3>Live signature preview</h3><div id="pfIdentityPreview" class="cap">'+pfEscape(x.signature_text||'Your signature will appear here.')+'</div><div class="row" style="padding:0;border:0;flex-wrap:wrap">'+images.map(function(im){return '<img src="'+im.data_url+'" alt="" style="max-width:72px;max-height:48px;object-fit:contain;border-radius:6px">';}).join('')+'</div></section>'+
+ '<button class="btn f" data-a="identity-save">Save mailbox identity</button><p class="cap">Gmail, Outlook and some SMTP providers enforce their own verified sender-name rules. Pliko Flow applies the custom identity wherever the provider permits it.</p></section>';
+}
+async function pfIdentityCompress(file){
+ if(!file||!/^image\/(png|jpeg|webp)$/i.test(file.type))throw Error('Choose a PNG, JPEG or WebP image. Animated images and other file types are not accepted.');
+ if(file.size>2097152)throw Error('Choose an image smaller than 2 MB before compression.');
+ var bitmap=await createImageBitmap(file);if(bitmap.width>2048||bitmap.height>2048||bitmap.width*bitmap.height>4194304){bitmap.close();throw Error('Images must be no larger than 2048 × 2048 pixels.');}var canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ for(var size=128;size>=32;size=Math.floor(size*.75)){canvas.width=size;canvas.height=size;var scale=Math.min(size/bitmap.width,size/bitmap.height),w=Math.max(1,Math.round(bitmap.width*scale)),h=Math.max(1,Math.round(bitmap.height*scale));ctx.clearRect(0,0,size,size);ctx.drawImage(bitmap,(size-w)/2,(size-h)/2,w,h);for(var q=.72;q>=.12;q-=.1){var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/webp',q)});if(blob&&blob.size<=5120){var data=await new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(reader.result)};reader.onerror=reject;reader.readAsDataURL(blob)});bitmap.close();return {name:file.name,type:'image/webp',data_url:data};}}}
+ bitmap.close();throw Error('This image could not be compressed below 5 KB. Try a simpler or smaller image.');
+}
+async function pfIdentityAddImages(files){
+ var selected=Array.from(files||[]);if(!selected.length)return;pfIdentityCaptureDraft();var other=pfMailboxIdentity.identities.filter(function(i){return i.connection_id!==pfMailboxIdentity.connectionId;}).reduce(function(n,i){return n+(Array.isArray(i.images)?i.images.length:0);},0),room=Math.max(0,3-other-pfMailboxIdentity.images.length);if(selected.length>room)throw Error('You can store only three images in total across your Pliko Flow account.');for(var i=0;i<selected.length;i++)pfMailboxIdentity.images.push(await pfIdentityCompress(selected[i]));draw(1);
+}
+async function pfIdentitySave(){
+ var get=function(id){var el=document.getElementById(id);return el?el.value.trim():''},id=pfMailboxIdentity.connectionId;if(!id)throw Error('Choose a connected mailbox.');
+ var payload={action:'save',connection_id:id,sender_name:get('pfIdentitySender'),job_title:get('pfIdentityTitle'),company_name:get('pfIdentityCompany'),phone:get('pfIdentityPhone'),website:get('pfIdentityWebsite'),signature_text:get('pfIdentitySignature'),images:pfMailboxIdentity.images};
+ var button=document.querySelector('[data-a="identity-save"]');if(button)button.disabled=true;
+ try{var r=await pfDb.functions.invoke('mailbox-identity',{body:payload});if(r.error)throw new Error(await pfFunctionError(r.error));if(r.data&&r.data.error)throw new Error(r.data.error);pfMailboxIdentity.identities=pfMailboxIdentity.identities.filter(function(x){return x.connection_id!==id;});pfMailboxIdentity.identities.push(r.data.identity);pfIdentityLoadForm(id);draw(1);toast('Mailbox identity saved.');}finally{var b=document.querySelector('[data-a="identity-save"]');if(b)b.disabled=false;}
+}
+
 function SettingsView(){
  var sections=pfSettingsSections(),page=pfSettingsPage;
+ if(page==='identity')return pfIdentityPage();
  var titles={email:'Email sending',mail:'Mailboxes',warm:'Warm-up and limits',follow:'Follow-ups',meet:'Meeting links',capture:'Lead capture',crm:'CRM webhooks',sub:'Subscription'};
  if(page!=='home'){
   var map={email:[0],mail:[1,2],warm:[3],follow:[4],meet:[5],capture:[6],crm:[7],sub:[8]},content=(map[page]||[]).map(function(i){return sections[i]||''}).join('');
@@ -408,7 +449,7 @@ function SettingsView(){
  }
  var active=pfAccountEmail()||'Signed-in account';
  return '<div class="top"><span class="logo"><b>Pliko</b> Flow</span><button class="btn g sm" data-a="st-exit">Done</button></div><div><h1>Settings</h1><p class="sub">Connections, sending and automation</p></div>'+
- '<section class="card st-profile"><div class="av">'+pfInitials()+'</div><div class="m"><div class="t">'+pfEscape(pfAccountName())+'</div><div class="s">'+pfEscape(active)+'</div></div><span class="pill"><i style="background:var(--red)"></i>Account</span></section>'+
+ '<button class="card st-profile st-profile-click" data-a="identity-open" type="button"><div class="av">'+pfInitials()+'</div><div class="m"><div class="t">'+pfEscape(pfAccountName())+'</div><div class="s">'+pfEscape(active)+'</div><div class="cap">Profile and mailbox identity</div></div><span class="st-chev">'+ic('chev')+'</span></button>'+
  '<div class="st-lab">CONNECTIONS</div><section class="card flush">'+pfSettingsRow('email','send','Email sending',(pfConnections.some(function(x){return x.provider==='resend'||x.provider==='brevo';})?'Provider connected':'Set up a sending provider'))+pfSettingsRow('mail','mail','Mailboxes',pfConnections.filter(function(x){return x.status==='connected'&&(x.provider==='gmail'||x.provider==='outlook'||x.provider==='custom_imap_smtp');}).length+' connected')+'</section>'+
  '<div class="st-lab">SENDING</div><section class="card flush">'+pfSettingsRow('warm','shield','Warm-up and limits','Deliverability, daily caps, rotation')+'</section>'+
  '<div class="st-lab">AUTOMATION</div><section class="card flush">'+pfSettingsRow('follow','loop','Follow-ups',pfSequenceSteps.length+' configured steps')+pfSettingsRow('meet','cal','Meeting links',pfMeetingLinks.filter(function(x){return x.enabled;}).length+' active')+pfSettingsRow('capture','form','Lead capture',pfCaptureForms.length+' forms')+pfSettingsRow('crm','hook','CRM webhooks',pfCrmIntegrations.length+' connected')+'</section>'+
@@ -793,6 +834,8 @@ async function pfImportLead(id){
 }
 function go(v){close();var o={landing:['landing'],in:['auth','in'],up:['auth','up'],pay:['pay'],renew:['pay',1],check:['check'],app:['app'],stats:['stats'],set:['set']}[v];S.scr=o[0];if(v==='in'||v==='up')S.mode=v;if(v==='pay'||v==='renew')S.ren=v==='renew'?1:0;if(v==='pay'||v==='up'&&0)S.ren=0;
   if(v==='check'){S.ok=0;clearTimeout(ct);ct=setTimeout(function(){S.ok=1;if(S.scr==='check')draw()},2200)}draw();document.getElementById('main').scrollTop=0}
+document.addEventListener('change',function(e){if(e.target&&e.target.id==='pfIdentityConnection'){pfIdentityLoadForm(e.target.value);draw(1)}if(e.target&&e.target.id==='pfIdentityImageInput'){pfIdentityAddImages(e.target.files).catch(function(err){pfErrorToast(err,'mailbox_identity_image')});e.target.value='';}});
+document.addEventListener('input',function(e){if(e.target&&e.target.id==='pfIdentitySignature'){var p=document.getElementById('pfIdentityPreview');if(p)p.textContent=e.target.value||'Your signature will appear here.';}});
 document.addEventListener('click',function(e){
   if(e.target.id==='ov'){close();return}
   if(e.target.id==='tundo'){if(undo)undo();document.getElementById('toast').classList.remove('show');return}
@@ -829,7 +872,7 @@ document.addEventListener('click',function(e){
   else if(a==='cur'){S.cur=v;draw(1)}else if(a==='plan'){S.plan=+v;draw(1)}
   else if(a==='pay')go('check');
   else if(a==='per'){S.per=+v;draw(1)}else if(a==='flt'){S.flt=v;draw(1)}else if(a==='inb'){S.inb=v;draw(1)}
-  else if(a==='st-open'){pfSettingsPage=v;draw(1)}else if(a==='st-back'){pfSettingsPage='home';draw(1)}else if(a==='st-exit'){pfSettingsPage='home';go('app')}else if(a==='prov'){S.prov=v;draw(1)}else if(a==='conn'){pfConnectSendingProvider().catch(function(e){pfErrorToast(e,'ui_action');})}
+  else if(a==='identity-open'){pfIdentityOpen().catch(function(e){pfErrorToast(e,'mailbox_identity_load');})}else if(a==='identity-save'){pfIdentitySave().catch(function(e){pfErrorToast(e,'mailbox_identity_save');})}else if(a==='identity-image-remove'){pfIdentityCaptureDraft();pfMailboxIdentity.images.splice(Number(v),1);draw(1)}else if(a==='st-open'){pfSettingsPage=v;draw(1)}else if(a==='st-back'){pfSettingsPage='home';draw(1)}else if(a==='st-exit'){pfSettingsPage='home';go('app')}else if(a==='prov'){S.prov=v;draw(1)}else if(a==='conn'){pfConnectSendingProvider().catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='oauth'){pfConnectOAuth(v).catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='sync'){pfSyncMailbox(v).catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='warmup-toggle'){pfToggleWarmup(v,el.dataset.enabled==='1').catch(function(e){pfErrorToast(e,'ui_action');})}
