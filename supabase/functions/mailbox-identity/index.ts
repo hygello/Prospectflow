@@ -62,6 +62,7 @@ Deno.serve(async(req:Request)=>{
    const connectionId=String(b.connection_id||"");
    const {data:connection,error:ce}=await db.from("email_connections").select("id").eq("id",connectionId).eq("user_id",user.id).eq("status","connected").maybeSingle();
    if(ce)throw ce;if(!connection)return out({error:"Choose a connected mailbox first."},404);
+   const {data:allowed,error:rateError}=await db.rpc("consume_mailbox_identity_rate_limit",{p_user_id:user.id,p_max:8,p_window_seconds:60});if(rateError)throw rateError;if(!allowed)return out({error:"Too many image updates. Please wait a minute and try again."},429);
    const images=await validateImages(b.images);
    const {data:existing,error:ee}=await db.from("mailbox_identities").select("id,images").eq("user_id",user.id).neq("connection_id",connectionId);
    if(ee)throw ee;
