@@ -1217,7 +1217,6 @@ document.addEventListener('click',function(e){
   else if(a==='del'){var p=P.filter(function(x){return x.id==v})[0];pend=p.id;sheet('<h2>Delete prospect?</h2><p class="body">'+p.co+' and its message history will be removed from your pipeline.</p><button class="btn r f" data-a="cdel">Delete</button><button class="btn g f" data-a="cancel">Cancel</button>')}
   else if(a==='cdel'){pfDeleteProspect(pend).catch(function(e){pfErrorToast(e,'prospect_delete');})}
   else if(a==='cancel')close();
-  else if(a==='open'){pfOpenInboxMessage(v).catch(function(e){pfErrorToast(e,'ui_action');})}
   else if(a==='reply'){pfOpenReplyComposer('')}
   else if(a==='send'){pfSendInboxReply()}
   else if(a==='dmsg'){pfDeleteInboxMessage()}
