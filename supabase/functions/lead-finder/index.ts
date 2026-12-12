@@ -390,7 +390,7 @@ Deno.serve(async (req: Request) => {
       hasExpiredSubscription = (subscriptions||[]).some((s:any)=>s.status==="expired"||(s.status==="active"||s.status==="cancelled")&&!!s.ends_at&&new Date(s.ends_at).getTime()<=Date.now());
       if (activeSubscription) {
         const planLimits:Record<string,number> = {"starter-monthly":20,"professional-monthly":40,"business-monthly":50};
-        monthlySearchLimit = planLimits[String(activeSubscription.price_id||"")] || 20;
+        monthlySearchLimit = planLimits[String(activeSubscription.price_id||"")] || 30;
       }
     }
     const input = await req.json().catch(()=>({}));
