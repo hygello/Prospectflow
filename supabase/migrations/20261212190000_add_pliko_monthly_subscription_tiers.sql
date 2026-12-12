@@ -1,6 +1,10 @@
 -- Replace duration bundles with three monthly subscription tiers.
 -- Existing price rows are retained so active subscriptions and in-flight payments
 -- can still be verified against their original duration and price.
+
+-- Multiple plans now share a one-month duration, so duration itself cannot remain unique.
+alter table public.subscription_prices
+  drop constraint if exists subscription_prices_duration_months_key;
 update public.subscription_prices
 set active = false, updated_at = now()
 where id in ('access-1-month','access-2-months','access-3-months','access-6-months','access-12-months');
