@@ -94,7 +94,7 @@ const server = http.createServer(async (req, res) => {
         signal: AbortSignal.timeout(300000)
       });
       const responseHeaders = {};
-      for (const key of ["content-type", "cache-control", "www-authenticate", "mcp-session-id", "mcp-protocol-version", "access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "vary"]) {
+      for (const key of ["content-type", "cache-control", "www-authenticate", "mcp-session-id", "mcp-protocol-version", "access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "access-control-expose-headers", "access-control-max-age", "access-control-allow-credentials", "vary"]) {
         const value = upstream.headers.get(key);
         if (value) responseHeaders[key] = value;
       }
