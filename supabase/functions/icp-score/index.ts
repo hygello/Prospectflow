@@ -16,6 +16,7 @@ Deno.serve(async(req:Request)=>{
  if(userErr||!user)return reply({error:"Your session is invalid. Sign in again."},401);
  try{
   const body=await req.json();
+  const {data:subs,error:subError}=await db.from("subscriptions").select("ends_at").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}).limit(5);if(subError)throw subError;if(!(subs||[]).some((x:any)=>!x.ends_at||new Date(x.ends_at).getTime()>Date.now()))return reply({error:"Your subscription has expired. Your workspace is read-only until you renew.",code:"SUBSCRIPTION_EXPIRED",read_only:true},403);
   if(body.action==="save_profile"){
    const profile={
     user_id:user.id,
