@@ -1,0 +1,44 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "plikoflow",
+  "version": "1.0.0",
+  "description": "Find prospects and manage sales outreach with PlikoFlow.",
+  "author": {
+    "name": "PlikoFlow"
+  },
+  "homepage": "https://prospectflow-solutions.onrender.com",
+  "repository": "https://github.com/hygello/Prospectflow",
+  "keywords": [
+    "sales",
+    "prospecting",
+    "lead generation",
+    "CRM",
+    "outreach"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "PlikoFlow",
+        "shortDescription": "Find leads and prepare personalized outreach.",
+        "longDescription": "Connect your PlikoFlow account to search for businesses, save prospects, generate personalized outreach drafts, review campaigns and inbox messages, and prepare reply suggestions. Search allowances, purchased credits, subscription access, and account-level data permissions remain enforced by PlikoFlow.",
+        "developerName": "PlikoFlow",
+        "category": "Business",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://prospectflow-solutions.onrender.com",
+        "privacyPolicyURL": "https://prospectflow-solutions.onrender.com/privacy.html",
+        "termsOfServiceURL": "https://prospectflow-solutions.onrender.com/terms.html",
+        "defaultPrompt": [
+          "Find 20 dental clinics in Lagos that may need more customers, and show me the strongest prospects.",
+          "Review my saved prospects and prepare personalized outreach drafts for the best matches.",
+          "Summarize the latest replies in my PlikoFlow inbox and suggest appropriate responses."
+        ],
+        "brandColor": "#E5484D",
+        "composerIcon": "./assets/logo.svg",
+        "logo": "./assets/logo.svg"
+      }
+    }
+  }
+}
