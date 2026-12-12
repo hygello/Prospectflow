@@ -381,17 +381,22 @@ Deno.serve(async (req: Request) => {
       && appMeta.access_grant === "complimentary_lifetime";
     let hasActiveSubscription = lifetime;
     let monthlySearchLimit = lifetime ? 30 : 0;
+    let hasExpiredSubscription = false;
     if (!lifetime) {
-      const {data:subscriptions,error:subError} = await db.from("subscriptions").select("id,status,ends_at,price_id").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}).limit(5);
+      const {data:subscriptions,error:subError} = await db.from("subscriptions").select("id,status,ends_at,price_id").eq("user_id",user.id).order("created_at",{ascending:false}).limit(10);
       if (subError) throw subError;
-      const activeSubscription = (subscriptions||[]).find((s:any)=>!s.ends_at || new Date(s.ends_at).getTime()>Date.now());
+      const activeSubscription = (subscriptions||[]).find((s:any)=>s.status==="active"&&(!s.ends_at || new Date(s.ends_at).getTime()>Date.now()));
       hasActiveSubscription = !!activeSubscription;
+      hasExpiredSubscription = (subscriptions||[]).some((s:any)=>s.status==="expired"||(s.status==="active"||s.status==="cancelled")&&!!s.ends_at&&new Date(s.ends_at).getTime()<=Date.now());
       if (activeSubscription) {
         const planLimits:Record<string,number> = {"starter-monthly":20,"professional-monthly":40,"business-monthly":50};
         monthlySearchLimit = planLimits[String(activeSubscription.price_id||"")] || 20;
       }
     }
     const input = await req.json().catch(()=>({}));
+    if (hasExpiredSubscription && !hasActiveSubscription && input.action!=="provider_status") {
+      return json({error:"Your subscription has expired. Your workspace is read-only until you renew.",code:"SUBSCRIPTION_EXPIRED",read_only:true},403);
+    }
     if(input.action==="resolve_company_names"){
       const ids=Array.isArray(input.prospect_ids)?[...new Set(input.prospect_ids.map((x:any)=>String(x)).filter((x:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x)))].slice(0,50):[];
       if(!ids.length)return json({resolved:[],failed:0});
