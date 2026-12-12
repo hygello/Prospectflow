@@ -19,3 +19,24 @@ Do not reuse the Supabase service-role key for either dedicated secret, and do n
 - Keep the existing service-role key unchanged while legacy encrypted rows and old unsubscribe links may still exist.
 
 `APP_ORIGIN` is used consistently for the app's CORS origin, OAuth return redirects, billing return URLs, and the mail server's app hostname. If the Render custom domain changes, update this secret to the new origin.
+
+## ChatGPT and Claude integration (MCP)
+
+The `pliko-mcp` Edge Function exposes PlikoFlow tools over Streamable HTTP and authenticates each AI connection as the individual PlikoFlow user through Supabase Auth OAuth 2.1. It uses the caller-scoped Supabase client so existing Row Level Security policies remain in force.
+
+Before enabling the integration in production:
+
+1. In Supabase Dashboard → Authentication → OAuth Server, enable the OAuth 2.1 server and dynamic client registration.
+2. Set the authorization path to `/oauth/consent.html`.
+3. Confirm the project's JWT signing key is asymmetric (ES256 or RS256). The authenticated MCP middleware validates user tokens through the project's JWKS endpoint.
+4. Confirm the Supabase Auth Site URL is `https://prospectflow-solutions.onrender.com`.
+5. Deploy `pliko-mcp` with gateway JWT verification disabled. The function performs OAuth protected-resource discovery and validates the user's OAuth token itself.
+6. The consent screen is `https://prospectflow-solutions.onrender.com/oauth/consent.html`; users can review and revoke connected assistants at `https://prospectflow-solutions.onrender.com/ai-connections.html`.
+
+MCP endpoint:
+
+`https://skwpjtbqanhfngvoniqh.supabase.co/functions/v1/pliko-mcp`
+
+The initial tool set supports account status, lead search, saved prospects, importing discovered leads, personalized outreach drafts, campaign listing and draft creation, inbox reading, and reply suggestions. It deliberately does not expose campaign sending. Lead search, imports, and personalization call the existing Edge Functions so their existing subscription, search-credit, and ownership checks remain authoritative. Expired accounts can read existing data but cannot create campaign drafts; the existing lead-search and personalization functions enforce their own access rules.
+
+Do not place service-role keys, mailbox secrets, OAuth client secrets, or private signing keys in the frontend or repository. Public ChatGPT plugin publication also requires a verified publishing identity and OpenAI review; a working private MCP connection does not automatically publish the plugin.
