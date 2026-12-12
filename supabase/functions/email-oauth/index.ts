@@ -19,8 +19,8 @@ async function pfMailboxPlan(admin:any,userId:string){
  if(error)throw error;
  const active=(subs||[]).find((x:any)=>!x.ends_at||new Date(x.ends_at).getTime()>Date.now());
  if(!active)return {active:false,limit:0};
- const limits:Record<string,number>={"starter-monthly":1,"professional-monthly":3,"business-monthly":5};
- return {active:true,limit:limits[String(active.price_id||"")]||1};
+ const limits:Record<string,number>={"starter-monthly":1,"professional-monthly":3,"business-monthly":5,"access-1-month":1000,"access-2-months":1000,"access-3-months":1000,"access-6-months":1000,"access-12-months":1000};
+ return {active:true,limit:limits[String(active.price_id||"")]||1000};
 }
 async function pfCanAddMailbox(admin:any,userId:string,provider:string,email:string){
  const plan=await pfMailboxPlan(admin,userId);
