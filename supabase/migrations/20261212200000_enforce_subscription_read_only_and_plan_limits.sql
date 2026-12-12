@@ -17,7 +17,7 @@ begin
   -- processes (payment verification, inbound mail sync) have no auth.uid().
   v_user_id := auth.uid();
   if v_user_id is null then
-    return coalesce(new, old);
+    if tg_op = 'DELETE' then return old; else return new; end if;
   end if;
 
   if tg_op = 'DELETE' then
@@ -36,7 +36,7 @@ begin
 
   if coalesce(v_app_meta->>'lifetime_access', 'false') = 'true'
      and v_app_meta->>'access_grant' = 'complimentary_lifetime' then
-    return coalesce(new, old);
+    if tg_op = 'DELETE' then return old; else return new; end if;
   end if;
 
   select exists (
@@ -48,7 +48,7 @@ begin
   ) into v_has_valid_subscription;
 
   if v_has_valid_subscription then
-    return coalesce(new, old);
+    if tg_op = 'DELETE' then return old; else return new; end if;
   end if;
 
   select exists (
@@ -67,7 +67,7 @@ begin
       message = 'SUBSCRIPTION_READ_ONLY: Your subscription has expired. Renew to make workspace changes.';
   end if;
 
-  return coalesce(new, old);
+  if tg_op = 'DELETE' then return old; else return new; end if;
 end;
 $$;
 
