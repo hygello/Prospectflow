@@ -41,4 +41,16 @@ When the OpenAI submission portal issues a domain challenge, set its exact token
 
 The initial tool set supports account status, lead search, saved prospects, importing discovered leads, personalized outreach drafts, campaign listing and draft creation, inbox reading, and reply suggestions. It deliberately does not expose campaign sending. Lead search, imports, and personalization call the existing Edge Functions so their existing subscription, search-credit, and ownership checks remain authoritative. Expired accounts can read existing data but cannot create campaign drafts; the existing lead-search and personalization functions enforce their own access rules.
 
+
+### Connect Claude for testing
+
+1. Open Claude → Customize → Connectors → Add → Custom → Web.
+2. Enter `https://prospectflow-google-search.onrender.com/mcp`.
+3. Select OAuth and choose automatic registration (DCR) when prompted.
+4. Connect, sign in to PlikoFlow, and approve the requested permissions.
+
+### Connect ChatGPT for testing and publication
+
+The portable ChatGPT plugin package is in `plugins/plikoflow/`. It contains `plugin.json`, `mcp.json`, the PlikoFlow logo, and an onboarding skill. Use the same MCP endpoint and OAuth DCR configuration for a private connection test. For public directory distribution, package this folder as a ZIP and submit it through the OpenAI Plugins dashboard after the server is live and tested. OpenAI requires publisher verification, domain verification, an automated MCP scan, review cases, and approval before public publication.
+
 Do not place service-role keys, mailbox secrets, OAuth client secrets, or private signing keys in the frontend or repository. Public ChatGPT plugin publication also requires a verified publishing identity and OpenAI review; a working private MCP connection does not automatically publish the plugin.
