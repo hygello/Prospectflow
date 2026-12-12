@@ -44,8 +44,8 @@ Deno.serve(async(req:Request)=>{
   const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,""),auth=createClient(SUPABASE_URL,ANON,{global:{headers:{Authorization:"Bearer "+token}}}),{data:user,error}=await auth.auth.getUser(token);
   if(error||!user.user)return json({error:"Please sign in again."},401);
   const {provider}=await req.json();if(!["gmail","outlook"].includes(provider))return json({error:"Choose Gmail or Outlook."},400);
-  const admin=createClient(SUPABASE_URL,ROOT,{auth:{persistSession:false,autoRefreshToken:false}}),mailboxAccess=await pfCanAddMailbox(admin,user.user.id,provider,String(user.user.email||""));
-  if(!mailboxAccess.allowed)return json({error:mailboxAccess.reason||("Your plan allows "+mailboxAccess.limit+" connected mailboxes. Disconnect one before adding another.")},403);
+  const admin=createClient(SUPABASE_URL,ROOT,{auth:{persistSession:false,autoRefreshToken:false}}),plan=await pfMailboxPlan(admin,user.user.id);
+  if(!plan.active)return json({error:"Your subscription has expired. Your workspace is read-only until you renew."},403);
   const clientId=Deno.env.get(provider==="gmail"?"GOOGLE_CLIENT_ID":"MICROSOFT_CLIENT_ID");
   if(!clientId)return json({error:provider==="gmail"?"Google OAuth credentials are not configured yet.":"Microsoft OAuth credentials are not configured yet."},503);
   const statePayload=b64(te.encode(JSON.stringify({uid:user.user.id,provider,iat:Date.now(),nonce:crypto.randomUUID()}))),sig=await signState(statePayload,oauthSecret),state=statePayload+"."+sig,redirect=BASE;
