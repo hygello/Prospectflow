@@ -85,6 +85,7 @@ begin
      and t.table_name = c.table_name
     where c.table_schema = 'public'
       and c.column_name = 'user_id'
+      and c.udt_name = 'uuid'
       and t.table_type = 'BASE TABLE'
       and c.table_name not in (
         'subscriptions',
