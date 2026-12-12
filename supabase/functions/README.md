@@ -33,9 +33,11 @@ Before enabling the integration in production:
 5. Deploy `pliko-mcp` with gateway JWT verification disabled. The function performs OAuth protected-resource discovery and validates the user's OAuth token itself.
 6. The consent screen is `https://prospectflow-solutions.onrender.com/oauth/consent.html`; users can review and revoke connected assistants at `https://prospectflow-solutions.onrender.com/ai-connections.html`.
 
-MCP endpoint:
+The stable MCP endpoint and OpenAI domain-verification host are provided by the existing Render search relay. It proxies MCP requests to Supabase without storing user data:
 
-`https://skwpjtbqanhfngvoniqh.supabase.co/functions/v1/pliko-mcp`
+`https://prospectflow-google-search.onrender.com/mcp`
+
+When the OpenAI submission portal issues a domain challenge, set its exact token as the `OPENAI_APP_CHALLENGE` environment variable on the existing `prospectflow-google-search` Render service. The challenge is served as plain text at `https://prospectflow-google-search.onrender.com/.well-known/openai-apps-challenge`.
 
 The initial tool set supports account status, lead search, saved prospects, importing discovered leads, personalized outreach drafts, campaign listing and draft creation, inbox reading, and reply suggestions. It deliberately does not expose campaign sending. Lead search, imports, and personalization call the existing Edge Functions so their existing subscription, search-credit, and ownership checks remain authoritative. Expired accounts can read existing data but cannot create campaign drafts; the existing lead-search and personalization functions enforce their own access rules.
 
