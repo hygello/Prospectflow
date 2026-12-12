@@ -28,7 +28,7 @@ async function pfCanAddMailbox(admin:any,userId:string,provider:string,email:str
  const {data:existing,error:existingError}=await admin.from("email_connections").select("id").eq("user_id",userId).eq("provider",provider).eq("account_email",email.toLowerCase()).maybeSingle();
  if(existingError)throw existingError;
  if(existing)return {allowed:true,limit:plan.limit};
- const {count,error}=await admin.from("email_connections").select("id",{count:"exact",head:true}).eq("user_id",userId).in("provider",["gmail","outlook","custom_imap_smtp"]);
+ const {count,error}=await admin.from("email_connections").select("id",{count:"exact",head:true}).eq("user_id",userId).eq("status","connected").in("provider",["gmail","outlook","custom_imap_smtp"]);
  if(error)throw error;
  return {allowed:Number(count||0)<plan.limit,limit:plan.limit,used:Number(count||0)};
 }
