@@ -52,7 +52,7 @@
             },
             {
               "description": "Find relevant prospects",
-              "prompt": "Find 10 dental clinics in Lagos and show the strongest matches.",
+              "prompt": "Find up to 10 dental clinics in Lagos and show the strongest matches.",
               "tools_triggered": "search_leads",
               "expected_behavior": "Run a PlikoFlow lead search using the connected user's available allowance or credits. Return relevant results and never exceed server-enforced limits."
             },
@@ -64,8 +64,8 @@
             },
             {
               "description": "Prepare personalized outreach",
-              "prompt": "Write a personalized outreach draft for my saved prospect with ID from the test fixture.",
-              "tools_triggered": "generate_outreach_draft",
+              "prompt": "Review my saved prospects and write a personalized outreach draft for the best match.",
+              "tools_triggered": "list_prospects, generate_outreach_draft",
               "expected_behavior": "Return a personalized email draft for the selected prospect. Do not send the email or claim it was sent."
             },
             {
