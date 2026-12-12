@@ -117,7 +117,7 @@ Deno.serve(
                 .order("created_at", { ascending: false })
                 .limit(limit);
               if (status) query = query.eq("status", status);
-              if (search) query = query.or("company_name.ilike.%"+search+"%,contact_name.ilike.%"+search+"%,email.ilike.%"+search+"%");
+              if (search) query = query.ilike("company_name", "%"+search+"%");
               const { data, error } = await query;
               if (error) throw error;
               return json(data || []);
