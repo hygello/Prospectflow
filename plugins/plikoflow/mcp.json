@@ -3,7 +3,7 @@
   "mcpServers": {
     "plikoflow": {
       "type": "streamable-http",
-      "url": "https://prospectflow-google-search.onrender.com/mcp",
+      "url": "https://plikoflow-mcp.onrender.com/mcp",
       "extensions": {
         "com.openai": {
           "auth": {
