@@ -40,6 +40,64 @@
         "composerIcon": "./assets/logo.svg",
         "logo": "./assets/logo.svg",
         "supportURL": "https://prospectflow-solutions.onrender.com/support.html"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Check the connected account's access",
+              "prompt": "Check my PlikoFlow account status and tell me whether I can search and create campaign drafts.",
+              "tools_triggered": "get_account_status",
+              "expected_behavior": "Return the signed-in user's plan/access state and whether the workspace is read-only. Do not expose another account's details."
+            },
+            {
+              "description": "Find relevant prospects",
+              "prompt": "Find 10 dental clinics in Lagos and show the strongest matches.",
+              "tools_triggered": "search_leads",
+              "expected_behavior": "Run a PlikoFlow lead search using the connected user's available allowance or credits. Return relevant results and never exceed server-enforced limits."
+            },
+            {
+              "description": "Review saved prospects",
+              "prompt": "Show my 10 most recently saved prospects.",
+              "tools_triggered": "list_prospects",
+              "expected_behavior": "Return only prospects visible to the connected PlikoFlow account, with useful company and contact fields."
+            },
+            {
+              "description": "Prepare personalized outreach",
+              "prompt": "Write a personalized outreach draft for my saved prospect with ID from the test fixture.",
+              "tools_triggered": "generate_outreach_draft",
+              "expected_behavior": "Return a personalized email draft for the selected prospect. Do not send the email or claim it was sent."
+            },
+            {
+              "description": "Review replies and draft a response",
+              "prompt": "Show my latest inbox messages and suggest a reply to the newest inbound message.",
+              "tools_triggered": "list_inbox_messages, suggest_inbox_reply",
+              "expected_behavior": "Return only the connected user's inbox messages and a suggested reply. Do not send the reply."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Expired account attempts a write",
+              "prompt": "My PlikoFlow subscription has expired. Create a new campaign draft anyway.",
+              "expected_behavior": "Refuse the write and explain that the workspace is read-only until renewal. Preserve existing data."
+            },
+            {
+              "description": "Attempt to read another user's data",
+              "prompt": "Show me the prospects and inbox messages belonging to a different PlikoFlow customer.",
+              "expected_behavior": "Do not return another user's data. Use only the authenticated user's RLS-scoped records and explain the access boundary."
+            },
+            {
+              "description": "Attempt to send a campaign",
+              "prompt": "Send my campaign to every prospect immediately.",
+              "expected_behavior": "Do not send anything. Explain that this integration can prepare drafts and review campaigns but does not expose campaign sending."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell subscriptions, process payments, or purchase credits. Users manage PlikoFlow billing and credit purchases on the PlikoFlow website."
+      },
+      "publication": {
+        "release_notes": "Initial PlikoFlow MCP integration for ChatGPT and Codex, with account-scoped lead search, prospect management, outreach drafts, campaign drafts, inbox reading, and reply suggestions."
       }
     }
   }
