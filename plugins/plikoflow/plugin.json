@@ -19,13 +19,14 @@
     "com.openai": {
       "interface": {
         "displayName": "PlikoFlow",
-        "shortDescription": "Find leads and prepare personalized outreach.",
+        "shortDescription": "Find leads. Draft outreach.",
         "longDescription": "Connect your PlikoFlow account to search for businesses, save prospects, generate personalized outreach drafts, review campaigns and inbox messages, and prepare reply suggestions. Search allowances, purchased credits, subscription access, and account-level data permissions remain enforced by PlikoFlow.",
         "developerName": "PlikoFlow",
-        "category": "Business",
+        "category": "Productivity",
         "capabilities": [
-          "Read",
-          "Write"
+          "Find leads",
+          "Manage prospects",
+          "Prepare outreach"
         ],
         "websiteURL": "https://prospectflow-solutions.onrender.com",
         "privacyPolicyURL": "https://prospectflow-solutions.onrender.com/privacy.html",
