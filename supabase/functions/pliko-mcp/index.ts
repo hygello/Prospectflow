@@ -16,18 +16,26 @@ async function accountAccess(supabase: UserClient, user: any) {
     .from("subscriptions")
     .select("price_id,status,starts_at,ends_at,created_at")
     .eq("user_id", user.id)
-    .eq("status", "active")
     .order("created_at", { ascending: false })
-    .limit(5);
+    .limit(10);
   if (error) throw error;
-  const active = (data || []).find((row: any) =>
-    (!row.starts_at || new Date(row.starts_at).getTime() <= Date.now()) &&
+  const rows = data || [];
+  const active = rows.find((row: any) =>
+    row.status === "active" &&
     (!row.ends_at || new Date(row.ends_at).getTime() > Date.now())
   );
+  const expired = rows.some((row: any) =>
+    row.status === "expired" ||
+    ((row.status === "active" || row.status === "cancelled") &&
+      !!row.ends_at && new Date(row.ends_at).getTime() <= Date.now())
+  );
+  const hasAccess = !!active || lifetime;
   return {
-    active: !!active || lifetime,
+    active: hasAccess,
     lifetime,
-    read_only: !active && !lifetime,
+    read_only: !hasAccess && expired,
+    access_pending: !hasAccess && !expired,
+    access_state: hasAccess ? "active" : expired ? "read_only" : "pending",
     plan: active?.price_id || (lifetime ? "complimentary_lifetime" : null),
     subscription_ends_at: active?.ends_at || null,
   };
@@ -202,7 +210,7 @@ Deno.serve(
           async ({ name, subject, body }) => {
             try {
               const access = await accountAccess(supabase, user);
-              if (!access.active) return fail("Your PlikoFlow workspace is read-only until you renew. Your existing data remains available.");
+              if (!access.active) return fail(access.read_only ? "Your PlikoFlow workspace is read-only until you renew. Your existing data remains available." : "An active PlikoFlow subscription is required to create campaign drafts.");
               const { data, error } = await supabase
                 .from("campaigns")
                 .insert({ name, subject: subject || null, body: body || null, status: "draft" })
