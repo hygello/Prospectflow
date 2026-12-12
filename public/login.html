@@ -8,7 +8,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script>
 const SUPABASE_URL="https://skwpjtbqanhfngvoniqh.supabase.co";
 const SUPABASE_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);\nfunction safePostLoginPath(){const raw=new URLSearchParams(location.search).get("redirect");if(!raw)return "/dashboard.html";try{const target=new URL(raw,location.origin);return target.origin===location.origin?target.pathname+target.search+target.hash:"/dashboard.html"}catch{return "/dashboard.html"}}
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+function safePostLoginPath(){const raw=new URLSearchParams(location.search).get("redirect");if(!raw)return "/dashboard.html";try{const target=new URL(raw,location.origin);return target.origin===location.origin?target.pathname+target.search+target.hash:"/dashboard.html"}catch{return "/dashboard.html"}}
 let mode="signin";const $=id=>document.getElementById(id);
 function setMode(next){mode=next;$("signinTab").classList.toggle("active",mode==="signin");$("signupTab").classList.toggle("active",mode==="signup");$("nameField").hidden=mode==="signin";$("name").required=mode==="signup";$("heading").textContent=mode==="signin"?"Sign in":"Create your account";$("intro").textContent=mode==="signin"?"Continue to your Pliko Flow account":"Create an account to start your Pliko Flow workspace";$("submit").textContent=mode==="signin"?"Sign in":"Create account";$("password").autocomplete=mode==="signin"?"current-password":"new-password";$("message").textContent="";$("message").className="message";}
 $("signinTab").onclick=()=>setMode("signin");$("signupTab").onclick=()=>setMode("signup");setMode(new URLSearchParams(location.search).get("mode")==="signup"?"signup":"signin");
