@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#141415"><title>AI connections · PlikoFlow</title>
+<style>
+:root{color-scheme:dark;--bg:#101011;--surface:#1b1b1d;--line:#ffffff18;--text:#f2f2f3;--muted:#a3a3aa;--accent:#e5484d}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif;padding:24px}
+main{width:min(100%,720px);margin:40px auto}.top{display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-weight:700;font-size:17px}.mark{display:inline-grid;place-items:center;width:30px;height:30px;margin-right:9px;border-radius:8px;background:var(--accent);color:white}
+h1{font-size:30px;letter-spacing:-.8px;margin:28px 0 6px}p{color:var(--muted)}.card{border:1px solid var(--line);border-radius:15px;background:var(--surface);padding:18px;margin:14px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px}.name{font-weight:600}.meta{font-size:12px;color:var(--muted);margin-top:4px}
+button,a{font:600 13px system-ui}.button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:9px;text-decoration:none;cursor:pointer}
+.primary{background:var(--accent);color:#fff}.quiet{border:1px solid var(--line);color:var(--text);background:#ffffff08}.danger{border:1px solid #e5484d66;color:#ff9da0;background:#e5484d12}
+.message{min-height:24px;color:var(--muted);font-size:13px}.empty{padding:28px;text-align:center;color:var(--muted)}button:disabled{opacity:.55;cursor:wait}
+</style></head>
+<body><main>
+<div class="top"><div class="brand"><span class="mark">P</span>PlikoFlow</div><a class="button quiet" href="/dashboard.html">Back to workspace</a></div>
+<h1>AI connections</h1><p>Review the AI assistants you've authorized to access your PlikoFlow account. Revoking a connection invalidates its access and refresh tokens.</p>
+<div id="message" class="message">Loading authorized assistants…</div><section id="grants"></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script>
+const SUPABASE_URL="https://skwpjtbqanhfngvoniqh.supabase.co";
+const SUPABASE_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+function msg(t){$("message").textContent=t}
+async function load(){
+ const {data:{session}}=await db.auth.getSession();
+ if(!session){location.replace("/login.html?redirect="+encodeURIComponent(location.pathname+location.search));return}
+ const {data,error}=await db.auth.oauth.getUserGrants();
+ if(error){msg("Could not load authorized assistants. Please refresh.");return}
+ const grants=Array.isArray(data)?data:(data?.grants||[]);
+ $("grants").innerHTML="";
+ if(!grants.length){$("grants").innerHTML='<div class="card empty">No AI assistants are connected to this account yet.</div>';msg("");return}
+ grants.forEach(g=>{
+  const card=document.createElement("article");card.className="card";
+  const row=document.createElement("div");row.className="row";
+  const details=document.createElement("div");
+  const name=document.createElement("div");name.className="name";name.textContent=g.client_name||"Connected assistant";
+  const meta=document.createElement("div");meta.className="meta";meta.textContent=(g.scopes||[]).join(", ")+" · Connected "+(g.created_at?new Date(g.created_at).toLocaleDateString():"");
+  details.append(name,meta);
+  const btn=document.createElement("button");btn.className="button danger";btn.textContent="Disconnect";btn.addEventListener("click",async()=>{
+   btn.disabled=true;msg("Disconnecting "+(g.client_name||"assistant")+"…");
+   const result=await db.auth.oauth.revokeGrant(g.client_id);
+   if(result.error){btn.disabled=false;msg("Could not disconnect this assistant. Please try again.");return}
+   msg("Assistant disconnected.");load();
+  });
+  row.append(details,btn);card.append(row);$("grants").append(card);
+ });
+ msg("");
+}
+load();
+</script></body></html>

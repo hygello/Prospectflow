@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#141415">
+<title>Connect AI assistant · PlikoFlow</title>
+<style>
+:root{color-scheme:dark;--bg:#101011;--surface:#1b1b1d;--line:#ffffff18;--text:#f2f2f3;--muted:#a3a3aa;--accent:#e5484d}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#252528 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif;display:grid;place-items:center;padding:24px}
+.panel{width:min(100%,480px);padding:30px;border:1px solid var(--line);border-radius:20px;background:#19191beF;box-shadow:0 24px 80px #0008}
+.brand{font-size:17px;font-weight:700;letter-spacing:-.4px}.mark{display:inline-grid;place-items:center;width:30px;height:30px;margin-right:9px;border-radius:8px;background:var(--accent);color:#fff}
+.kicker{margin:30px 0 8px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.12em}
+h1{font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.8px;margin:0 0 10px}
+p{color:var(--muted);margin:8px 0 18px}.client{padding:16px;border:1px solid var(--line);border-radius:12px;background:#ffffff08;margin:22px 0}
+.client strong{display:block;font-size:17px}.scope{padding:0 0 0 19px;color:var(--muted)}.scope li{margin:6px 0}
+.actions{display:flex;gap:10px;margin-top:24px}.actions button{flex:1;min-height:46px;border-radius:10px;font:600 14px system-ui;cursor:pointer}
+.approve{background:var(--accent);color:white}.deny{border:1px solid var(--line);background:#ffffff08;color:var(--text)}
+.message{min-height:24px;margin-top:15px;color:var(--muted);font-size:13px}.error{color:#ff999d}
+button:disabled{opacity:.55;cursor:wait}.fine{font-size:12px;margin-top:20px}
+</style>
+</head>
+<body>
+<main class="panel">
+  <div class="brand"><span class="mark">P</span>PlikoFlow</div>
+  <div class="kicker">Secure account connection</div>
+  <h1>Connect your AI assistant</h1>
+  <p>Review the access request before allowing this assistant to work with your PlikoFlow workspace.</p>
+  <section class="client">
+    <strong id="clientName">Loading requesting app…</strong>
+    <span id="clientDescription" class="fine">Access is tied to your PlikoFlow account and can be revoked later.</span>
+  </section>
+  <div><strong>Requested permissions</strong><ul id="scopes" class="scope"><li>Loading permissions…</li></ul></div>
+  <div class="actions">
+    <button id="deny" class="deny" type="button" disabled>Deny</button>
+    <button id="approve" class="approve" type="button" disabled>Approve access</button>
+  </div>
+  <div id="message" class="message" role="status"></div>
+  <p class="fine">Your PlikoFlow password is never shared with ChatGPT or Claude. You can disconnect an assistant at any time from Settings → AI connections.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script>
+const SUPABASE_URL="https://skwpjtbqanhfngvoniqh.supabase.co";
+const SUPABASE_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+const authorizationId=new URLSearchParams(location.search).get("authorization_id");
+const scopeLabels={openid:"Verify your PlikoFlow identity",email:"Read your account email",profile:"Read basic account profile",offline_access:"Keep the connection active until you revoke it"};
+function message(text,error){$("message").textContent=text;$("message").className="message"+(error?" error":"")}
+async function load(){
+ if(!authorizationId){message("The authorization request is missing or invalid.",true);return}
+ const {data:{session}}=await db.auth.getSession();
+ if(!session){const next=location.pathname+location.search;location.replace("/login.html?redirect="+encodeURIComponent(next));return}
+ const {data,error}=await db.auth.oauth.getAuthorizationDetails(authorizationId);
+ if(error||!data){message("Could not load the access request. Return to the AI assistant and try connecting again.",true);return}
+ if(data.redirect_url&&!data.authorization_id){location.replace(data.redirect_url);return}
+ const client=data.client||{};
+ $("clientName").textContent=client.name||data.client_name||"AI assistant";
+ $("clientDescription").textContent=client.uri||"This assistant is requesting access to your PlikoFlow workspace.";
+ const scopes=String(data.scope||"").split(/\s+/).filter(Boolean);
+ $("scopes").innerHTML="";
+ (scopes.length?scopes:["Your PlikoFlow workspace"]).forEach(s=>{const li=document.createElement("li");li.textContent=scopeLabels[s]||s;$("scopes").appendChild(li)});
+ $("approve").disabled=false;$("deny").disabled=false;
+}
+async function decide(approved){
+ $("approve").disabled=true;$("deny").disabled=true;message(approved?"Approving secure connection…":"Declining connection…");
+ try{
+  const result=approved?await db.auth.oauth.approveAuthorization(authorizationId):await db.auth.oauth.denyAuthorization(authorizationId);
+  if(result.error)throw result.error;
+  const url=result.data&&result.data.redirect_url;
+  if(!url)throw new Error("The authorization service did not return a redirect.");
+  location.replace(url);
+ }catch(e){message(approved?"Could not approve this connection. Please try again.":"Could not decline this connection. Please try again.",true);$("approve").disabled=false;$("deny").disabled=false}
+}
+$("approve").addEventListener("click",()=>decide(true));
+$("deny").addEventListener("click",()=>decide(false));
+load();
+</script>
+</body></html>
