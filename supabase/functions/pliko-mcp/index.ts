@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createMcpHandler, McpServer } from "npm:@modelcontextprotocol/server@2.0.0";
+import { McpServer } from "npm:@modelcontextprotocol/sdk@1.25.3/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "npm:@modelcontextprotocol/sdk@1.25.3/server/webStandardStreamableHttp.js";
 import { pipeline } from "npm:@supabase/middleware@1.0.0";
 import { withOAuthProtectedResource, withSupabase } from "npm:@supabase/server@1.9.2";
 import { z } from "npm:zod@4.3.6";
@@ -48,8 +49,7 @@ Deno.serve(
         return new Response("Authentication required.", { status: 401 });
       }
       const user = authData.user;
-      const handler = createMcpHandler(() => {
-        const server = new McpServer({
+      const server = new McpServer({
           name: "PlikoFlow",
           version: "1.0.0",
         });
@@ -59,7 +59,7 @@ Deno.serve(
           {
             title: "Get PlikoFlow account status",
             description: "Check the signed-in user's PlikoFlow subscription, renewal state, and whether the workspace is read-only.",
-            inputSchema: z.object({}),
+            inputSchema: {},
             annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
           },
           async () => {
@@ -76,7 +76,7 @@ Deno.serve(
           {
             title: "Search for sales leads",
             description: "Search PlikoFlow for businesses, creators, or professionals. This uses the user's existing monthly search allowance or purchased credits. Search credits and subscription limits are enforced by PlikoFlow.",
-            inputSchema: z.object({
+            inputSchema: {
               niche: z.string().min(2).max(100),
               location: z.string().max(100).optional(),
               target_type: z.enum(["businesses", "creators", "professionals", "both"]).default("businesses"),
@@ -84,7 +84,7 @@ Deno.serve(
               sources: z.array(z.enum(["websites", "directories", "instagram", "facebook", "tiktok", "pinterest", "reddit", "quora", "linkedin", "youtube", "x"])).max(11).default(["websites", "instagram", "facebook", "tiktok", "linkedin", "youtube", "x"]),
               deep_search: z.boolean().default(false),
               minimum_score: z.number().int().min(0).max(100).optional(),
-            }),
+            },
             annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
           },
           async (args) => {
@@ -102,11 +102,11 @@ Deno.serve(
           {
             title: "List saved prospects",
             description: "Retrieve prospects saved in the signed-in user's PlikoFlow workspace. Results are scoped to the user's own account.",
-            inputSchema: z.object({
+            inputSchema: {
               limit: z.number().int().min(1).max(50).default(20),
               status: z.enum(["new", "qualified", "contacted", "replied", "customer", "not_interested"]).optional(),
               search: z.string().max(100).optional(),
-            }),
+            },
             annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
           },
           async ({ limit, status, search }) => {
@@ -132,7 +132,7 @@ Deno.serve(
           {
             title: "Save a discovered lead",
             description: "Import a lead already found by PlikoFlow into the user's saved prospects. PlikoFlow checks ownership and subscription access.",
-            inputSchema: z.object({ lead_id: z.string().uuid() }),
+            inputSchema: { lead_id: z.string().uuid() },
             annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
           },
           async ({ lead_id }) => {
@@ -149,10 +149,10 @@ Deno.serve(
           {
             title: "Generate personalized outreach",
             description: "Prepare a personalized email draft for a saved prospect using PlikoFlow's existing website research and AI personalization. It does not send the email.",
-            inputSchema: z.object({
+            inputSchema: {
               prospect_id: z.string().uuid(),
               campaign_context: z.string().max(500).optional(),
-            }),
+            },
             annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
           },
           async ({ prospect_id, campaign_context }) => {
@@ -169,7 +169,7 @@ Deno.serve(
           {
             title: "List outreach campaigns",
             description: "List campaigns belonging to the signed-in PlikoFlow account. Does not send or modify campaigns.",
-            inputSchema: z.object({ limit: z.number().int().min(1).max(50).default(20) }),
+            inputSchema: { limit: z.number().int().min(1).max(50).default(20) },
             annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
           },
           async ({ limit }) => {
@@ -192,11 +192,11 @@ Deno.serve(
           {
             title: "Create an outreach campaign draft",
             description: "Create a draft campaign in the signed-in user's PlikoFlow account. This does not enroll prospects or send emails. Expired subscriptions remain read-only until renewal.",
-            inputSchema: z.object({
+            inputSchema: {
               name: z.string().min(1).max(120),
               subject: z.string().max(180).optional(),
               body: z.string().max(20000).optional(),
-            }),
+            },
             annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
           },
           async ({ name, subject, body }) => {
@@ -221,11 +221,11 @@ Deno.serve(
           {
             title: "Read inbox messages",
             description: "Retrieve messages from the signed-in user's PlikoFlow inbox. Message bodies are truncated for safety and response size.",
-            inputSchema: z.object({
+            inputSchema: {
               limit: z.number().int().min(1).max(30).default(15),
               direction: z.enum(["inbound", "outbound"]).optional(),
               unread_only: z.boolean().default(false),
-            }),
+            },
             annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
           },
           async ({ limit, direction, unread_only }) => {
@@ -255,7 +255,7 @@ Deno.serve(
           {
             title: "Draft a reply to an inbox message",
             description: "Generate a suggested reply to an inbound inbox message. This only drafts a response; it does not send email.",
-            inputSchema: z.object({ message_id: z.string().uuid() }),
+            inputSchema: { message_id: z.string().uuid() },
             annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
           },
           async ({ message_id }) => {
@@ -267,9 +267,9 @@ Deno.serve(
           },
         );
 
-        return server;
-      });
-      return handler.fetch(_req);
+      const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      await server.connect(transport);
+      return transport.handleRequest(_req);
     },
   ),
 );
