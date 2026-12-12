@@ -18,6 +18,8 @@ Deno.serve(async(req:Request)=>{
  let sent=0,stopped=0,paused=0,failed=0,completed=0;
  for(const e of due||[]){
   try{
+   const {data:accountResult}=await db.auth.admin.getUserById(e.user_id);const account=accountResult?.user;const lifetime=String(account?.email||"").toLowerCase()==="bahdboidancer@gmail.com"&&account?.app_metadata?.lifetime_access===true&&account?.app_metadata?.access_grant==="complimentary_lifetime";
+   if(!lifetime){const {data:subs,error:subError}=await db.from("subscriptions").select("ends_at").eq("user_id",e.user_id).eq("status","active").order("created_at",{ascending:false}).limit(5);if(subError)throw subError;const active=(subs||[]).some((x:any)=>!x.ends_at||new Date(x.ends_at).getTime()>Date.now());if(!active){await db.from("campaign_sequence_enrollments").update({status:"paused",next_send_at:null,stopped_reason:"Subscription expired. Renew to resume automatic follow-ups.",updated_at:now}).eq("id",e.id).eq("status","active");paused++;continue;}}
    const {data:p,error:pe}=await db.from("prospects").select("id,email,company_name,contact_name,website,industry,location,status").eq("id",e.prospect_id).eq("user_id",e.user_id).maybeSingle();
    if(pe)throw pe;
    if(!p){await db.from("campaign_sequence_enrollments").update({status:"stopped",stopped_reason:"Prospect no longer exists",updated_at:now}).eq("id",e.id);stopped++;continue;}

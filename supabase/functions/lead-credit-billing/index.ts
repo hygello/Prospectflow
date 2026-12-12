@@ -75,7 +75,9 @@ Deno.serve(async(req:Request)=>{
   const {data:wallet,error}=await admin.from("lead_search_credit_wallets").select("balance").eq("user_id",user.id).maybeSingle();
   if(error)return json({error:"Could not load your credit balance."},500);
   const {data:ledger}=await admin.from("lead_search_credit_ledger").select("id,entry_type,credits_delta,balance_after,description,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(15);
-  return json({balance:Number(wallet?.balance||0),ledger:ledger||[],monthly_search_limit:30});
+  const lifetime=String(user.email||"").toLowerCase()==="bahdboidancer@gmail.com"&&user.app_metadata?.lifetime_access===true&&user.app_metadata?.access_grant==="complimentary_lifetime";let monthlyLimit=lifetime?30:0;
+  if(!lifetime){const {data:subs,error:subError}=await admin.from("subscriptions").select("price_id,ends_at").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}).limit(5);if(subError)return json({error:"Could not load your subscription allowance."},500);const active=(subs||[]).find((x:any)=>!x.ends_at||new Date(x.ends_at).getTime()>Date.now());if(active){const limits:Record<string,number>={"starter-monthly":20,"professional-monthly":40,"business-monthly":50};monthlyLimit=limits[String(active.price_id||"")]||30;}}
+  return json({balance:Number(wallet?.balance||0),ledger:ledger||[],monthly_search_limit:monthlyLimit});
  }
  if(action==="create"){
   const credits=Number(body?.credits),amountMinor=bundlePrices[credits];
