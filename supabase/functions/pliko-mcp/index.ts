@@ -50,7 +50,7 @@ async function invokeFunction(supabase: UserClient, name: string, body: Record<s
 
 Deno.serve(
   pipeline(
-    [withOAuthProtectedResource({ resourceServer: "https://prospectflow-google-search.onrender.com/mcp", authorizationServer: "https://skwpjtbqanhfngvoniqh.supabase.co/auth/v1" }), withSupabase({ auth: "user" })],
+    [withOAuthProtectedResource({ resourceServer: "https://plikoflow-mcp.onrender.com/mcp", authorizationServer: "https://skwpjtbqanhfngvoniqh.supabase.co/auth/v1" }), withSupabase({ auth: "user" })],
     async (_req, { supabase }) => {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData?.user) {
