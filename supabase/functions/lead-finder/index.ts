@@ -380,10 +380,16 @@ Deno.serve(async (req: Request) => {
       && appMeta.lifetime_access === true
       && appMeta.access_grant === "complimentary_lifetime";
     let hasActiveSubscription = lifetime;
+    let monthlySearchLimit = lifetime ? 30 : 0;
     if (!lifetime) {
-      const {data:subscriptions,error:subError} = await db.from("subscriptions").select("id,status,ends_at").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}).limit(5);
+      const {data:subscriptions,error:subError} = await db.from("subscriptions").select("id,status,ends_at,price_id").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}).limit(5);
       if (subError) throw subError;
-      hasActiveSubscription = (subscriptions||[]).some((s:any)=>!s.ends_at || new Date(s.ends_at).getTime()>Date.now());
+      const activeSubscription = (subscriptions||[]).find((s:any)=>!s.ends_at || new Date(s.ends_at).getTime()>Date.now());
+      hasActiveSubscription = !!activeSubscription;
+      if (activeSubscription) {
+        const planLimits:Record<string,number> = {"starter-monthly":20,"professional-monthly":40,"business-monthly":50};
+        monthlySearchLimit = planLimits[String(activeSubscription.price_id||"")] || 20;
+      }
     }
     const input = await req.json().catch(()=>({}));
     if(input.action==="resolve_company_names"){
@@ -458,7 +464,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     if(!monthlyUsage){
-      const {data:reservation,error:reservationError}=await db.rpc("pf_reserve_monthly_lead_search_with_credits",{p_user_id:user.id,p_limit:hasActiveSubscription?30:0});
+      const {data:reservation,error:reservationError}=await db.rpc("pf_reserve_monthly_lead_search_with_credits",{p_user_id:user.id,p_limit:hasActiveSubscription?monthlySearchLimit:0});
       if(reservationError)throw reservationError;
       monthlyUsage=Array.isArray(reservation)?reservation[0]:reservation;
     }
@@ -466,10 +472,10 @@ Deno.serve(async (req: Request) => {
       if(!hasActiveSubscription){
         return json({error:"Your free trial search has already been used and you have no extra credits. Choose a subscription or buy a credit bundle to continue.",code:"SUBSCRIPTION_REQUIRED",trial_used:true},403);
       }
-      return json({error:"You have used your 30 included searches and have no extra credits remaining. Buy a credit bundle to continue.",code:"SEARCH_LIMIT_REACHED",monthly_search_limit:30,monthly_searches_used:Number(monthlyUsage?.used||30),monthly_searches_remaining:0,credit_balance:Number(monthlyUsage?.credit_balance||0)},429);
+      return json({error:"You have used your "+monthlySearchLimit+" included searches and have no extra credits remaining. Buy a credit bundle to continue.",code:"SEARCH_LIMIT_REACHED",monthly_search_limit:monthlySearchLimit,monthly_searches_used:Number(monthlyUsage?.used||monthlySearchLimit),monthly_searches_remaining:0,credit_balance:Number(monthlyUsage?.credit_balance||0)},429);
     }
     reservedCreditTransactionId=monthlyUsage.credit_used?String(monthlyUsage.credit_transaction_id||"")||null:null;
-    const monthlySearchUsage={limit:hasActiveSubscription?30:(trialSearchClaimed?1:0),used:Number(monthlyUsage.used??0),remaining:hasActiveSubscription?Math.max(0,30-Number(monthlyUsage.used??0)):0,month_start:monthlyUsage.month_start,credit_balance:Number(monthlyUsage.credit_balance||0),credit_used:!!monthlyUsage.credit_used,trial_search:trialSearchClaimed};
+    const monthlySearchUsage={limit:hasActiveSubscription?monthlySearchLimit:(trialSearchClaimed?1:0),used:Number(monthlyUsage.used??0),remaining:hasActiveSubscription?Math.max(0,monthlySearchLimit-Number(monthlyUsage.used??0)):0,month_start:monthlyUsage.month_start,credit_balance:Number(monthlyUsage.credit_balance||0),credit_used:!!monthlyUsage.credit_used,trial_search:trialSearchClaimed};
     const {data:search,error:searchInsertError} = await db.from("lead_searches").insert({
       user_id:user.id,niche,location:location||null,target_type:targetType,keywords,sources,status:"running"
     }).select("id").single();
