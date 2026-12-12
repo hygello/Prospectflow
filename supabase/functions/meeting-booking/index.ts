@@ -59,6 +59,7 @@ document.getElementById("book").onclick=async()=>{msg.textContent="";if(!documen
 </script></body></html>`);
  }
  if(req.method==="POST"){
+  const {data:accountResult}=await supabase.auth.admin.getUserById(link.user_id);const account=accountResult?.user;const lifetime=String(account?.email||"").toLowerCase()==="bahdboidancer@gmail.com"&&account?.app_metadata?.lifetime_access===true&&account?.app_metadata?.access_grant==="complimentary_lifetime";if(!lifetime){const {data:subs,error:subError}=await supabase.from("subscriptions").select("ends_at").eq("user_id",link.user_id).eq("status","active").order("created_at",{ascending:false}).limit(5);if(subError)return json({error:"Could not validate this booking link."},503);if(!(subs||[]).some((x:any)=>!x.ends_at||new Date(x.ends_at).getTime()>Date.now()))return json({error:"This booking link is temporarily unavailable because its workspace subscription has expired."},410);}
   let body:any;try{body=await req.json()}catch{return json({error:"Invalid booking request."},400)}
   const name=String(body.name||"").trim(),email=String(body.email||"").trim().toLowerCase(),starts=String(body.starts_at||"");
   if(name.length<2||name.length>120||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return json({error:"Enter a valid name and email."},400);
