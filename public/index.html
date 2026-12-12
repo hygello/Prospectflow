@@ -451,7 +451,7 @@ function Finder(){
   else if(crawl==='unavailable'||crawl==='n8n_unavailable'||crawl.indexOf('http_')===0||crawl.indexOf('n8n_http_')===0){crawlLabel='Website enrichment temporarily unavailable';crawlDetail='Standard discovery results are still available.';}
   res+='<section class="card pf-enrichment"><div class="sec"><h3>Enrichment</h3><span class="pill">'+pfEscape(crawlLabel)+'</span></div><p class="cap">'+pfEscape(crawlDetail)+'</p></section>';
  }
- return head('Finder','Find businesses to contact')+'<div class="card stack pf-finder-search"><label class="in">'+ic('find')+'<input id="fq" value="'+pfEscape(S.searchText||'Dentists in Lagos')+'" placeholder="Niche and location" autocomplete="off"></label><div class="chips pf-source-chips">'+srcs.map(function(s){return '<button class="chip '+(S.src.indexOf(s)>-1?'on':'')+'" data-a="src" data-v="'+s+'">'+s+'</button>';}).join('')+'</div><button class="btn f" data-a="find">Find leads</button><div class="pf-search-allowance"><span>'+(S.monthlySearchUsage?(S.monthlySearchUsage.limit===1?(S.monthlySearchUsage.remaining?'1 free trial search available':'Free trial search used'):S.monthlySearchUsage.limit===0?'No monthly searches included':(S.monthlySearchUsage.remaining+' of 30 searches left')):'30 searches/month after subscription · 1 free trial search')+' · '+Number(S.creditBalance||0)+' credits</span><button data-a="credit-packs">Get more</button></div></div>'+res;
+ return head('Finder','Find businesses to contact')+'<div class="card stack pf-finder-search"><label class="in">'+ic('find')+'<input id="fq" value="'+pfEscape(S.searchText||'Dentists in Lagos')+'" placeholder="Niche and location" autocomplete="off"></label><div class="chips pf-source-chips">'+srcs.map(function(s){return '<button class="chip '+(S.src.indexOf(s)>-1?'on':'')+'" data-a="src" data-v="'+s+'">'+s+'</button>';}).join('')+'</div><button class="btn f" data-a="find">Find leads</button><div class="pf-search-allowance"><span>'+(S.monthlySearchUsage?(S.monthlySearchUsage.limit===1?(S.monthlySearchUsage.remaining?'1 free trial search available':'Free trial search used'):S.monthlySearchUsage.limit===0?'No monthly searches included':(S.monthlySearchUsage.remaining+' of '+S.monthlySearchUsage.limit+' searches left')):(pfCurrentMonthlySearchLimit()+' searches/month after subscription · 1 free trial search'))+' · '+Number(S.creditBalance||0)+' credits</span><button data-a="credit-packs">Get more</button></div></div>'+res;
 }
 function pfWhatsAppDigits(phone){var digits=String(phone||'').replace(/\D/g,'');if(!digits)return '';var meta=(pfAccount&&pfAccount.user_metadata)||{},cc=String(meta.whatsapp_country_code||'234').replace(/\D/g,'');if(digits.slice(0,2)==='00')digits=digits.slice(2);else if(digits.charAt(0)==='0'&&cc)digits=cc+digits.slice(1);else if(digits.length===10&&cc)digits=cc+digits;if(digits.length<8||digits.length>15)return '';return digits;}
 function pfWhatsAppUrl(phone,name){var digits=pfWhatsAppDigits(phone);if(!digits)return '';var first=String(name||'there').trim().split(/\s+/)[0]||'there';return 'https://wa.me/'+digits+'?text='+encodeURIComponent('Hello '+first+', I came across your business and would like to connect.');}
@@ -696,6 +696,7 @@ function pfRestoreDashboardCache(uid){
   return true;
  }catch(e){return false;}
 }
+function pfCurrentMonthlySearchLimit(){var plan=PL.find(function(p){return p[0]===pfActivePlanId;});return plan?Number(plan[4]):30;}
 async function pfLoadSubscriptionState(){
  pfReadOnly=false;pfActivePlanId='';
  if(pfAccount&&pfAccount.email&&String(pfAccount.email).toLowerCase()==='bahdboidancer@gmail.com'&&pfAccount.app_metadata&&pfAccount.app_metadata.lifetime_access===true&&pfAccount.app_metadata.access_grant==='complimentary_lifetime')return;
@@ -909,7 +910,7 @@ async function pfRotateCrmSecret(id){sheet('<h2>Generating a new inbound key…<
 function pfCopyCrmSecret(){var el=document.getElementById('pfCrmSecret');if(!el)return;el.focus();el.select();try{document.execCommand('copy');toast('Signing secret copied.')}catch(e){toast('Select and copy the secret manually.');}}
 function pfOpenCreditPacks(message){
  var bundles=[10,20,30,40,50,60,100];
- sheet('<h2>Extra Lead Finder searches</h2><p class="body">'+(message||'Your 30 included monthly searches stay unchanged. Buy credits when you need more searches.')+'</p><div class="cap">1 credit = 1 additional search · ₦700 per credit</div>'+bundles.map(function(n){return '<button class="row" style="justify-content:space-between" data-a="credit-buy" data-v="'+n+'"><div class="m"><div class="t">'+n+' credits</div><div class="s">'+n+' additional Lead Finder searches</div></div><b>₦'+(n*700).toLocaleString('en-NG')+'</b></button>';}).join('')+'<button class="btn g f" data-a="cancel">Not now</button>');
+ sheet('<h2>Extra Lead Finder searches</h2><p class="body">'+(message||'Your plan's included monthly searches stay unchanged. Buy credits when you need more searches.')+'</p><div class="cap">1 credit = 1 additional search · ₦700 per credit</div>'+bundles.map(function(n){return '<button class="row" style="justify-content:space-between" data-a="credit-buy" data-v="'+n+'"><div class="m"><div class="t">'+n+' credits</div><div class="s">'+n+' additional Lead Finder searches</div></div><b>₦'+(n*700).toLocaleString('en-NG')+'</b></button>';}).join('')+'<button class="btn g f" data-a="cancel">Not now</button>');
 }
 async function pfStartCreditPurchase(credits){
  var n=Number(credits);if(![10,20,30,40,50,60,100].includes(n)){toast('Choose an available credit bundle.');return;}
@@ -1053,7 +1054,7 @@ async function pfStartLeadSearch(){
     else toast(L.length+' real leads found and saved.');
   }catch(error){
     S.load=0;S.found=0;draw(1);
-    if(String(error&&error.message||error).toLowerCase().includes('no extra credits')){pfOpenCreditPacks('You have used all 30 included searches this month. Choose a bundle to continue.');return;}
+    if(String(error&&error.message||error).toLowerCase().includes('no extra credits')){pfOpenCreditPacks('You have used all '+(S.monthlySearchUsage&&S.monthlySearchUsage.limit||pfCurrentMonthlySearchLimit())+' included searches this month. Choose a bundle to continue.');return;}
     pfErrorToast(error,'lead_finder');
   }
 }
