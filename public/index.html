@@ -350,6 +350,8 @@ var pfCurrentEmailDraft=null;
 var pfPendingCampaignSend=null;
 var pfCampaignReview=null;
 var pfAccount=null;
+var pfReadOnly=false;
+var pfActivePlanId='';
 var PF_STATS={prospects:0,discovered:0,newProspects:0,sentEvents:[],inboundMessages:[],discoveredRows:[],pipeline:{new:0,qualified:0,contacted:0,replied:0,customer:0}};
 var L=[];
 var PL=[['starter-monthly','Starter',19,26259,20,1],['professional-monthly','Professional',49,67720,40,3],['business-monthly','Business',99,136822,50,5]];
@@ -629,6 +631,7 @@ function Boot(){
 }
 function draw(keep){var m=document.getElementById('main'),y=m.scrollTop,sc=S.scr;
   m.innerHTML=({boot:Boot,landing:Landing,auth:Auth,pay:Pay,check:Check,stats:Stats,set:SettingsView}[sc]||V[S.tab])();
+  if(sc==='app'&&pfReadOnly)m.insertAdjacentHTML('afterbegin','<section class="card stack" style="border:1px solid var(--red);gap:8px"><div class="t red">Subscription expired · Read-only access</div><p class="cap">Your prospects, campaigns, inbox and history are preserved. Workspace changes and sending are paused until you renew.</p><button class="btn f" data-a="go" data-v="renew">Renew subscription</button></section>');
   m.className='scroll'+(sc==='app'?'':' nt');if(keep)m.scrollTop=y;else if(m.animate)m.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});
   var tb=document.getElementById('tabs');tb.hidden=sc!=='app';
   var navToggle=document.getElementById('pfDesktopNavToggle');if(navToggle){navToggle.hidden=sc!=='app';navToggle.setAttribute('aria-expanded',pfDesktopNavCollapsed?'false':'true');navToggle.setAttribute('aria-label',pfDesktopNavCollapsed?'Open navigation':'Close navigation');}
@@ -693,6 +696,14 @@ function pfRestoreDashboardCache(uid){
   return true;
  }catch(e){return false;}
 }
+async function pfLoadSubscriptionState(){
+ pfReadOnly=false;pfActivePlanId='';
+ if(pfAccount&&pfAccount.email&&String(pfAccount.email).toLowerCase()==='bahdboidancer@gmail.com'&&pfAccount.app_metadata&&pfAccount.app_metadata.lifetime_access===true&&pfAccount.app_metadata.access_grant==='complimentary_lifetime')return;
+ var r=await pfDb.from('subscriptions').select('status,ends_at,price_id,created_at').order('created_at',{ascending:false}).limit(10);
+ if(r.error){pfLogDiagnostic(r.error,'load_subscription_state');return;}
+ var rows=r.data||[],active=rows.find(function(x){return x.status==='active'&&(!x.ends_at||new Date(x.ends_at).getTime()>Date.now());}),expired=rows.some(function(x){return x.status==='expired'||((x.status==='active'||x.status==='cancelled')&&x.ends_at&&new Date(x.ends_at).getTime()<=Date.now());});
+ pfActivePlanId=active?String(active.price_id||''):'';pfReadOnly=!active&&expired;
+}
 async function pfLoadWorkspaceData(){
  var since=new Date(Date.now()-90*86400000).toISOString();
  var core=await Promise.all([
@@ -706,6 +717,7 @@ async function pfLoadWorkspaceData(){
   pfDb.from('activity_events').select('event_type,metadata,created_at').eq('entity_type','prospect').eq('event_type','reply.outcome').gte('created_at',since).order('created_at',{ascending:false}).limit(500)
  ]);
  core.slice(0,5).forEach(function(r){if(r.error)throw r.error;});
+ await pfLoadSubscriptionState();
  var results=core.slice(0,5);
  PF_STATS.discoveredRows=results[0].data||[];PF_STATS.discovered=Number(results[0].count||PF_STATS.discoveredRows.length);
  PF_STATS.sentEvents=(results[1].data||[]).filter(function(x){return String(x.status||'').toLowerCase()==='sent';});
@@ -976,7 +988,7 @@ async function pfConnectSendingProvider(){
 }
 async function pfOpenInboxMessage(id){
  var m=M.find(function(x){return String(x.id)===String(id);});if(!m)return;
- if(m.u){m.u=false;await pfDb.from('inbox_messages').update({status:'read'}).eq('id',m.id);}
+ if(m.u){m.u=false;if(!pfReadOnly)await pfDb.from('inbox_messages').update({status:'read'}).eq('id',m.id);}
  draw(1);pend=m.id;
  sheet('<div><h2>'+pfEscape(m.s)+'</h2><p class="cap" style="margin:4px 0 0">From '+pfEscape(m.f)+' · '+pfEscape(m.t)+'</p></div>'+(m.sentiment?'<p class="cap">Reply intent: <strong>'+pfEscape(m.sentiment.replace(/_/g,' '))+'</strong></p>':'')+'<p class="body">'+pfEscape(m.b)+'</p>'+(m.ai_reply_draft&&m.sentiment!=='unsubscribe'&&m.sentiment!=='out_of_office'?'<button class="btn g f" data-a="use-ai-draft">Use AI reply draft</button>':'')+'<button class="btn g f" data-a="suggest-replies">Suggest replies</button><button class="btn f" data-a="reply">Reply</button><button class="btn g f red" data-a="dmsg">Delete message</button>');
 }
@@ -1128,6 +1140,7 @@ document.addEventListener('click',function(e){
   if(e.target.id==='ov'){close();return}
   if(e.target.id==='tundo'){if(undo)undo();document.getElementById('toast').classList.remove('show');return}
   var el=e.target.closest('[data-a]');if(!el)return;var a=el.dataset.a,v=el.dataset.v;
+  if(pfReadOnly&&S.scr==='app'&&!['lead-details','lead-toggle','prospect-details','open','go','signout','noop','tab','sc','cancel','per','flt','inb','dne-open','st-open','st-back','st-exit'].includes(a)){toast('Your subscription has expired. Renew to make workspace changes.');return;}
   if(a==='lead-details'){pfLeadDetails(v)}else if(a==='lead-toggle'){S.leadOpen=S.leadOpen||{};S.leadOpen[v]=!S.leadOpen[v];draw(1)}
   else if(a==='prospect-details'){if(pfOpenSwipeRow&&pfOpenSwipeRow.kind==='prospect'&&pfOpenSwipeRow.id===String(v)){pfOpenSwipeRow=null;draw(1);}else if(pfProspectSelectMode){pfToggleProspectSelection(v);}else{pfProspectDetails(v).catch(function(err){pfErrorToast(err,'prospect_detail');});}}else if(a==='open'){if(pfOpenSwipeRow&&pfOpenSwipeRow.kind==='inbox'&&pfOpenSwipeRow.id===String(v)){pfOpenSwipeRow=null;draw(1);}else if(pfInboxSelectMode){pfToggleInboxSelection(v);}else{pfOpenInboxMessage(v).catch(function(err){pfErrorToast(err,'open_inbox_message');});}}else if(a==='prospect-stage-focus'){var stageField=document.getElementById('pfProspectStage');if(stageField){stageField.scrollIntoView({behavior:'smooth',block:'center'});stageField.focus();}}else if(a==='prospect-delete-confirm'){var targetProspect=P.find(function(x){return String(x.id)===String(v);});if(targetProspect){pend=targetProspect.id;sheet('<div class="stack"><h2>Delete prospect?</h2><p class="body">'+pfEscape(targetProspect.co||targetProspect.ct||'This prospect')+' and its message history will be removed from your pipeline.</p><button class="btn r f" data-a="cdel">Delete prospect</button><button class="btn g f" data-a="cancel">Cancel</button></div>');}}else if(a==='reply-outcome'){var bits=String(v).split('|');pfLogReplyOutcome(bits[0],bits.slice(1).join('|')).catch(function(e){pfErrorToast(e,'reply_outcome');});}
   else if(a==='call-prospect'){pfStartNativeCall(v)}
