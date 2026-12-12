@@ -222,7 +222,7 @@ Deno.serve(async (req: Request) => {
 
   const priceId = body?.price_id;
   const currency = String(body?.currency ?? "USD").toUpperCase();
-  if (!["access-1-month", "access-3-months", "access-6-months", "access-12-months"].includes(priceId) ||
+  if (!["starter-monthly", "professional-monthly", "business-monthly"].includes(priceId) ||
       !["USD", "NGN"].includes(currency)) {
     return json({ error: "Choose a valid subscription duration and currency" }, 400);
   }
