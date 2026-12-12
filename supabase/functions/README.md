@@ -35,9 +35,9 @@ Before enabling the integration in production:
 
 The stable MCP endpoint and OpenAI domain-verification host are provided by the existing Render search relay. It proxies MCP requests to Supabase without storing user data:
 
-`https://prospectflow-google-search.onrender.com/mcp`
+`https://plikoflow-mcp.onrender.com/mcp`
 
-When the OpenAI submission portal issues a domain challenge, set its exact token as the `OPENAI_APP_CHALLENGE` environment variable on the existing `prospectflow-google-search` Render service. The challenge is served as plain text at `https://prospectflow-google-search.onrender.com/.well-known/openai-apps-challenge`.
+When the OpenAI submission portal issues a domain challenge, set its exact token as the `OPENAI_APP_CHALLENGE` environment variable on the existing `plikoflow-mcp` Render service. The challenge is served as plain text at `https://plikoflow-mcp.onrender.com/.well-known/openai-apps-challenge`.
 
 The initial tool set supports account status, lead search, saved prospects, importing discovered leads, personalized outreach drafts, campaign listing and draft creation, inbox reading, and reply suggestions. It deliberately does not expose campaign sending. Lead search, imports, and personalization call the existing Edge Functions so their existing subscription, search-credit, and ownership checks remain authoritative. Expired accounts can read existing data but cannot create campaign drafts; the existing lead-search and personalization functions enforce their own access rules.
 
@@ -45,7 +45,7 @@ The initial tool set supports account status, lead search, saved prospects, impo
 ### Connect Claude for testing
 
 1. Open Claude → Customize → Connectors → Add → Custom → Web.
-2. Enter `https://prospectflow-google-search.onrender.com/mcp`.
+2. Enter `https://plikoflow-mcp.onrender.com/mcp`.
 3. Select OAuth and choose automatic registration (DCR) when prompted.
 4. Connect, sign in to PlikoFlow, and approve the requested permissions.
 
