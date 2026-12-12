@@ -256,7 +256,7 @@ Deno.serve(
             title: "Draft a reply to an inbox message",
             description: "Generate a suggested reply to an inbound inbox message. This only drafts a response; it does not send email.",
             inputSchema: { message_id: z.string().uuid() },
-            annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+            annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
           },
           async ({ message_id }) => {
             try {
