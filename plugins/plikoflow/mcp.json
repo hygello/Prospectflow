@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "plikoflow": {
+      "type": "streamable-http",
+      "url": "https://prospectflow-google-search.onrender.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://skwpjtbqanhfngvoniqh.supabase.co/auth/v1/oauth/authorize",
+            "tokenUrl": "https://skwpjtbqanhfngvoniqh.supabase.co/auth/v1/oauth/token",
+            "registrationUrl": "https://skwpjtbqanhfngvoniqh.supabase.co/auth/v1/oauth/clients/register",
+            "client": {
+              "mode": "dcr"
+            },
+            "baseScopes": [
+              "openid",
+              "email",
+              "profile"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
