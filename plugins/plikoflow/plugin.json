@@ -37,7 +37,8 @@
         ],
         "brandColor": "#E5484D",
         "composerIcon": "./assets/logo.svg",
-        "logo": "./assets/logo.svg"
+        "logo": "./assets/logo.svg",
+        "supportURL": "https://prospectflow-solutions.onrender.com/support.html"
       }
     }
   }
