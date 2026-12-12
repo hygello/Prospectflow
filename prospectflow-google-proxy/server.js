@@ -4,6 +4,8 @@ const PORT = Number(process.env.PORT || 10000);
 const ALLOWED_ORIGIN = "https://prospectflow-solutions.onrender.com";
 const SUPABASE_URL = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "";
+const PLIKO_MCP_UPSTREAM = "https://skwpjtbqanhfngvoniqh.supabase.co/functions/v1/pliko-mcp";
+const OPENAI_APP_CHALLENGE = process.env.OPENAI_APP_CHALLENGE || "";
 const cache = new Map();
 const hits = new Map();
 const WINDOW_MS = 60_000;
@@ -66,8 +68,46 @@ function parseGoogle(html) {
   return out;
 }
 const server = http.createServer(async (req, res) => {
-  if (req.method === "OPTIONS") return send(res, 204, {});
   const url = new URL(req.url, "http://localhost");
+  if (url.pathname === "/.well-known/openai-apps-challenge" && req.method === "GET") {
+    if (!OPENAI_APP_CHALLENGE) return send(res, 404, { error: "Challenge not configured." });
+    res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    return res.end(OPENAI_APP_CHALLENGE);
+  }
+  if ((url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) && ["GET", "POST", "DELETE", "OPTIONS"].includes(req.method)) {
+    try {
+      const suffix = url.pathname.slice(4);
+      const upstreamUrl = PLIKO_MCP_UPSTREAM + suffix + url.search;
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (["host", "connection", "content-length", "transfer-encoding"].includes(key.toLowerCase()) || value == null) continue;
+        headers.set(key, Array.isArray(value) ? value.join(", ") : String(value));
+      }
+      const chunks = [];
+      if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+        for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const upstream = await fetch(upstreamUrl, {
+        method: req.method,
+        headers,
+        body: chunks.length ? Buffer.concat(chunks) : undefined,
+        signal: AbortSignal.timeout(300000)
+      });
+      const responseHeaders = {};
+      for (const key of ["content-type", "cache-control", "www-authenticate", "mcp-session-id", "mcp-protocol-version", "access-control-allow-origin", "access-control-allow-methods", "access-control-allow-headers", "vary"]) {
+        const value = upstream.headers.get(key);
+        if (value) responseHeaders[key] = value;
+      }
+      responseHeaders["x-content-type-options"] = "nosniff";
+      res.writeHead(upstream.status, responseHeaders);
+      if (!upstream.body) return res.end();
+      const { Readable } = await import("node:stream");
+      return Readable.fromWeb(upstream.body).pipe(res);
+    } catch (error) {
+      return send(res, 502, { error: "PlikoFlow AI service is temporarily unavailable.", detail: String(error?.name || "upstream_error") });
+    }
+  }
+  if (req.method === "OPTIONS") return send(res, 204, {});
   if (url.pathname === "/" && req.method === "GET") return send(res, 200, { ok: true, service: "ProspectFlow Google public-search relay", status: "online", endpoints: { health: "/health", search: "/google-search?q=YOUR_QUERY&gl=COUNTRY_CODE" }, note: "This is an API service, not a website homepage." });
   if (url.pathname === "/health") return send(res, 200, { ok: true, service: "prospectflow-google-public-search", mode: "public-html-only-selected-market", locale_aware: true, safe_search: true });
   if (url.pathname !== "/google-search" || req.method !== "GET") return send(res, 404, { error: "Not found" });
