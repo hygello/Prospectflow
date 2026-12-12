@@ -51,6 +51,7 @@ Deno.serve(async(req:Request)=>{
  if(inbound&&action!=="inbound_update")return json(403,{error:"This credential is only valid for CRM-to-PlikoFlow prospect updates."});
  if(!inbound&&action==="inbound_update")return json(401,{error:"Use the integration ID and inbound secret headers to authenticate."});
  if(internal&&!["dispatch","worker"].includes(action))return json(403,{error:"Internal access is limited to event dispatch and delivery processing."});
+ if(uid&&!internal&&["rotate_secret","inbound_update","create","update","delete","test"].includes(action)){const {data:accountResult}=await db.auth.admin.getUserById(uid);const account=accountResult?.user;const lifetime=String(account?.email||"").toLowerCase()==="bahdboidancer@gmail.com"&&account?.app_metadata?.lifetime_access===true&&account?.app_metadata?.access_grant==="complimentary_lifetime";if(!lifetime){const {data:subs,error:subError}=await db.from("subscriptions").select("ends_at").eq("user_id",uid).eq("status","active").order("created_at",{ascending:false}).limit(5);if(subError)throw subError;if(!(subs||[]).some((x:any)=>!x.ends_at||new Date(x.ends_at).getTime()>Date.now()))return json(403,{error:"This Pliko Flow workspace is read-only until its subscription is renewed.",code:"SUBSCRIPTION_EXPIRED",read_only:true});}}
   if(action==="worker"){
   if(!internal)return json(403,{error:"Internal worker access required."});
   const {data:jobs,error:claimError}=await db.rpc("pf_claim_crm_webhook_deliveries",{p_limit:Math.max(1,Math.min(Number(b.limit)||10,30))});
