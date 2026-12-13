@@ -47,3 +47,19 @@ No UI or design changes are permitted.
 ## Current decision
 
 This commit records the audit and safe integration boundary only. It does not deploy KeeLead, connect it to production, change Supabase secrets/schema, or alter the UI. Do not enable a production integration until the security and source-quality checks above pass.
+
+
+## Existing PlikoFlow discovery infrastructure found
+
+The Render workspace already contains these free-plan services:
+- `pliko-scrapy-crawler` on branch `integration/scrapy-n8n-foundation`, with a `/crawl` endpoint that validates Supabase user sessions and blocks private-network URL targets.
+- `prospectflow-google-search` on `main`, with a `/google-search` endpoint that validates Supabase user sessions, applies per-user rate limits, and uses a bounded public-search request.
+- `plikoflow-mcp` on `feature/pliko-ai-mcp` (separate MCP proxy; not a lead-data store).
+
+These existing services should be preserved. Do not replace them or deploy duplicate infrastructure without a measured need. The Scrapy crawler is a possible host for a separately versioned, additive discovery adapter, but its current `/crawl` contract must remain unchanged.
+
+## Updated implementation gate
+
+Before deploying KeeLead itself, determine whether a secure, API-only fork can be maintained without its dashboard and unauthenticated routes. The upstream `/api/leads` route currently has no authentication, and the upstream project includes unrelated campaign/CRM functionality and a destructive seed script. A public Render web service with that API exposed is not acceptable.
+
+The first production-safe milestone is therefore a source-quality proof using a small number of real, permitted sources, with user-session authentication, per-user limits, provenance, and strict timeouts. Only after that passes should any KeeLead code or service be connected. This is an additive backend milestone; no frontend/UI/design files are in scope.
