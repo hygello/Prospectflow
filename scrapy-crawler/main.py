@@ -15,6 +15,8 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, HttpUrl
 
+from keelead_adapter import search_github_organizations
+
 app = FastAPI(title="Pliko Flow Scrapy Crawler", version="0.1.0")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
@@ -24,6 +26,10 @@ request_windows: dict[str, list[float]] = defaultdict(list)
 
 class CrawlRequest(BaseModel):
     urls: list[HttpUrl] = Field(min_length=1, max_length=8)
+
+class KeeLeadGitHubRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    count: int = Field(default=5, ge=1, le=10)
 
 def validate_public_url(value: str) -> str:
     parsed = urlparse(value)
@@ -67,6 +73,37 @@ async def root():
 @app.get("/health")
 async def health():
     return {"ok": True, "service": "pliko-scrapy-crawler", "crawler": "Scrapy " + scrapy.__version__, "python": sys.version.split()[0], "robots_txt": "obeyed"}
+
+@app.post("/keelead/github-organizations")
+async def keelead_github_organizations(
+    payload: KeeLeadGitHubRequest,
+    authorization: str | None = Header(default=None),
+):
+    # Keep the same Supabase-session gate and per-user limiter as /crawl.
+    user = await authenticated_user(authorization)
+    now = asyncio.get_running_loop().time()
+    window = [stamp for stamp in request_windows[user["id"]] if now - stamp < 60]
+    if len(window) >= 8:
+        raise HTTPException(status_code=429, detail="Discovery request limit reached. Please retry shortly.")
+    window.append(now)
+    request_windows[user["id"]] = window
+    try:
+        async with asyncio.timeout(22):
+            results = await search_github_organizations(payload.query, payload.count)
+        return {
+            "ok": True,
+            "provider": "keelead-github-organizations",
+            "count": len(results),
+            "results": results,
+        }
+    except RuntimeError as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
+    except httpx.HTTPStatusError:
+        raise HTTPException(status_code=502, detail="The GitHub discovery source is temporarily unavailable")
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="The GitHub discovery source is temporarily unavailable")
+    except TimeoutError:
+        raise HTTPException(status_code=504, detail="GitHub discovery timed out. Please retry.")
 
 @app.post("/crawl")
 async def crawl(payload: CrawlRequest, authorization: str | None = Header(default=None)):

@@ -259,6 +259,39 @@ async function pfV87Osm(location,niche=""){
   return {results,place:geo[0].display_name};
  }catch(e){return {results,error:String(e?.message||e)}}
 }
+async function pfV87KeeLeadGithub(query:string,authHeader:string){
+ const clean=String(query||"").replace(/\s+/g," ").trim().slice(0,120);
+ if(clean.length<2)return {results:[],status:"skipped"};
+ try{
+  const response=await fetch("https://pliko-scrapy-crawler.onrender.com/keelead/github-organizations",{
+   method:"POST",
+   headers:{"Authorization":authHeader,"Content-Type":"application/json"},
+   body:JSON.stringify({query:clean,count:3}),
+   signal:AbortSignal.timeout(24000)
+  });
+  if(!response.ok)return {results:[],status:"http_"+response.status};
+  const data=await response.json();
+  const results=(Array.isArray(data.results)?data.results:[]).filter((item:any)=>
+   item&&typeof item.name==="string"&&item.name.trim()&&
+   typeof item.source_url==="string"&&/^https:\/\/github\.com\//i.test(item.source_url)
+  ).map((item:any)=>({
+   title:item.name.trim().slice(0,180),
+   link:typeof item.website==="string"&&/^https?:\/\//i.test(item.website)?item.website:item.source_url,
+   source_url:item.source_url,
+   website:typeof item.website==="string"&&/^https?:\/\//i.test(item.website)?item.website:null,
+   email:typeof item.email==="string"?cleanEmail(item.email):null,
+   location:typeof item.location==="string"?item.location:null,
+   snippet:[item.description,item.location].filter(Boolean).join(" | ").slice(0,900),
+   source:"keelead_github",
+   search_provider:"KeeLead / GitHub Organizations",
+   search_source:"github_organizations"
+  }));
+  return {results,status:results.length?"working":"empty"};
+ }catch(error){
+  console.warn("KeeLead GitHub discovery unavailable",String((error as any)?.message||error));
+  return {results:[],status:"unavailable"};
+ }
+}
 async function pfV87Provider(provider,q,db,userId,monthStart,budget){
  const key=provider==="tavily"?Deno.env.get("TAVILY_API_KEY"):Deno.env.get("EXA_API_KEY");if(!key)return {results:[],status:"not_configured"};
  const rate=await db.rpc("pf_take_provider_rate_slot",{p_provider:provider,p_interval_seconds:1});if(rate.error)throw rate.error;if(!rate.data)return {results:[],status:"rate_limited"};
@@ -529,7 +562,9 @@ Deno.serve(async (req: Request) => {
       const queryList=(plan.queries||[]).slice(0,deepSearch?6:4);
       const searchQueryList=queryList.slice(0,deepSearch?4:3);
       const batches:any[]=[];
-      providerStatus={tavily:"not_configured",exa:"not_configured",tavily_calls:0,exa_calls:0,queries_used:searchQueryList.length};
+      providerStatus={tavily:"not_configured",exa:"not_configured",keelead_github:"not_run",tavily_calls:0,exa_calls:0,queries_used:searchQueryList.length};
+       const keeleadQuery=[niche,location,...keywords].filter(Boolean).join(" ");
+       const keeleadPromise=pfV87KeeLeadGithub(keeleadQuery,authHeader);
       for(let queryIndex=0;queryIndex<searchQueryList.length;queryIndex++){
         if(queryIndex>0)await wait(1000);
         const item=searchQueryList[queryIndex];
