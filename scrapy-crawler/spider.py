@@ -22,7 +22,7 @@ class BusinessSiteSpider(scrapy.Spider):
         "RETRY_TIMES": 1,
         "REDIRECT_MAX_TIMES": 3,
         "DEPTH_LIMIT": 1,
-        "CLOSESPIDER_PAGECOUNT": 24,
+        "CLOSESPIDER_PAGECOUNT": 36,
         "LOG_LEVEL": "WARNING",
         "TELNETCONSOLE_ENABLED": False,
         "USER_AGENT": "PlikoFlowResearchBot/1.0 (+https://prospectflow-solutions.onrender.com; public business contact discovery)",
@@ -56,6 +56,16 @@ class BusinessSiteSpider(scrapy.Spider):
         phones = set(PHONE_RE.findall(" ".join(response.css("body ::text").getall())))
         social = set()
         for href in response.css("a::attr(href)").getall():
+            if href.lower().startswith("mailto:"):
+                address = href[7:].split("?", 1)[0].strip()
+                if EMAIL_RE.fullmatch(address):
+                    emails.add(address.lower())
+                continue
+            if href.lower().startswith("tel:"):
+                number = href[4:].split("?", 1)[0].strip()
+                if number:
+                    phones.add(number)
+                continue
             absolute = urljoin(canonical, href)
             parsed = urlparse(absolute)
             domain = (parsed.hostname or "").lower()
@@ -69,18 +79,35 @@ class BusinessSiteSpider(scrapy.Spider):
                 structured.extend(data if isinstance(data, list) else [data])
             except Exception:
                 continue
+
+        def jsonld_nodes(value):
+            if isinstance(value, dict):
+                yield value
+                for child in value.values():
+                    if isinstance(child, (dict, list)):
+                        yield from jsonld_nodes(child)
+            elif isinstance(value, list):
+                for child in value:
+                    yield from jsonld_nodes(child)
+
         business_name = h1 or title
-        for node in structured:
-            if not isinstance(node, dict):
-                continue
-            kind = node.get("@type", [])
-            kinds = kind if isinstance(kind, list) else [kind]
-            if any(str(k).lower() in ("organization", "localbusiness", "corporation", "professionalservice", "store", "medicalbusiness") for k in kinds):
-                business_name = node.get("name") or business_name
-                if node.get("email"):
-                    emails.add(str(node["email"]).replace("mailto:", ""))
-                if node.get("telephone"):
-                    phones.add(str(node["telephone"]))
+        for root in structured:
+            for node in jsonld_nodes(root):
+                kind = node.get("@type", [])
+                kinds = kind if isinstance(kind, list) else [kind]
+                if any(str(k).lower() in ("organization", "localbusiness", "corporation", "professionalservice", "store", "medicalbusiness") for k in kinds):
+                    business_name = node.get("name") or business_name
+                    if node.get("email"):
+                        emails.add(str(node["email"]).replace("mailto:", "").strip())
+                    if node.get("telephone"):
+                        phones.add(str(node["telephone"]))
+                    contact = node.get("contactPoint")
+                    for point in contact if isinstance(contact, list) else [contact]:
+                        if isinstance(point, dict):
+                            if point.get("email"):
+                                emails.add(str(point["email"]).replace("mailto:", "").strip())
+                            if point.get("telephone"):
+                                phones.add(str(point["telephone"]))
         self.items.append({
             "page_url": canonical,
             "seed_url": response.meta.get("seed_url"),
@@ -100,7 +127,7 @@ class BusinessSiteSpider(scrapy.Spider):
                 path = parsed.path.lower()
                 if parsed.scheme not in ("http", "https") or parsed.hostname != host:
                     continue
-                if any(word in path for word in ("contact", "about", "team", "location", "imprint")):
+                if any(word in path for word in ("contact", "contact-us", "get-in-touch", "reach-us", "support", "customer-service", "about", "team", "location", "imprint")):
                     clean = target.split("#")[0]
                     if clean not in self.visited:
                         yield scrapy.Request(clean, callback=self.parse, errback=self.failed, meta={"seed_url": response.meta.get("seed_url"), "depth": 1})

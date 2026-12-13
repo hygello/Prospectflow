@@ -215,7 +215,7 @@ function pfV87IsSocialProfile(value:string):boolean{
  return /(^|\.)(instagram\.com|facebook\.com|tiktok\.com|linkedin\.com|pinterest\.com|reddit\.com|quora\.com|youtube\.com|youtu\.be|x\.com|twitter\.com)$/.test(host);
 }
 function pfV87LocationEvidence(result:any,location:string):boolean{
- if(String(result?.source||"").toLowerCase()==="openstreetmap")return true;
+ if(["openstreetmap","overture_maps"].includes(String(result?.source||"").toLowerCase()))return true;
  const evidence=[result?.title,result?.snippet,result?.description,result?.business_name,result?.link,result?.website,result?.location].filter(Boolean).join(" ").toLowerCase();
  const parts=String(location||"").split(",").map(x=>x.trim().toLowerCase()).filter(x=>x.length>=3);
  if(!parts.length)return true;
@@ -232,7 +232,7 @@ function pfV87IsGenericBusinessName(name:string,niche:string):boolean{
  return /^(yoga|yoga studio|yoga classes|yoga school|fitness|fitness studio|gym|dance|dance studio|spa|massage|dentist|dentistry|dental clinic|clinic|medical clinic|restaurant|cafe|hotel|school|academy|salon|barber|beauty salon|real estate|law firm|accounting)$/i.test(value);
 }
 function pfV87BusinessEvidence(niche:string,result:any,businessName:string,page:any):boolean{
- if(String(result?.source||"").toLowerCase()==="openstreetmap")return true;
+ if(["openstreetmap","overture_maps","wikidata","keelead_github"].includes(String(result?.source||"").toLowerCase()))return true;
  const text=[businessName,result?.title,result?.snippet,result?.description,page?.description].filter(Boolean).join(" ").toLowerCase();
  const n=String(niche||"").toLowerCase();
  if(/yoga/.test(n))return /\byoga\b.{0,45}\b(studio|studios|class|classes|instructor|teacher|centre|center|school|therapy|retreat|workshop)s?\b|\b(studio|studios|class|classes|instructor|teacher|centre|center|school|therapy|retreat|workshop)s?\b.{0,45}\byoga\b/i.test(text);
@@ -245,11 +245,12 @@ function pfV87BusinessEvidence(niche:string,result:any,businessName:string,page:
  return pfV87MatchesNiche({title:businessName+" "+text},niche)&&/\b(book|booking|appointment|classes|services|service|studio|centre|center|clinic|school|agency|company|firm|shop|store|office|contact|locations?)\b/i.test(text);
 }
 async function pfV87Osm(location,niche=""){
- const results=[];
+ const results=[];let bounds:any=null;
  try{
   const g=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(location),{headers:{"User-Agent":"ProspectFlowLeadFinder/1.0 contact: bahdboidancer@gmail.com"},signal:AbortSignal.timeout(9000)});
   const geo=await g.json();if(!Array.isArray(geo)||!geo[0])return {results,error:"Location geocoding returned no match"};
   const lat=Number(geo[0].lat),lon=Number(geo[0].lon),n=String(niche||"").toLowerCase();
+  const span=0.25;bounds=[Math.max(-180,lon-span),Math.max(-90,lat-span),Math.min(180,lon+span),Math.min(90,lat+span)];
   let selectors='node["name"]["shop"](around:25000,'+lat+','+lon+');way["name"]["shop"](around:25000,'+lat+','+lon+');node["name"]["office"](around:25000,'+lat+','+lon+');way["name"]["office"](around:25000,'+lat+','+lon+');node["name"]["amenity"](around:25000,'+lat+','+lon+');way["name"]["amenity"](around:25000,'+lat+','+lon+');node["name"]["craft"](around:25000,'+lat+','+lon+');way["name"]["craft"](around:25000,'+lat+','+lon+');';
   if(/yoga/.test(n))selectors='nwr["sport"~"yoga",i](around:25000,'+lat+','+lon+');nwr["leisure"~"fitness_centre|sports_centre|sports_hall",i](around:25000,'+lat+','+lon+');nwr["amenity"="yoga"](around:25000,'+lat+','+lon+');nwr["club"="sport"](around:25000,'+lat+','+lon+');';
   else if(/gym|fitness/.test(n))selectors='nwr["leisure"~"fitness_centre|sports_centre",i](around:25000,'+lat+','+lon+');nwr["sport"~"fitness|gym",i](around:25000,'+lat+','+lon+');';
@@ -269,42 +270,118 @@ async function pfV87Osm(location,niche=""){
   const q='[out:json][timeout:18];('+selectors+');out center tags 100;';
   const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q),signal:AbortSignal.timeout(22000)}),d=await r.json();if(!r.ok)throw new Error("OpenStreetMap Overpass failed");
   for(const e of d.elements||[]){const t=e.tags||{};if(!t.name)continue;const website=t.website||t["contact:website"]||null;results.push({title:t.name,link:website||"https://www.openstreetmap.org/"+e.type+"/"+e.id,website,email:cleanEmail(t.email||t["contact:email"]||""),phone:t.phone||t["contact:phone"]||null,snippet:[t.shop,t.office,t.amenity,t.craft,t.description].filter(Boolean).join(" · "),location:[t["addr:city"],t["addr:state"],t["addr:country"]].filter(Boolean).join(", ")||location,source:"openstreetmap",osm_id:e.id})}
-  return {results,place:geo[0].display_name};
- }catch(e){return {results,error:String(e?.message||e)}}
+  return {results,place:geo[0].display_name,bounds};
+ }catch(e){return {results,error:String(e?.message||e),bounds}}
 }
-async function pfV87KeeLeadGithub(query:string,authHeader:string){
- const clean=String(query||"").replace(/\s+/g," ").trim().slice(0,120);
- if(clean.length<2)return {results:[],status:"skipped"};
+async function pfV87KeeLeadGithub(query:string,location:string,authHeader:string){
+ const clean=String(query||"").replace(/\s+/g," ").trim().slice(0,100);
+ if(clean.length<2||!location)return {results:[],status:"skipped"};
  try{
   const response=await fetch("https://pliko-scrapy-crawler.onrender.com/keelead/github-organizations",{
-   method:"POST",
-   headers:{"Authorization":authHeader,"Content-Type":"application/json"},
-   body:JSON.stringify({query:clean,count:3}),
-   signal:AbortSignal.timeout(24000)
+   method:"POST",headers:{"Authorization":authHeader,"Content-Type":"application/json"},
+   body:JSON.stringify({query:clean,location,count:3}),signal:AbortSignal.timeout(24000)
   });
   if(!response.ok)return {results:[],status:"http_"+response.status};
   const data=await response.json();
-  const results=(Array.isArray(data.results)?data.results:[]).filter((item:any)=>
-   item&&typeof item.name==="string"&&item.name.trim()&&
-   typeof item.source_url==="string"&&/^https:\/\/github\.com\//i.test(item.source_url)
-  ).map((item:any)=>({
-   title:item.name.trim().slice(0,180),
-   link:typeof item.website==="string"&&/^https?:\/\//i.test(item.website)?item.website:item.source_url,
-   source_url:item.source_url,
-   website:typeof item.website==="string"&&/^https?:\/\//i.test(item.website)?item.website:null,
-   email:typeof item.email==="string"?cleanEmail(item.email):null,
-   location:typeof item.location==="string"?item.location:null,
-   snippet:[item.description,item.location].filter(Boolean).join(" | ").slice(0,900),
-   source:"keelead_github",
-   search_provider:"KeeLead / GitHub Organizations",
-   search_source:"github_organizations"
+  const results=(Array.isArray(data.results)?data.results:[]).filter((item:any)=>item&&typeof item.name==="string"&&item.name.trim()&&typeof item.source_url==="string"&&/^https:\/\/github\.com\//i.test(item.source_url)).map((item:any)=>({
+   title:item.name.trim().slice(0,180),link:typeof item.website==="string"&&/^https?:\/\//i.test(item.website)?item.website:item.source_url,
+   source_url:item.source_url,website:typeof item.website==="string"&&/^https?:\/\//i.test(item.website)?item.website:null,
+   email:typeof item.email==="string"?cleanEmail(item.email):null,location:typeof item.location==="string"?item.location:null,
+   snippet:[item.description,item.location,clean].filter(Boolean).join(" | ").slice(0,900),
+   source:"keelead_github",search_provider:"KeeLead / GitHub Organizations",search_source:"github_organizations"
   }));
   return {results,status:results.length?"working":"empty"};
- }catch(error){
-  console.warn("KeeLead GitHub discovery unavailable",String((error as any)?.message||error));
-  return {results:[],status:"unavailable"};
- }
+ }catch(error){console.warn("GitHub organization discovery unavailable",String((error as any)?.message||error));return {results:[],status:"unavailable"};}
 }
+async function pfV87Overture(niche:string,location:string,bounds:any,authHeader:string){
+ if(!Array.isArray(bounds)||bounds.length!==4)return {results:[],status:"skipped"};
+ try{
+  const response=await fetch("https://pliko-scrapy-crawler.onrender.com/places/overture",{
+   method:"POST",headers:{"Authorization":authHeader,"Content-Type":"application/json"},
+   body:JSON.stringify({niche,location,bounds,count:60}),signal:AbortSignal.timeout(55000)
+  });
+  if(!response.ok)return {results:[],status:"http_"+response.status};
+  const data=await response.json();
+  const results=(Array.isArray(data.results)?data.results:[]).filter((item:any)=>item&&typeof item.title==="string"&&item.title.trim()&&typeof item.link==="string"&&/^https?:\/\//i.test(item.link)).map((item:any)=>({
+   title:item.title.trim().slice(0,180),link:item.website&&/^https?:\/\//i.test(item.website)?item.website:item.link,
+   source_url:item.source_url||"https://explore.overturemaps.org/",website:item.website&&/^https?:\/\//i.test(item.website)?item.website:null,
+   email:typeof item.email==="string"?cleanEmail(item.email):null,phone:typeof item.phone==="string"?item.phone:null,
+   location:typeof item.location==="string"?item.location:location,snippet:[item.snippet,niche].filter(Boolean).join(" | ").slice(0,900),
+   source:"overture_maps",search_provider:"Overture Maps",search_source:"overture_places",overture_id:item.overture_id||null
+  }));
+  return {results,status:results.length?"working":"empty"};
+ }catch(error){console.warn("Overture Maps discovery unavailable",String((error as any)?.message||error));return {results:[],status:"unavailable"};}
+}
+async function pfV87Wikidata(niche:string,location:string){
+ const cityName=String(location||"").split(",")[0].trim();
+ const industryQuery=(()=>{
+  const n=String(niche||"").toLowerCase();
+  if(/artificial intelligence|\bAI\b|machine learning|data science/.test(n))return "artificial intelligence";
+  if(/web developer|web development|software|technology|it services/.test(n))return "software industry";
+  if(/lawyer|legal|attorney|solicitor|barrister/.test(n))return "legal services";
+  if(/salon|barber|beauty|hairdresser/.test(n))return "beauty industry";
+  if(/accountant|accounting|tax adviser|tax advisor/.test(n))return "accounting";
+  if(/school|education|college|university/.test(n))return "education";
+  if(/dent|clinic|hospital|medical|doctor|pharmac/.test(n))return "health care";
+  if(/restaurant|cafe|food/.test(n))return "food service";
+  if(/hotel|lodg|guest house/.test(n))return "hospitality";
+  if(/gym|fitness|workout/.test(n))return "fitness industry";
+  if(/real estate|realtor|property|estate agent/.test(n))return "real estate";
+  if(/auto repair|automotive|mechanic/.test(n))return "automotive industry";
+  if(/veterinar|animal hospital/.test(n))return "veterinary medicine";
+  if(/optician|optomet|eye clinic/.test(n))return "optometry";
+  return "";
+ })();
+ if(!cityName||!industryQuery)return {results:[],status:"skipped"};
+ try{
+  const headers={"User-Agent":"PlikoFlowLeadFinder/1.0 (public business discovery)","Accept":"application/json"};
+  const searchEntity=async(term:string,kind:"city"|"industry")=>{
+   const url="https://www.wikidata.org/w/api.php?action=wbsearchentities&search="+encodeURIComponent(term)+"&language=en&format=json&type=item&limit=8";
+   const response=await fetch(url,{headers,signal:AbortSignal.timeout(8000)});
+   if(!response.ok)throw new Error("Wikidata entity search HTTP "+response.status);
+   const data=await response.json(),items=Array.isArray(data.search)?data.search:[];
+   const candidate=kind==="city"
+    ?items.find((x:any)=>String(x.label||"").toLowerCase()===term.toLowerCase()&&/city|town|municipality|settlement/i.test(String(x.description||"")))||items.find((x:any)=>/city|town|municipality|settlement/i.test(String(x.description||"")))||items.find((x:any)=>String(x.label||"").toLowerCase()===term.toLowerCase())
+    :items.find((x:any)=>/industry|sector|field|economic activity/i.test(String(x.description||"")))||items.find((x:any)=>String(x.label||"").toLowerCase().includes(term.split(" ")[0].toLowerCase()))||items[0];
+   return candidate&&/^Q\d+$/.test(String(candidate.id||""))?candidate:null;
+  };
+  const [city,industry]=await Promise.all([searchEntity(cityName,"city"),searchEntity(industryQuery,"industry")]);
+  if(!city||!industry)return {results:[],status:"empty"};
+  const sparql=[
+   "SELECT DISTINCT ?org ?orgLabel ?orgDescription ?website ?email ?phone ?hqLabel WHERE {",
+   "?org wdt:P31/wdt:P279* wd:Q4830453 .",
+   "{ ?org wdt:P159 ?hq . ?hq wdt:P131* wd:"+city.id+" . }",
+   "UNION",
+   "{ ?org wdt:P131 wd:"+city.id+" . BIND(wd:"+city.id+" AS ?hq) }",
+   "?org (wdt:P452|wdt:P101) wd:"+industry.id+" .",
+   "OPTIONAL { ?org wdt:P856 ?website . }",
+   "OPTIONAL { ?org wdt:P968 ?email . }",
+   "OPTIONAL { ?org wdt:P1329 ?phone . }",
+   'SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }',
+   "} LIMIT 12"
+  ].join(" ");
+  const response=await fetch("https://query.wikidata.org/sparql",{
+   method:"POST",headers:{"User-Agent":headers["User-Agent"],"Accept":"application/sparql-results+json","Content-Type":"application/x-www-form-urlencoded"},
+   body:new URLSearchParams({query:sparql}).toString(),signal:AbortSignal.timeout(16000)
+  });
+  if(!response.ok)return {results:[],status:"http_"+response.status};
+  const data=await response.json(),bindings=data?.results?.bindings||[];
+  const results=bindings.map((b:any)=>{
+   const entityUrl=String(b.org?.value||""),name=String(b.orgLabel?.value||"").trim();
+   if(!/^https:\/\/www\.wikidata\.org\/entity\/Q\d+$/.test(entityUrl)||!name)return null;
+   const website=String(b.website?.value||""),hq=String(b.hqLabel?.value||city.label||cityName),email=cleanEmail(String(b.email?.value||""));
+   return {
+    title:name.slice(0,180),link:/^https?:\/\//i.test(website)?website:entityUrl,source_url:entityUrl,
+    website:/^https?:\/\//i.test(website)?website:null,email:email||null,phone:String(b.phone?.value||"").slice(0,80)||null,
+    location:[hq,String(city.label||cityName)].filter(Boolean).join(", "),
+    snippet:[String(b.orgDescription?.value||""),industryQuery,niche,"Headquarters: "+hq,String(city.label||cityName)].filter(Boolean).join(" | ").slice(0,900),
+    source:"wikidata",search_provider:"Wikidata",search_source:"wikidata_company_entities"
+   };
+  }).filter(Boolean);
+  return {results,status:results.length?"working":"empty"};
+ }catch(error){console.warn("Wikidata discovery unavailable",String((error as any)?.message||error));return {results:[],status:"unavailable"};}
+}
+
 async function pfV87Provider(provider,q,db,userId,monthStart,budget){
  const key=provider==="tavily"?Deno.env.get("TAVILY_API_KEY"):Deno.env.get("EXA_API_KEY");if(!key)return {results:[],status:"not_configured"};
  const rate=await db.rpc("pf_take_provider_rate_slot",{p_provider:provider,p_interval_seconds:1});if(rate.error)throw rate.error;if(!rate.data)return {results:[],status:"rate_limited"};
@@ -537,7 +614,7 @@ Deno.serve(async (req: Request) => {
 
     const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),1)).toISOString().slice(0,10);
     const budget = Number(Deno.env.get("MONTHLY_SEARCH_BUDGET_USD") || 0);
-    const normalized = JSON.stringify({niche:niche.toLowerCase(),location:location.toLowerCase(),targetType,keywords:[...keywords].sort(),sources:[...sources].sort(),deepSearch,mapRulesVersion:2});
+    const normalized = JSON.stringify({niche:niche.toLowerCase(),location:location.toLowerCase(),targetType,keywords:[...keywords].sort(),sources:[...sources].sort(),deepSearch,mapRulesVersion:3});
     const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalized));
     const cacheKey = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
     let {data:cached,error:cacheError}=await db.from("lead_search_cache").select("results,diagnostics,expires_at,source").eq("cache_key",cacheKey).gt("expires_at",new Date().toISOString()).maybeSingle();
@@ -551,10 +628,10 @@ Deno.serve(async (req: Request) => {
         cached=null;
       }else cached.results=relevantCached;
     }
-    let plan:any={queries:[],provider:"cache",fallback:false},osm:any={results:[]},providerStatus:any={tavily:"not_run",exa:"not_run"};
+    let plan:any={queries:[],provider:"cache",fallback:false},osm:any={results:[]},overture:any={results:[]},wikidata:any={results:[]},providerStatus:any={tavily:"not_run",exa:"not_run",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run"};
     if(cached?.diagnostics){plan=cached.diagnostics.plan||plan;providerStatus=cached.diagnostics.providers||providerStatus;}
     const cachedPlannerError=String(cached?.diagnostics?.plan?.error||"");
-    if(cached&&(cached.source!=="combined_v116"||/No AI model key configured|model.*no longer available|AI planner failed/i.test(cachedPlannerError))){await db.from("lead_search_cache").delete().eq("cache_key",cacheKey);cached=null;plan={queries:[],provider:"cache_invalidated",fallback:false};providerStatus={tavily:"not_run",exa:"not_run"};}
+    if(cached&&(cached.source!=="combined_v117"||/No AI model key configured|model.*no longer available|AI planner failed/i.test(cachedPlannerError))){await db.from("lead_search_cache").delete().eq("cache_key",cacheKey);cached=null;plan={queries:[],provider:"cache_invalidated",fallback:false};providerStatus={tavily:"not_run",exa:"not_run",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run"};}
     const rawCandidates:any[]=cached&&Array.isArray(cached.results)?cached.results:[];let cacheHit=!!cached,directoriesExpanded=0,directoryPagesSkipped=0;
     if(!cached){
       const ownerToken=crypto.randomUUID();
@@ -575,9 +652,10 @@ Deno.serve(async (req: Request) => {
       const queryList=(plan.queries||[]).slice(0,deepSearch?6:4);
       const searchQueryList=queryList.slice(0,deepSearch?4:3);
       const batches:any[]=[];
-      providerStatus={tavily:"not_configured",exa:"not_configured",keelead_github:"not_run",tavily_calls:0,exa_calls:0,queries_used:searchQueryList.length};
-      const keeleadQuery=[niche,location,...keywords].filter(Boolean).join(" ");
-      const keeleadPromise=pfV87KeeLeadGithub(keeleadQuery,authHeader);
+      providerStatus={tavily:"not_configured",exa:"not_configured",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run",tavily_calls:0,exa_calls:0,queries_used:searchQueryList.length};
+      const keeleadQuery=[niche,...keywords].filter(Boolean).join(" ");
+      const isTechNiche=/software|web developer|web development|technology|tech|it services|app developer|artificial intelligence|\bAI\b|machine learning|cybersecurity|data science|programming/i.test(niche);
+      const keeleadPromise=isTechNiche&&["businesses","both"].includes(targetType)?pfV87KeeLeadGithub(keeleadQuery,location,authHeader):Promise.resolve({results:[],status:"skipped"});
       for(let queryIndex=0;queryIndex<searchQueryList.length;queryIndex++){
         if(queryIndex>0)await wait(1000);
         const item=searchQueryList[queryIndex];
@@ -594,32 +672,35 @@ Deno.serve(async (req: Request) => {
         }
         batches.push({...item,results:[...merged.values()],provider:"Tavily + Exa",status:merged.size?"working":"empty"});
       }
-      const keeleadResult=await keeleadPromise;
-      providerStatus.keelead_github=keeleadResult.status;
-      if(keeleadResult.results?.length)rawCandidates.push(...keeleadResult.results.map((item:any)=>({...item,query:keeleadQuery})));
       osm=await osmPromise;
+      const [keeleadResult,overtureResult,wikidataResult]=await Promise.all([keeleadPromise,["businesses","both"].includes(targetType)?pfV87Overture(niche,location,osm?.bounds,authHeader):Promise.resolve({results:[],status:"skipped"}),["businesses","both"].includes(targetType)?pfV87Wikidata(niche,location):Promise.resolve({results:[],status:"skipped"})]);
+      overture=overtureResult;wikidata=wikidataResult;
+      providerStatus.keelead_github=keeleadResult.status;providerStatus.overture_maps=overture.status;providerStatus.wikidata=wikidata.status;
+      if(keeleadResult.results?.length)rawCandidates.push(...keeleadResult.results.map((item:any)=>({...item,query:keeleadQuery})));
+      if(overture.results?.length)rawCandidates.push(...overture.results);
+      if(wikidata.results?.length)rawCandidates.push(...wikidata.results);
       for(const x of (osm.results||[]).slice(0,30))rawCandidates.push({title:x.title,link:x.website||x.link,source_url:x.link,email:x.email,snippet:x.snippet,source:"openstreetmap",phone:x.phone,website:x.website,location:x.location,osm_id:x.osm_id});
-      await db.from("lead_searches").update({diagnostics:{phase:"Qualifying candidates",plan,osm_count:(osm.results||[]).length,queries_made:searchQueryList.length,source_counts:batches.map(b=>({source:b.source,count:(b.results||[]).length,status:b.status}))}}).eq("id",search.id);
+      await db.from("lead_searches").update({diagnostics:{phase:"Qualifying candidates",plan,providers:providerStatus,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length,queries_made:searchQueryList.length,source_counts:batches.map(b=>({source:b.source,count:(b.results||[]).length,status:b.status}))}}).eq("id",search.id);
       for(const batch of batches)for(const result of batch.results||[]){if(!result.link||pfV87Adult(result.link+" "+result.title+" "+result.snippet))continue;rawCandidates.push({title:result.title||result.link,link:result.link,snippet:result.snippet||"",source:sourceFor(result.link),query:batch.q,search_source:batch.source,search_provider:batch.provider})}
       const directoryTargets=batches.flatMap(batch=>(batch.results||[]).filter(result=>{const u=safePublicUrl(result.link);return !!u&&directoryResult(result,u)}).map(result=>({batch,result}))).slice(0,3);
       const directoryRuns=await Promise.all(directoryTargets.map(async ({batch,result})=>{directoryPagesSkipped++;try{return {batch,result,businesses:await extractDirectoryBusinesses(result)}}catch(e){console.warn("Directory expansion skipped",String(e));return {batch,result,businesses:[]}}}));
       for(const run of directoryRuns)for(const biz of run.businesses){if(!biz.title)continue;directoriesExpanded++;rawCandidates.push({title:biz.title,link:biz.link||biz.profile_url||null,profile_url:biz.profile_url||null,email:biz.email||null,snippet:biz.snippet||run.result.snippet||"",listing_url:biz.listing_url||run.result.link,source:biz.source||(biz.link?"website":"directory"),search_source:"directory_extracted",search_provider:run.batch.provider})}
       const cacheable=rawCandidates.filter((item:any)=>pfV87MatchesNiche(item,niche)&&!pfV87IsEditorialOrMedia(item)&&(targetType!=="businesses"||pfV87LocationEvidence(item,location)));
       if(cacheable.length>=3){
-        const {error:cacheWriteError}=await db.from("lead_search_cache").upsert({cache_key:cacheKey,niche_norm:niche.toLowerCase(),city_norm:location.toLowerCase(),state_norm:"",country_norm:"",source:"combined_v116",results:cacheable.slice(0,180),diagnostics:{plan,providers:providerStatus,osm_count:(osm.results||[]).length},created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3*86400000).toISOString()},{onConflict:"cache_key"});
+        const {error:cacheWriteError}=await db.from("lead_search_cache").upsert({cache_key:cacheKey,niche_norm:niche.toLowerCase(),city_norm:location.toLowerCase(),state_norm:"",country_norm:"",source:"combined_v117",results:cacheable.slice(0,180),diagnostics:{plan,providers:providerStatus,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length},created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3*86400000).toISOString()},{onConflict:"cache_key"});
         if(cacheWriteError)throw cacheWriteError;
       }
       await db.rpc("pf_release_search_cache",{p_cache_key:cacheKey,p_owner_token:ownerToken});
       }
     }
     const byKey=new Map<string,any>(),seenCandidateKeys=new Set<string>(),rejectionReasons:Record<string,number>={};let pagesRead=0;
-    const inspectionTargets=rawCandidates.slice(0,18).map((result,index)=>({result,index})).filter(({result})=>(result.source==="website"||(result.source==="keelead_github"&&result.website))&&safePublicUrl(result.link));
+    const inspectionTargets=rawCandidates.slice(0,36).map((result,index)=>({result:{...result,link:result.website||result.link},index})).filter(({result})=>(result.source==="website"||!!result.website)&&safePublicUrl(result.link)).slice(0,18);
     const inspectionPages=new Map<number,any>();const inspectQueue=[...inspectionTargets];
     const inspectionWorkers=Array.from({length:6},async()=>{while(inspectQueue.length){const task=inspectQueue.shift();if(!task)break;try{inspectionPages.set(task.index,await inspectWebsite({link:task.result.link,title:task.result.title,snippet:task.result.snippet}));pagesRead++}catch{inspectionPages.set(task.index,{emails:[],website:null,title:task.result.title,description:task.result.snippet})}}});
     await Promise.all(inspectionWorkers);
     const scrapyPages=new Map<string,any>();let scrapyStatus="not_run",scrapyPagesRead=0;
     if(inspectionTargets.length){
-      const crawlPayload={urls:inspectionTargets.slice(0,8).map(({result})=>result.link)};
+      const crawlPayload={urls:inspectionTargets.slice(0,18).map(({result})=>result.link)};
       try{
         const scrapyResponse=await fetch("https://pliko-scrapy-crawler.onrender.com/crawl",{
           method:"POST",
@@ -665,7 +746,7 @@ Deno.serve(async (req: Request) => {
     }
     const {data:monthlyProviderUsage}=await db.from("lead_search_provider_monthly_usage").select("provider,successful_calls,free_units_used,paid_cost_usd,month_start").eq("month_start",monthStart);
     const {data:userProviderUsage}=await db.from("lead_search_user_provider_usage").select("provider,successful_calls,estimated_cost_usd").eq("user_id",user.id).eq("month_start",monthStart);
-    const diagnostics={phase:"Completed",plan,providers:providerStatus,monthly_provider_usage:monthlyProviderUsage||[],user_provider_usage:userProviderUsage||[],rejection_reasons:rejectionReasons,osm_count:(osm.results||[]).length,cache_hit:cacheHit,cache_ttl_days:3,monthly_budget_usd:budget,paid_overage_enabled:budget>0,source_counts:Object.fromEntries([...byKey.values()].reduce((m,x)=>{m.set(x.source,(m.get(x.source)||0)+1);return m},new Map())),duplicates_skipped:enriched.length-fresh.length,qualified_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,queries_made:Number(providerStatus.queries_used||plan.queries?.length||0),pages_read:pagesRead,scrapy_status:scrapyStatus,scrapy_pages_read:scrapyPagesRead,daily_fresh_limit:100};
+    const diagnostics={phase:"Completed",plan,providers:providerStatus,monthly_provider_usage:monthlyProviderUsage||[],user_provider_usage:userProviderUsage||[],rejection_reasons:rejectionReasons,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length,cache_hit:cacheHit,cache_ttl_days:3,monthly_budget_usd:budget,paid_overage_enabled:budget>0,source_counts:Object.fromEntries([...byKey.values()].reduce((m,x)=>{m.set(x.source,(m.get(x.source)||0)+1);return m},new Map())),duplicates_skipped:enriched.length-fresh.length,qualified_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,queries_made:Number(providerStatus.queries_used||plan.queries?.length||0),pages_read:pagesRead,scrapy_status:scrapyStatus,scrapy_pages_read:scrapyPagesRead,daily_fresh_limit:100};
     await db.from("lead_searches").update({status:"completed",results_count:saved.length,diagnostics}).eq("id",search.id);
     if(trialSearchClaimed){const {error:trialCompleteError}=await db.rpc("pf_complete_lead_finder_trial",{p_user_id:user.id});if(trialCompleteError)throw trialCompleteError;}
     return json({search_id:search.id,results:saved.map((lead:any)=>({...lead,phone:(lead.raw_result?.contact_info?.phone||[])[0]||null,raw_result:undefined})),total_found:enriched.length,saved_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,queries_made:diagnostics.queries_made,pages_read:pagesRead,cache_hit:cacheHit,monthly_search_usage:monthlySearchUsage,diagnostics,source_diagnostics:Object.entries(diagnostics.source_counts).map(([source,count])=>({source,lead_count:count,status:"working"})),widened:[],note:"Only public evidence is used. Contact details are never fabricated."});
