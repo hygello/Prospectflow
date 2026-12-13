@@ -581,6 +581,9 @@ Deno.serve(async (req: Request) => {
         }
         batches.push({...item,results:[...merged.values()],provider:"Tavily + Exa",status:merged.size?"working":"empty"});
       }
+      const keeleadResult=await keeleadPromise;
+      providerStatus.keelead_github=keeleadResult.status;
+      if(keeleadResult.results?.length)rawCandidates.push(...keeleadResult.results.map((item:any)=>({...item,query:keeleadQuery})));
       osm=await osmPromise;
       for(const x of (osm.results||[]).slice(0,30))rawCandidates.push({title:x.title,link:x.website||x.link,source_url:x.link,email:x.email,snippet:x.snippet,source:"openstreetmap",phone:x.phone,website:x.website,location:x.location,osm_id:x.osm_id});
       await db.from("lead_searches").update({diagnostics:{phase:"Qualifying candidates",plan,osm_count:(osm.results||[]).length,queries_made:searchQueryList.length,source_counts:batches.map(b=>({source:b.source,count:(b.results||[]).length,status:b.status}))}}).eq("id",search.id);
@@ -597,7 +600,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     const byKey=new Map<string,any>(),seenCandidateKeys=new Set<string>(),rejectionReasons:Record<string,number>={};let pagesRead=0;
-    const inspectionTargets=rawCandidates.slice(0,18).map((result,index)=>({result,index})).filter(({result})=>result.source==="website"&&safePublicUrl(result.link));
+    const inspectionTargets=rawCandidates.slice(0,18).map((result,index)=>({result,index})).filter(({result})=>(result.source==="website"||(result.source==="keelead_github"&&result.website))&&safePublicUrl(result.link));
     const inspectionPages=new Map<number,any>();const inspectQueue=[...inspectionTargets];
     const inspectionWorkers=Array.from({length:6},async()=>{while(inspectQueue.length){const task=inspectQueue.shift();if(!task)break;try{inspectionPages.set(task.index,await inspectWebsite({link:task.result.link,title:task.result.title,snippet:task.result.snippet}));pagesRead++}catch{inspectionPages.set(task.index,{emails:[],website:null,title:task.result.title,description:task.result.snippet})}}});
     await Promise.all(inspectionWorkers);
