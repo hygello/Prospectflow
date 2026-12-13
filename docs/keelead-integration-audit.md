@@ -69,6 +69,7 @@ The first production-safe milestone is therefore a source-quality proof using a 
 
 - Added `scrapy-crawler/keelead_adapter.py`, a narrow port of KeeLead's GitHub Organizations source behavior.
 - Added `POST /keelead/github-organizations` to the existing crawler app. It reuses the crawler's existing Supabase session validation and per-user request window; it does not accept a service-role key or JWT signing secret from callers.
+- Connected the existing `supabase/functions/lead-finder/index.ts` backend to request up to three GitHub organizations with the user's existing bearer session. The normal relevance, location, adult-content, duplicate, ownership, and credit-reservation flow remains responsible for deciding what is saved.
 - Request fields are bounded (query length 2–120; result count 1–10). GitHub requests have connection/overall timeouts and bounded concurrency. The endpoint returns source name, source URL, and only public fields returned by GitHub.
 - No synthetic fallback is used. Missing public email stays null; no email, phone, domain, or identity is generated.
 - Existing `POST /crawl` code and request/response contract are unchanged. Existing dependencies are reused; no new package was added.
@@ -80,3 +81,12 @@ The first production-safe milestone is therefore a source-quality proof using a 
 - Not deployed to Render and not merged to `main`.
 - Not wired into the app UI or existing Lead Finder orchestration; no customer search behavior changes.
 - Static review completed. Runtime tests, live API acceptance tests, and Render health checks remain outstanding. Do not claim this provider is live until those checks pass.
+
+
+## Lead Finder connection (backend only)
+- The existing Lead Finder Edge Function now calls the new crawler endpoint during fresh searches, passing the same signed-in user's Supabase bearer token already used for the existing `/crawl` call.
+- The provider is additive and free at the source API level. It makes one GitHub organization search for up to three results; GitHub's unauthenticated API rate limit can still be reached.
+- Results are normalized into the existing candidate pipeline. The existing niche/location checks, candidate qualification, deduplication, per-user storage, and reserved search/credit flow continue to govern persistence.
+- Provider failures are non-fatal and produce empty results/status diagnostics; the other providers continue.
+- Cached searches do not re-run the provider. New fresh searches can include the provider's candidates in the existing cache.
+- The frontend and UI are not changed.
