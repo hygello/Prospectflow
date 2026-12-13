@@ -24,6 +24,7 @@ CATEGORY_HINTS = {
     "law": ("lawyer", "law_firm", "legal_service", "attorney", "solicitor"),
     "web developer": ("software", "web_development", "web_design", "computer_service", "it_service", "technology_company"),
     "software": ("software", "web_development", "web_design", "computer_service", "it_service", "technology_company"),
+    "technology": ("software", "web_development", "web_design", "computer_service", "it_service", "technology_company"),
     "salon": ("salon", "hairdresser", "hair_salon", "beauty", "barber", "nail_salon"),
     "barber": ("barber", "hairdresser", "hair_salon", "salon"),
     "account": ("accountant", "accounting", "tax_advisor", "bookkeeping"),
@@ -42,6 +43,8 @@ CATEGORY_HINTS = {
 
 def _category_terms(niche: str) -> tuple[str, ...]:
     value = str(niche or "").casefold()
+    if re.search(r"\\bai\\b", value) or "artificial intelligence" in value:
+        return ("artificial_intelligence", "software", "technology_company", "computer_service", "it_service")
     for key, terms in CATEGORY_HINTS.items():
         if key in value:
             return terms
