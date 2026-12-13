@@ -316,7 +316,7 @@ async function pfV87Wikidata(niche:string,location:string){
  const cityName=String(location||"").split(",")[0].trim();
  const industryQuery=(()=>{
   const n=String(niche||"").toLowerCase();
-  if(/artificial intelligence|\\bAI\\b|machine learning|data science/.test(n))return "artificial intelligence";
+  if(/artificial intelligence|\bAI\b|machine learning|data science/.test(n))return "artificial intelligence";
   if(/web developer|web development|software|technology|it services/.test(n))return "software industry";
   if(/lawyer|legal|attorney|solicitor|barrister/.test(n))return "legal services";
   if(/salon|barber|beauty|hairdresser/.test(n))return "beauty industry";
@@ -654,7 +654,7 @@ Deno.serve(async (req: Request) => {
       const batches:any[]=[];
       providerStatus={tavily:"not_configured",exa:"not_configured",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run",tavily_calls:0,exa_calls:0,queries_used:searchQueryList.length};
       const keeleadQuery=[niche,...keywords].filter(Boolean).join(" ");
-      const isTechNiche=/software|web developer|web development|technology|tech company|it services|app developer|artificial intelligence|\bAI\b|machine learning|cybersecurity|data science|programming/i.test(niche);
+      const isTechNiche=/software|web developer|web development|technology|tech|it services|app developer|artificial intelligence|\bAI\b|machine learning|cybersecurity|data science|programming/i.test(niche);
       const keeleadPromise=isTechNiche&&["businesses","both"].includes(targetType)?pfV87KeeLeadGithub(keeleadQuery,location,authHeader):Promise.resolve({results:[],status:"skipped"});
       for(let queryIndex=0;queryIndex<searchQueryList.length;queryIndex++){
         if(queryIndex>0)await wait(1000);
