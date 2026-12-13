@@ -22,7 +22,7 @@ class BusinessSiteSpider(scrapy.Spider):
         "RETRY_TIMES": 1,
         "REDIRECT_MAX_TIMES": 3,
         "DEPTH_LIMIT": 1,
-        "CLOSESPIDER_PAGECOUNT": 24,
+        "CLOSESPIDER_PAGECOUNT": 36,
         "LOG_LEVEL": "WARNING",
         "TELNETCONSOLE_ENABLED": False,
         "USER_AGENT": "PlikoFlowResearchBot/1.0 (+https://prospectflow-solutions.onrender.com; public business contact discovery)",
