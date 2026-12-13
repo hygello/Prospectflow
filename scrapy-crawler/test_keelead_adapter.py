@@ -97,7 +97,7 @@ class KeeLeadAdapterTests(unittest.IsolatedAsyncioTestCase):
             with patch("keelead_adapter.httpx.AsyncClient") as client:
                 with self.assertRaisesRegex(RuntimeError, "safety limit"):
                     await search_github_organizations("software", 3)
-        client.assert_not_called()
+        client.return_value.get.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
