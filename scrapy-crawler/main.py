@@ -16,20 +16,29 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, HttpUrl
 
 from keelead_adapter import search_github_organizations
+from overture_adapter import search_overture_places
 
 app = FastAPI(title="Pliko Flow Scrapy Crawler", version="0.1.0")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 SPIDER = Path(__file__).with_name("spider.py")
 crawl_slots = asyncio.Semaphore(2)
+overture_slots = asyncio.Semaphore(1)
 request_windows: dict[str, list[float]] = defaultdict(list)
 
 class CrawlRequest(BaseModel):
-    urls: list[HttpUrl] = Field(min_length=1, max_length=8)
+    urls: list[HttpUrl] = Field(min_length=1, max_length=12)
 
 class KeeLeadGitHubRequest(BaseModel):
     query: str = Field(min_length=2, max_length=120)
+    location: str = Field(default="", max_length=180)
     count: int = Field(default=5, ge=1, le=10)
+
+class OverturePlacesRequest(BaseModel):
+    niche: str = Field(min_length=2, max_length=120)
+    location: str = Field(min_length=2, max_length=180)
+    bounds: list[float] = Field(min_length=4, max_length=4)
+    count: int = Field(default=40, ge=1, le=100)
 
 def validate_public_url(value: str) -> str:
     parsed = urlparse(value)
@@ -89,7 +98,7 @@ async def keelead_github_organizations(
     request_windows[user["id"]] = window
     try:
         async with asyncio.timeout(22):
-            results = await search_github_organizations(payload.query, payload.count)
+            results = await search_github_organizations(payload.query, payload.location, payload.count)
         return {
             "ok": True,
             "provider": "keelead-github-organizations",
@@ -104,6 +113,37 @@ async def keelead_github_organizations(
         raise HTTPException(status_code=502, detail="The GitHub discovery source is temporarily unavailable")
     except TimeoutError:
         raise HTTPException(status_code=504, detail="GitHub discovery timed out. Please retry.")
+
+
+@app.post("/places/overture")
+async def overture_places(
+    payload: OverturePlacesRequest,
+    authorization: str | None = Header(default=None),
+):
+    user = await authenticated_user(authorization)
+    now = asyncio.get_running_loop().time()
+    window = [stamp for stamp in request_windows[user["id"]] if now - stamp < 60]
+    if len(window) >= 8:
+        raise HTTPException(status_code=429, detail="Discovery request limit reached. Please retry shortly.")
+    window.append(now)
+    request_windows[user["id"]] = window
+    west, south, east, north = payload.bounds
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        raise HTTPException(status_code=400, detail="Invalid geographic bounds")
+    if east - west > 0.8 or north - south > 0.8:
+        raise HTTPException(status_code=400, detail="Search area is too large")
+    try:
+        async with overture_slots:
+            async with asyncio.timeout(52):
+                results = await search_overture_places(
+                    payload.bounds, payload.niche, payload.location, payload.count
+                )
+        return {"ok": True, "provider": "overture-maps-places", "count": len(results), "results": results}
+    except TimeoutError:
+        raise HTTPException(status_code=504, detail="Overture place search timed out. Please retry.")
+    except RuntimeError as exc:
+        print("Overture place search unavailable:", str(exc)[:1200])
+        raise HTTPException(status_code=502, detail="The open place-data source is temporarily unavailable")
 
 @app.post("/crawl")
 async def crawl(payload: CrawlRequest, authorization: str | None = Header(default=None)):
