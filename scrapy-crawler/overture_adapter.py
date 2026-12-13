@@ -158,7 +158,7 @@ async def search_overture_places(bounds: list[float], niche: str, location: str,
             for index, line in enumerate(stream):
                 if index >= 30000:
                     break
-                line = line.lstrip("\\x1e").strip()
+                line = line.lstrip("\x1e").strip()
                 if not line:
                     continue
                 try:
