@@ -1,7 +1,7 @@
-"""Narrow, authenticated KeeLead-compatible GitHub discovery adapter.
+"""Authenticated, location-aware public GitHub organization discovery.
 
-Only returns data present in GitHub's public API. It never fabricates emails,
-phone numbers, names, domains, or company affiliations.
+Only returns organization fields published by GitHub's public API. It never
+fabricates names, contacts, locations, or websites.
 """
 from __future__ import annotations
 
@@ -14,7 +14,20 @@ import httpx
 GITHUB_API = "https://api.github.com"
 _github_api_call_times: list[float] = []
 _github_api_call_lock = asyncio.Lock()
-_GITHUB_LOCAL_LIMIT_PER_HOUR = 48  # Stay below GitHub's unauthenticated 60/hour limit.
+_GITHUB_LOCAL_LIMIT_PER_HOUR = 48
+
+HEADERS = {
+    "Accept": "application/vnd.github+json",
+    "User-Agent": "PlikoFlow-KeeLead-Discovery/1.1",
+    "X-GitHub-Api-Version": "2022-11-28",
+}
+
+
+def _location_parts(location: str) -> tuple[str, str]:
+    parts = [" ".join(part.split()).strip() for part in str(location or "").split(",") if part.strip()]
+    if not parts:
+        return "", ""
+    return parts[0], parts[-1]
 
 
 async def _github_get(client: httpx.AsyncClient, url: str, **kwargs: Any) -> httpx.Response:
@@ -27,34 +40,27 @@ async def _github_get(client: httpx.AsyncClient, url: str, **kwargs: Any) -> htt
     return await client.get(url, **kwargs)
 
 
-HEADERS = {
-    "Accept": "application/vnd.github+json",
-    "User-Agent": "PlikoFlow-KeeLead-Discovery/1.0",
-    "X-GitHub-Api-Version": "2022-11-28",
-}
-
-
 async def search_github_organizations(
-    query: str, count: int = 5
+    query: str, location: str = "", count: int = 5
 ) -> list[dict[str, Any]]:
-    """Search real public GitHub organizations and return verified API fields."""
-    clean_query = " ".join(query.split())[:120]
-    if not clean_query:
+    """Search organizations with GitHub's location qualifier and verify profile location."""
+    clean_query = " ".join(str(query or "").split())[:100]
+    city, country = _location_parts(location)
+    if not clean_query or not country:
         return []
     count = max(1, min(int(count), 10))
-
+    search_query = f'{clean_query} type:org location:"{country}"'
     timeout = httpx.Timeout(10.0, connect=4.0)
     limits = httpx.Limits(max_connections=4, max_keepalive_connections=2)
     async with httpx.AsyncClient(timeout=timeout, limits=limits, headers=HEADERS) as client:
         response = await _github_get(
             client, f"{GITHUB_API}/search/users",
-            params={"q": f"{clean_query} type:org", "per_page": count},
+            params={"q": search_query, "per_page": count},
         )
         if response.status_code == 403 and response.headers.get("X-RateLimit-Remaining") == "0":
             raise RuntimeError("GitHub public API rate limit reached")
         response.raise_for_status()
         items = response.json().get("items", [])
-
         semaphore = asyncio.Semaphore(3)
 
         async def fetch_org(item: dict[str, Any]) -> dict[str, Any] | None:
@@ -72,13 +78,19 @@ async def search_github_organizations(
                 name = org.get("name") or org.get("login")
                 if not isinstance(name, str) or not name.strip():
                     return None
+                org_location = (org.get("location") or "").strip()
+                location_text = org_location.casefold()
+                if org_location and not any(part.casefold() in location_text for part in (city, country) if part):
+                    return None
+                if not org_location:
+                    return None
                 website = org.get("blog")
                 return {
                     "name": name.strip()[:180],
                     "company": name.strip()[:180],
                     "description": (org.get("description") or "")[:700] or None,
                     "website": website if isinstance(website, str) and website.startswith(("https://", "http://")) else None,
-                    "location": (org.get("location") or "")[:180] or None,
+                    "location": org_location[:180],
                     "email": (org.get("email") or "").strip().lower() or None,
                     "source": "KeeLead / GitHub Organizations",
                     "source_url": org.get("html_url"),
