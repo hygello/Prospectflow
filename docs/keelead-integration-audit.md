@@ -46,7 +46,7 @@ No UI or design changes are permitted.
 
 ## Current decision
 
-This commit records the audit and safe integration boundary only. It does not deploy KeeLead, connect it to production, change Supabase secrets/schema, or alter the UI. Do not enable a production integration until the security and source-quality checks above pass.
+The branch now contains a first, isolated source adapter described below. It is not deployed, not called by the PlikoFlow frontend, and not enabled in the production Lead Finder. No Supabase schema or secrets were changed, and no UI/design files were edited. Keep it behind the existing authenticated crawler boundary until tests and a manual deployment review pass.
 
 
 ## Existing PlikoFlow discovery infrastructure found
@@ -63,3 +63,20 @@ These existing services should be preserved. Do not replace them or deploy dupli
 Before deploying KeeLead itself, determine whether a secure, API-only fork can be maintained without its dashboard and unauthenticated routes. The upstream `/api/leads` route currently has no authentication, and the upstream project includes unrelated campaign/CRM functionality and a destructive seed script. A public Render web service with that API exposed is not acceptable.
 
 The first production-safe milestone is therefore a source-quality proof using a small number of real, permitted sources, with user-session authentication, per-user limits, provenance, and strict timeouts. Only after that passes should any KeeLead code or service be connected. This is an additive backend milestone; no frontend/UI/design files are in scope.
+
+
+## First isolated source adapter (backend branch only)
+
+- Added `scrapy-crawler/keelead_adapter.py`, a narrow port of KeeLead's GitHub Organizations source behavior.
+- Added `POST /keelead/github-organizations` to the existing crawler app. It reuses the crawler's existing Supabase session validation and per-user request window; it does not accept a service-role key or JWT signing secret from callers.
+- Request fields are bounded (query length 2–120; result count 1–10). GitHub requests have connection/overall timeouts and bounded concurrency. The endpoint returns source name, source URL, and only public fields returned by GitHub.
+- No synthetic fallback is used. Missing public email stays null; no email, phone, domain, or identity is generated.
+- Existing `POST /crawl` code and request/response contract are unchanged. Existing dependencies are reused; no new package was added.
+- The adapter currently covers GitHub organizations only. This is not equivalent to 62 working sources, and the source is most useful for developer/technology organizations rather than general local-business prospecting.
+
+## Deployment and verification status
+
+- Code is committed only to `keelead-isolated-backend-provider` for review.
+- Not deployed to Render and not merged to `main`.
+- Not wired into the app UI or existing Lead Finder orchestration; no customer search behavior changes.
+- Static review completed. Runtime tests, live API acceptance tests, and Render health checks remain outstanding. Do not claim this provider is live until those checks pass.
