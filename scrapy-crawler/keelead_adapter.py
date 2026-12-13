@@ -6,11 +6,27 @@ phone numbers, names, domains, or company affiliations.
 from __future__ import annotations
 
 import asyncio
+from time import monotonic
 from typing import Any
 
 import httpx
 
 GITHUB_API = "https://api.github.com"
+_github_api_call_times: list[float] = []
+_github_api_call_lock = asyncio.Lock()
+_GITHUB_LOCAL_LIMIT_PER_HOUR = 48  # Stay below GitHub's unauthenticated 60/hour limit.
+
+
+async def _github_get(client: httpx.AsyncClient, url: str, **kwargs: Any) -> httpx.Response:
+    async with _github_api_call_lock:
+        now = monotonic()
+        _github_api_call_times[:] = [stamp for stamp in _github_api_call_times if now - stamp < 3600]
+        if len(_github_api_call_times) >= _GITHUB_LOCAL_LIMIT_PER_HOUR:
+            raise RuntimeError("PlikoFlow GitHub discovery safety limit reached")
+        _github_api_call_times.append(now)
+    return await client.get(url, **kwargs)
+
+
 HEADERS = {
     "Accept": "application/vnd.github+json",
     "User-Agent": "PlikoFlow-KeeLead-Discovery/1.0",
@@ -30,8 +46,8 @@ async def search_github_organizations(
     timeout = httpx.Timeout(10.0, connect=4.0)
     limits = httpx.Limits(max_connections=4, max_keepalive_connections=2)
     async with httpx.AsyncClient(timeout=timeout, limits=limits, headers=HEADERS) as client:
-        response = await client.get(
-            f"{GITHUB_API}/search/users",
+        response = await _github_get(
+            client, f"{GITHUB_API}/search/users",
             params={"q": f"{clean_query} type:org", "per_page": count},
         )
         if response.status_code == 403 and response.headers.get("X-RateLimit-Remaining") == "0":
@@ -46,7 +62,7 @@ async def search_github_organizations(
             if not isinstance(login, str) or not login or len(login) > 100:
                 return None
             async with semaphore:
-                detail = await client.get(f"{GITHUB_API}/orgs/{login}")
+                detail = await _github_get(client, f"{GITHUB_API}/orgs/{login}")
                 if detail.status_code == 404:
                     return None
                 if detail.status_code == 403 and detail.headers.get("X-RateLimit-Remaining") == "0":
