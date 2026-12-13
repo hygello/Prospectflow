@@ -13,6 +13,7 @@ import httpx
 
 GITHUB_API = "https://api.github.com"
 _github_api_call_times: list[float] = []
+_github_search_call_times: list[float] = []
 _github_api_call_lock = asyncio.Lock()
 _GITHUB_LOCAL_LIMIT_PER_HOUR = 48
 
@@ -41,6 +42,15 @@ async def _github_get(client: httpx.AsyncClient, url: str, **kwargs: Any) -> htt
     return await client.get(url, **kwargs)
 
 
+
+async def _reserve_github_search_slot() -> None:
+    async with _github_api_call_lock:
+        now = monotonic()
+        _github_search_call_times[:] = [stamp for stamp in _github_search_call_times if now - stamp < 60]
+        if len(_github_search_call_times) >= 8:
+            raise RuntimeError("PlikoFlow GitHub search safety limit reached")
+        _github_search_call_times.append(now)
+
 async def search_github_organizations(
     query: str, location: str = "", count: int = 5
 ) -> list[dict[str, Any]]:
@@ -50,6 +60,7 @@ async def search_github_organizations(
     if not clean_query or not country:
         return []
     count = max(1, min(int(count), 10))
+    await _reserve_github_search_slot()
     search_query = f'{clean_query} type:org location:"{country}"'
     timeout = httpx.Timeout(10.0, connect=4.0)
     limits = httpx.Limits(max_connections=4, max_keepalive_connections=2)
