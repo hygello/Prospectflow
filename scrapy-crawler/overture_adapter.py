@@ -88,6 +88,7 @@ def _feature_to_result(feature: dict[str, Any], niche: str, location: str) -> di
         legacy = {}
     category_parts = [taxonomy.get("primary"), properties.get("basic_category"), legacy.get("primary")]
     category_parts.extend(taxonomy.get("hierarchy") or [])
+    category_parts.extend(taxonomy.get("alternates") or [])
     category_parts.extend(taxonomy.get("alternate") or [])
     category_parts.extend(legacy.get("alternate") or [])
     category_text = " ".join(str(part) for part in category_parts if part).casefold()
