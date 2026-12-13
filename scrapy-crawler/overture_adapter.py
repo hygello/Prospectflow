@@ -43,7 +43,7 @@ CATEGORY_HINTS = {
 
 def _category_terms(niche: str) -> tuple[str, ...]:
     value = str(niche or "").casefold()
-    if re.search(r"\\bai\\b", value) or "artificial intelligence" in value:
+    if re.search(r"\bai\b", value) or "artificial intelligence" in value:
         return ("artificial_intelligence", "software", "technology_company", "computer_service", "it_service")
     for key, terms in CATEGORY_HINTS.items():
         if key in value:
