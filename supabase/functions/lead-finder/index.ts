@@ -316,6 +316,7 @@ async function pfV87Wikidata(niche:string,location:string){
  const cityName=String(location||"").split(",")[0].trim();
  const industryQuery=(()=>{
   const n=String(niche||"").toLowerCase();
+  if(/artificial intelligence|\\bAI\\b|machine learning|data science/.test(n))return "artificial intelligence";
   if(/web developer|web development|software|technology|it services/.test(n))return "software industry";
   if(/lawyer|legal|attorney|solicitor|barrister/.test(n))return "legal services";
   if(/salon|barber|beauty|hairdresser/.test(n))return "beauty industry";
