@@ -698,7 +698,7 @@ Deno.serve(async (req: Request) => {
     await Promise.all(inspectionWorkers);
     const scrapyPages=new Map<string,any>();let scrapyStatus="not_run",scrapyPagesRead=0;
     if(inspectionTargets.length){
-      const crawlPayload={urls:inspectionTargets.slice(0,12).map(({result})=>result.link)};
+      const crawlPayload={urls:inspectionTargets.slice(0,18).map(({result})=>result.link)};
       try{
         const scrapyResponse=await fetch("https://pliko-scrapy-crawler.onrender.com/crawl",{
           method:"POST",
