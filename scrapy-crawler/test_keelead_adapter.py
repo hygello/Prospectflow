@@ -1,4 +1,5 @@
 import unittest
+from time import monotonic
 from unittest.mock import patch
 
 import httpx
@@ -90,6 +91,13 @@ class KeeLeadAdapterTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(RuntimeError, "rate limit"):
                 await search_github_organizations("software", 3)
 
+
+    async def test_local_hourly_safety_budget_stops_before_network(self):
+        with patch("keelead_adapter._github_api_call_times", [monotonic()] * 48):
+            with patch("keelead_adapter.httpx.AsyncClient") as client:
+                with self.assertRaisesRegex(RuntimeError, "safety limit"):
+                    await search_github_organizations("software", 3)
+        client.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
