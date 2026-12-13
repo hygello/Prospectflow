@@ -23,11 +23,12 @@ HEADERS = {
 }
 
 
-def _location_parts(location: str) -> tuple[str, str]:
-    parts = [" ".join(part.split()).strip() for part in str(location or "").split(",") if part.strip()]
+def _location_parts(location: str) -> tuple[str, str, tuple[str, ...]]:
+    parts = tuple(" ".join(part.split()).strip() for part in str(location or "").split(",") if part.strip())
     if not parts:
-        return "", ""
-    return parts[0], parts[-1]
+        return "", "", ()
+    local_parts = parts[:-1] if len(parts) > 1 else parts
+    return parts[0], parts[-1], local_parts
 
 
 async def _github_get(client: httpx.AsyncClient, url: str, **kwargs: Any) -> httpx.Response:
@@ -45,7 +46,7 @@ async def search_github_organizations(
 ) -> list[dict[str, Any]]:
     """Search organizations with GitHub's location qualifier and verify profile location."""
     clean_query = " ".join(str(query or "").split())[:100]
-    city, country = _location_parts(location)
+    city, country, local_parts = _location_parts(location)
     if not clean_query or not country:
         return []
     count = max(1, min(int(count), 10))
@@ -80,7 +81,7 @@ async def search_github_organizations(
                     return None
                 org_location = (org.get("location") or "").strip()
                 location_text = org_location.casefold()
-                if org_location and not any(part.casefold() in location_text for part in (city, country) if part):
+                if org_location and not any(part.casefold() in location_text for part in local_parts if part):
                     return None
                 if not org_location:
                     return None
