@@ -1,0 +1,49 @@
+name: PlikoFlow production load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production_test:
+        description: "Type RUN to confirm a live production load test"
+        required: true
+        type: string
+        default: "NO"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plikoflow-production-load-test
+  cancel-in-progress: false
+
+jobs:
+  load-test:
+    if: ${{ inputs.confirm_production_test == 'RUN' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check required secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PLIKOFLOW_TEST_JWT: ${{ secrets.PLIKOFLOW_TEST_JWT }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "::error::Missing SUPABASE_URL secret"; exit 1; }
+          test -n "$SUPABASE_ANON_KEY" || { echo "::error::Missing SUPABASE_ANON_KEY secret"; exit 1; }
+          test -n "$PLIKOFLOW_TEST_JWT" || { echo "::error::Missing PLIKOFLOW_TEST_JWT secret"; exit 1; }
+
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Verify the premium test account and run staged load
+        env:
+          BASE_URL: https://prospectflow-solutions.onrender.com
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PLIKOFLOW_TEST_JWT: ${{ secrets.PLIKOFLOW_TEST_JWT }}
+        run: k6 run tests/load/production.js
+
+      - name: Explain result
+        if: always()
+        run: echo "See the k6 summary above. This workflow performs read-only requests only.";
