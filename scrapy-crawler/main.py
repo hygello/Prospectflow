@@ -27,7 +27,7 @@ overture_slots = asyncio.Semaphore(1)
 request_windows: dict[str, list[float]] = defaultdict(list)
 
 class CrawlRequest(BaseModel):
-    urls: list[HttpUrl] = Field(min_length=1, max_length=12)
+    urls: list[HttpUrl] = Field(min_length=1, max_length=18)
 
 class KeeLeadGitHubRequest(BaseModel):
     query: str = Field(min_length=2, max_length=120)
