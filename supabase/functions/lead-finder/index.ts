@@ -63,7 +63,7 @@ function queriesFor(niche: string, location: string, keywords: string[], sources
     ["pinterest", "site:pinterest.com"],
     ["reddit", "site:reddit.com"],
     ["quora", "site:quora.com"],
-    ["linkedin", "site:linkedin.com"],
+    ["linkedin", "site:linkedin.com/company OR site:linkedin.com/in"],
     ["youtube", "site:youtube.com"],
     ["x", "site:x.com OR site:twitter.com"]
   ] as const;
@@ -103,7 +103,7 @@ function websiteKey(value:string|null|undefined){if(!value)return "";try{const u
 function directoryAnchorRows(html:string,base:string){const out:any[]=[];const seen=new Set<string>();const re=/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;let m;while((m=re.exec(html))&&out.length<100){const name=plainText(m[2]),url=safePublicUrl(decodeHtml(m[1]),base);if(!url||name.length<3||name.length>140||/^(home|about|contact|login|sign in|register|privacy|terms|next|previous|view all|read more|website|directions|map|menu|photos|reviews|claim this business|write a review)$/i.test(name))continue;const key=url.toString().replace(/\/$/,"");if(seen.has(key))continue;seen.add(key);out.push({name,url,offset:m.index})}return out}
 async function extractDirectoryBusinesses(result:any){const start=safePublicUrl(result.link);if(!start)return [];const html=await fetchPublicPage(start),rows=directoryAnchorRows(html,start.toString()),out:any[]=[];const blocked=/facebook|instagram|linkedin|tiktok|youtube|google\.|twitter\.com|x\.com/i;for(const row of rows){if(out.length>=10)break;const host=row.url.hostname.toLowerCase();if(isDirectoryHost(host)||blocked.test(host))continue;const snippet=html.slice(Math.max(0,row.offset-650),Math.min(html.length,row.offset+1500)),snippetEmails=[...(snippet.match(emailPattern)||[])].map(cleanEmail).filter(Boolean);if(host!==start.hostname.toLowerCase()){out.push({title:row.name,link:row.url.toString(),profile_url:start.toString(),email:snippetEmails[0]||null,listing_url:start.toString(),snippet:plainText(snippet).slice(0,900),source:"website"});continue}if(row.url.pathname==="/"||row.url.pathname===start.pathname||!/(biz|business|company|listing|profile|place|vendor|store|shop|member|detail)/i.test(row.url.pathname))continue;let profileTitle=row.name,profileEmail=snippetEmails[0]||null,siteUrl:URL|null=null,profileText=plainText(snippet).slice(0,900);try{const profile=await fetchPublicPage(row.url),tm=profile.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)||profile.match(/<title[^>]*>([\s\S]*?)<\/title>/i);if(tm)profileTitle=plainText(tm[1]).replace(/\s*[|–—-]\s*(Yelp|Yellow Pages|Manta|BBB|Directory).*$/i,"").slice(0,180)||row.name;const emails=[...(profile.match(emailPattern)||[])].map(cleanEmail).filter(Boolean);if(emails.length)profileEmail=emails[0];profileText=plainText(profile).slice(0,900);const links=directoryAnchorRows(profile,row.url.toString());siteUrl=links.find(x=>x.url.hostname.toLowerCase()!==start.hostname.toLowerCase()&&!isDirectoryHost(x.url.hostname)&&!blocked.test(x.url.hostname))?.url||null}catch(e){console.warn("Directory profile skipped",row.url.toString(),String(e))}out.push({title:profileTitle||row.name,link:siteUrl?.toString()||null,profile_url:row.url.toString(),email:profileEmail,listing_url:start.toString(),snippet:profileText,source:siteUrl?"website":"directory_business"})}return out}
 async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
- const system="Return JSON only: {queries:[{q,source}]}. Plan 4-8 precise public-web searches for real businesses/professionals/creators. Include the exact location in quotes in every query. Respect target type and selected sources. Never invent facts or contacts. Exclude adult content.";
+ const system="Return JSON only: {queries:[{q,source}]}. Plan 4-8 precise public-web searches for real businesses, professionals or creators. Include the exact location in quotes in every query. Respect target type and selected sources. Never invent facts or contacts. Exclude adult content. Do not search job boards, job listings, vacancies, recruitment pages or hiring results. Never use site:indeed.com, site:glassdoor.com, site:monster.com or LinkedIn /jobs pages. If LinkedIn is selected, search only company pages or public professional profiles, not jobs.";
  const payload={niche,location,target_type:targetType,keywords,selected_sources:sources,deep_search:deep};
  const keyNames=["GEMINI_API_KEY","GOOGLE_GEMINI_API_KEY","GOOGLE_API_KEY","GEMINI_KEY","GEMINI_API"];
  const gemEntry=keyNames.map(name=>({name,value:Deno.env.get(name)?.trim()||""})).find(x=>x.value);
@@ -181,7 +181,12 @@ function pfV87NicheTerms(niche:string):string[]{
   [/dance/,["dance studio","dance school","dance classes","dance academy","dance instructor"]],
   [/spa|massage/,["spa","massage therapy","massage therapist","wellness centre","wellness center"]],
   [/pharmac|chemist/,["pharmacy","pharmacist","pharmaceutical","chemist","drugstore"]],
-  [/lawyer|legal|attorney|solicitor/,["lawyer","law firm","attorney","solicitor","legal services"]],
+  [/lawyer|legal|attorney|solicitor|barrister/,["lawyer","law firm","attorney","solicitor","barrister","legal services","legal practice"]],
+  [/web developer|web development|software|it services|technology company|app developer/,["web developer","web development","software company","software developer","IT services","computer services","technology company","app development"]],
+  [/accountant|accounting|tax adviser|tax advisor/,["accountant","accounting firm","tax adviser","tax advisor","bookkeeping"]],
+  [/auto repair|mechanic|car repair|automotive/,["car repair","auto repair","mechanic","garage","automotive service"]],
+  [/veterinar|vet clinic|animal hospital/,["veterinary","vet clinic","animal hospital","veterinarian"]],
+  [/optician|optomet|eye clinic/,["optician","optometrist","optical shop","eye clinic"]],
   [/restaurant|eatery|food/,["restaurant","eatery","cafe","food"]],
   [/hotel|lodg|guest house/,["hotel","guest house","lodge","accommodation"]],
   [/salon|barber|beauty/,["salon","barber","beauty","hair"]],
@@ -252,6 +257,14 @@ async function pfV87Osm(location,niche=""){
   else if(/pharmac|chemist/.test(n))selectors='nwr["amenity"="pharmacy"](around:25000,'+lat+','+lon+');';
   else if(/restaurant|cafe|eatery|food/.test(n))selectors='nwr["amenity"~"^(restaurant|cafe|fast_food|food_court)$"](around:25000,'+lat+','+lon+');';
   else if(/hotel|lodg|guest house/.test(n))selectors='nwr["tourism"~"^(hotel|guest_house|motel|hostel)$"](around:25000,'+lat+','+lon+');';
+  else if(/lawyer|legal|attorney|solicitor|barrister/.test(n))selectors='nwr["office"="lawyer"](around:25000,'+lat+','+lon+');nwr["amenity"="lawyer"](around:25000,'+lat+','+lon+');';
+  else if(/web developer|web development|software|it services|technology company|app developer/.test(n))selectors='nwr["office"~"^(it|computer|telecommunication)$"](around:25000,'+lat+','+lon+');';
+  else if(/salon|barber|beauty|hairdresser/.test(n))selectors='nwr["shop"~"^(hairdresser|beauty|barber)$"](around:25000,'+lat+','+lon+');';
+  else if(/accountant|accounting|tax adviser|tax advisor/.test(n))selectors='nwr["office"~"^(accountant|tax_advisor)$"](around:25000,'+lat+','+lon+');';
+  else if(/real estate|realtor|property|estate agent/.test(n))selectors='nwr["office"~"^(estate_agent|property_management)$"](around:25000,'+lat+','+lon+');';
+  else if(/auto repair|mechanic|car repair|automotive/.test(n))selectors='nwr["shop"~"^(car_repair|car_parts|tyres)$"](around:25000,'+lat+','+lon+');';
+  else if(/veterinar|vet clinic|animal hospital/.test(n))selectors='nwr["amenity"="veterinary"](around:25000,'+lat+','+lon+');';
+  else if(/optician|optomet|eye clinic/.test(n))selectors='nwr["shop"="optician"](around:25000,'+lat+','+lon+');';
   else if(/school|education|college/.test(n))selectors='nwr["amenity"~"^(school|college|university|kindergarten)$"](around:25000,'+lat+','+lon+');';
   const q='[out:json][timeout:18];('+selectors+');out center tags 100;';
   const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q),signal:AbortSignal.timeout(22000)}),d=await r.json();if(!r.ok)throw new Error("OpenStreetMap Overpass failed");
@@ -524,7 +537,7 @@ Deno.serve(async (req: Request) => {
 
     const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),1)).toISOString().slice(0,10);
     const budget = Number(Deno.env.get("MONTHLY_SEARCH_BUDGET_USD") || 0);
-    const normalized = JSON.stringify({niche:niche.toLowerCase(),location:location.toLowerCase(),targetType,keywords:[...keywords].sort(),sources:[...sources].sort(),deepSearch});
+    const normalized = JSON.stringify({niche:niche.toLowerCase(),location:location.toLowerCase(),targetType,keywords:[...keywords].sort(),sources:[...sources].sort(),deepSearch,mapRulesVersion:2});
     const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalized));
     const cacheKey = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
     let {data:cached,error:cacheError}=await db.from("lead_search_cache").select("results,diagnostics,expires_at,source").eq("cache_key",cacheKey).gt("expires_at",new Date().toISOString()).maybeSingle();
@@ -556,15 +569,15 @@ Deno.serve(async (req: Request) => {
       const {data:dailyRows,error:dailyError}=await db.rpc("pf_reserve_daily_search",{p_user_id:user.id,p_daily_limit:100});
       if(dailyError)throw dailyError;
       if(!dailyRows?.[0]?.allowed){await db.rpc("pf_release_search_cache",{p_cache_key:cacheKey,p_owner_token:ownerToken});await db.from("lead_searches").update({status:"failed",error_message:"Daily fresh-search limit reached.",diagnostics:{phase:"Daily limit reached",daily_limit:100,daily_used:dailyRows?.[0]?.used||100}}).eq("id",search.id);return json({error:"You have reached today's 100 fresh-search limit. Cached searches remain available."},429);}
-      const osmPromise=location?pfV87Osm(location):Promise.resolve({results:[],error:"No location supplied"});
+      const osmPromise=location?pfV87Osm(location,niche):Promise.resolve({results:[],error:"No location supplied"});
       plan=await pfV87Plan(niche,location,targetType,keywords,sources,deepSearch);
       await db.from("lead_searches").update({diagnostics:{phase:"Searching selected public sources",plan,cache_hit:false}}).eq("id",search.id);
       const queryList=(plan.queries||[]).slice(0,deepSearch?6:4);
       const searchQueryList=queryList.slice(0,deepSearch?4:3);
       const batches:any[]=[];
       providerStatus={tavily:"not_configured",exa:"not_configured",keelead_github:"not_run",tavily_calls:0,exa_calls:0,queries_used:searchQueryList.length};
-       const keeleadQuery=[niche,location,...keywords].filter(Boolean).join(" ");
-       const keeleadPromise=pfV87KeeLeadGithub(keeleadQuery,authHeader);
+      const keeleadQuery=[niche,location,...keywords].filter(Boolean).join(" ");
+      const keeleadPromise=pfV87KeeLeadGithub(keeleadQuery,authHeader);
       for(let queryIndex=0;queryIndex<searchQueryList.length;queryIndex++){
         if(queryIndex>0)await wait(1000);
         const item=searchQueryList[queryIndex];
