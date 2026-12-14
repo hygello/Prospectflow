@@ -1155,7 +1155,7 @@ document.addEventListener('click',function(e){
   else if(a==='noop'){}else if(a==='tab'){S.tab=v;draw();document.getElementById('main').scrollTop=0}
   else if(a==='sc'){var x=document.getElementById(v);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})}
   else if(a==='agree'){S.agree=S.agree?0:1;el.classList.toggle('on',!!S.agree)}
-  else if(a==='google-auth'){var googleMsg=document.getElementById('am');el.disabled=true;try{sessionStorage.setItem('pf_google_auth_pending','1');}catch(_){}if(googleMsg)googleMsg.textContent='Redirecting to Google…';pfDb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}}).then(function(r){if(r.error)throw r.error;}).catch(function(error){try{sessionStorage.removeItem('pf_google_auth_pending');}catch(_){}if(googleMsg)googleMsg.textContent='Google sign-in could not be started: '+String(error.message||'Please try again.');el.disabled=false;});}
+  else if(a==='google-auth'){var googleMsg=document.getElementById('am');el.disabled=true;try{localStorage.setItem('pf_google_auth_pending','1');}catch(_){}if(googleMsg)googleMsg.textContent='Redirecting to Google…';pfDb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}}).then(function(r){if(r.error)throw r.error;}).catch(function(error){try{localStorage.removeItem('pf_google_auth_pending');}catch(_){}if(googleMsg)googleMsg.textContent='Google sign-in could not be started: '+String(error.message||'Please try again.');el.disabled=false;});}
   else if(a==='sub'){var em=document.getElementById('em').value.trim(),pw=document.getElementById('pw').value,m=document.getElementById('am');
     if(em.indexOf('@')<1){m.textContent='Enter a valid email address.';return}if(pw.length<8){m.textContent='Password must be at least 8 characters.';return}
     if(S.mode==='up'&&!S.agree){m.textContent='Accept the Terms and Privacy Policy to continue.';return}
@@ -1256,7 +1256,7 @@ var pfSessionRestoreComplete=false;
 pfDb.auth.onAuthStateChange(function(event,session){
  pfSession=session||null;pfAccount=session&&session.user||null;
  if(event==='SIGNED_OUT'){P=[];M=[];C=[];pfConnections=[];S.scr='landing';S.tab='home';pfSessionRestoreComplete=true;draw();return;}
- if(event==='SIGNED_IN'&&session){var googlePending=false;try{googlePending=sessionStorage.getItem('pf_google_auth_pending')==='1';if(googlePending)sessionStorage.removeItem('pf_google_auth_pending');}catch(_){}if(googlePending){S.scr='app';S.tab='home';draw();Promise.resolve().then(function(){return pfLoadWorkspaceData();}).then(function(){if(pfSession&&S.scr==='app')draw(1);}).catch(function(error){pfLogDiagnostic(error,'google_sign_in_workspace');if(pfSession&&S.scr==='app')toast('Signed in. Some workspace data is temporarily unavailable.');});}}
+ if(event==='SIGNED_IN'&&session){var googlePending=false;try{googlePending=localStorage.getItem('pf_google_auth_pending')==='1';if(googlePending)localStorage.removeItem('pf_google_auth_pending');}catch(_){}if(googlePending||S.scr==='landing'){S.scr='app';S.tab='home';draw();Promise.resolve().then(function(){return pfLoadWorkspaceData();}).then(function(){if(pfSession&&S.scr==='app')draw(1);}).catch(function(error){pfLogDiagnostic(error,'google_sign_in_workspace');if(pfSession&&S.scr==='app')toast('Signed in. Some workspace data is temporarily unavailable.');});}}
  // Session refreshes only update credentials. They must not reload the entire workspace.
 });
 (async function(){
