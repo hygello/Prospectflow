@@ -1252,12 +1252,24 @@ document.addEventListener('pointercancel',function(){if(pfGesture&&pfGesture.tim
 document.addEventListener('input',function(e){if(e.target.id==='pq'){S.q=e.target.value;document.getElementById('pl').innerHTML=plist()}else if(e.target.id==='rt'){var b=document.getElementById('sd');if(b)b.disabled=!e.target.value.trim()}else if(e.target.id==='pfCampLeadSearch'){var q=e.target.value.toLowerCase();document.querySelectorAll('[data-pf-lead-row]').forEach(function(row){row.style.display=(row.dataset.search||'').includes(q)?'flex':'none';});}});
 document.addEventListener('change',function(e){if(e.target.name==='pfCampProspect'){var n=document.querySelectorAll('input[name="pfCampProspect"]:checked').length,m=document.getElementById('pfCampSelectedCount');if(m)m.textContent=n+' selected';}});
 draw();
-var pfSessionRestoreComplete=false;
+var pfSessionRestoreComplete=false,pfWorkspaceLoadUid='';
 pfDb.auth.onAuthStateChange(function(event,session){
  pfSession=session||null;pfAccount=session&&session.user||null;
- if(event==='SIGNED_OUT'){P=[];M=[];C=[];pfConnections=[];S.scr='landing';S.tab='home';pfSessionRestoreComplete=true;draw();return;}
- if(event==='SIGNED_IN'&&session){var googlePending=false;try{googlePending=localStorage.getItem('pf_google_auth_pending')==='1';if(googlePending)localStorage.removeItem('pf_google_auth_pending');}catch(_){}if(googlePending||S.scr==='landing'){S.scr='app';S.tab='home';draw();Promise.resolve().then(function(){return pfLoadWorkspaceData();}).then(function(){if(pfSession&&S.scr==='app')draw(1);}).catch(function(error){pfLogDiagnostic(error,'google_sign_in_workspace');if(pfSession&&S.scr==='app')toast('Signed in. Some workspace data is temporarily unavailable.');});}}
- // Session refreshes only update credentials. They must not reload the entire workspace.
+ if(event==='SIGNED_OUT'){P=[];M=[];C=[];pfConnections=[];pfWorkspaceLoadUid='';S.scr='landing';S.tab='home';pfSessionRestoreComplete=true;draw();return;}
+ // Supabase can restore an OAuth callback as INITIAL_SESSION rather than SIGNED_IN.
+ // Handle either event, and defer Supabase data requests until this auth callback has returned.
+ if((event==='INITIAL_SESSION'||event==='SIGNED_IN')&&session){
+  var uid=String(session.user&&session.user.id||'');
+  if(uid&&(S.scr!=='app'||pfWorkspaceLoadUid!==uid)){
+   var googlePending=false;try{googlePending=localStorage.getItem('pf_google_auth_pending')==='1';if(googlePending)localStorage.removeItem('pf_google_auth_pending');}catch(_){}
+   S.scr='app';S.tab='home';pfWorkspaceLoadUid=uid;pfSessionRestoreComplete=true;draw();
+   setTimeout(function(){
+    if(!pfSession||!pfSession.user||String(pfSession.user.id)!==uid||S.scr!=='app')return;
+    pfLoadWorkspaceData().then(function(){if(pfSession&&pfSession.user&&String(pfSession.user.id)===uid&&S.scr==='app')draw(1);}).catch(function(error){pfLogDiagnostic(error,'google_sign_in_workspace');if(pfSession&&S.scr==='app')toast('Signed in. Some workspace data is temporarily unavailable.');});
+   },0);
+  }
+ }
+ // Token refreshes only update credentials; they do not reload the workspace.
 });
 (async function(){
  try{
