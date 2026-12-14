@@ -1,36 +1,27 @@
 # PlikoFlow production load test
 
-This test is isolated from the application UI and production deployment. It lives under `tests/load` and runs manually through GitHub Actions.
+This test is isolated from the application UI and runs manually through GitHub Actions.
 
 ## What it exercises
 
-- Production app homepage (static delivery).
-- Supabase Auth public settings endpoint (single preflight request).
-- Read-only requests to the `prospects` and `subscriptions` REST endpoints using only the public anon key. A 200 response or an expected RLS/auth denial (401/403) is treated as a healthy API response.
-- The same anonymous request pattern is repeated by virtual users. No customer session, JWT, paid test account, or service-role credential is needed.
+- Production app homepage, loaded once per virtual-user session.
+- Supabase Auth public settings endpoint as a single preflight request.
+- Read-only requests to the `prospects` and `subscriptions` REST endpoints using only the public anon key. HTTP 200 or expected RLS/auth denials (401/403) are treated as healthy responses; gateway errors and timeouts fail the test.
+- A 1,000-VU ramp and 60-second hold. Each virtual user loads the homepage once, then performs one pair of protected REST reads every 10 seconds. This is deliberately paced to represent a user refreshing data, rather than generating thousands of database requests per second from an artificial tight loop.
 
-This is an anonymous/public-edge load test, **not an authenticated per-customer database test**. It checks that the protected REST routes and their access controls respond under concurrency, but it does not measure successful reads of a signed-in user's records.
+## Important authentication limitation
 
-The test does not call lead search, send email, send payments, change subscriptions, create records, or delete data.
+This remains an anonymous/public-edge concurrency test, not a successful authenticated customer-data test. It measures the Supabase API gateway and its protected-route response under concurrent traffic, but 401/403 responses do not prove that a signed-in user's RLS query succeeds or performs well.
 
-## Required GitHub Actions secrets
+A separate authenticated test requires a dedicated low-privilege test account and a short-lived test JWT provided securely to GitHub Actions. Never use a service-role key, and never paste a JWT into chat. Do not use a real customer's token.
 
-In the repository, open **Settings → Secrets and variables → Actions**. Keep these two repository secrets:
+## Safety and scope
 
-- `SUPABASE_URL`: the project's Supabase URL.
-- `SUPABASE_ANON_KEY`: the project's legacy anon key or publishable key (never the service-role key).
-
-`PLIKOFLOW_TEST_JWT` is no longer required or read by this workflow. You can leave the old secret in place; it is ignored. Do not share tokens or keys in chat.
+- Read-only: no lead searches, email sends, payments, subscription changes, inserts, updates, or deletes.
+- The workflow stops before load generation if the public API preflight fails.
+- This targets production. Run during a quiet period and stop the workflow if production health degrades.
+- GitHub-hosted runners have finite CPU/network capacity; for definitive capacity planning, compare runner telemetry with Supabase logs.
 
 ## Run
 
-Open **Actions → PlikoFlow production load test → Run workflow**. Enter `RUN` in the confirmation field. The test ramps through 100, 250, 500, 750 and 1,000 virtual users, holds 1,000 for 60 seconds, then ramps down.
-
-The workflow stops before load generation if the Supabase URL/key preflight fails. k6 thresholds fail the run if the overall HTTP failure rate or check failure rate reaches 5%, or if the measured p95 for any tested target reaches 3 seconds.
-
-## Important limitations
-
-- This is an anonymous concurrency test. It does not create 1,000 customer accounts and does not prove per-account isolation or authenticated record-read performance.
-- The homepage is served by the static host; the REST requests exercise Supabase's public API gateway and protected table routes.
-- A GitHub-hosted runner has finite CPU/network capacity. If the generator itself saturates, results may understate PlikoFlow capacity. For a definitive 1,000-user result, compare generator CPU/network telemetry and repeat from a dedicated load generator.
-- This targets production. Run during a quiet period and stop the workflow if production health degrades.
+Open **Actions → PlikoFlow production load test → Run workflow**. Select `main` after merging the fix and enter `RUN` in the confirmation field.

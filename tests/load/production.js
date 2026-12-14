@@ -8,6 +8,8 @@ const BASE_URL = (__ENV.BASE_URL || "https://prospectflow-solutions.onrender.com
 const SUPABASE_URL = (__ENV.SUPABASE_URL || "").replace(/\/$/, "");
 const SUPABASE_ANON_KEY = __ENV.SUPABASE_ANON_KEY || "";
 
+// Keep 1,000 concurrent sessions, but model human-paced reads rather than
+// issuing two database requests every second from every virtual user.
 export const options = {
   stages: [
     { duration: "30s", target: 100 },
@@ -43,14 +45,30 @@ export function setup() {
     throw new Error(`Supabase public API key preflight failed (HTTP ${settings.status}). No load was generated.`);
   }
 
-  console.log("Preflight passed. Running public, read-only load checks; no user JWT or paid test account is required.");
+  console.log("Preflight passed. Running read-only public-edge checks with a 10-second user think time.");
 }
+
+let hasVisitedHome = false;
 
 export default function () {
   const headers = {
     apikey: SUPABASE_ANON_KEY,
     Accept: "application/json",
   };
+
+  // A browser loads the static app at session start, not on every data refresh.
+  if (!hasVisitedHome) {
+    const home = http.get(BASE_URL + "/", {
+      tags: { target: "app" },
+      timeout: "20s",
+    });
+    const homeOk = home.status >= 200 && home.status < 400;
+    failedChecks.add(!homeOk, { target: "app" });
+    check(home, {
+      "app: homepage returns success": () => homeOk,
+    }, { target: "app" });
+    hasVisitedHome = true;
+  }
 
   const protectedReadParams = {
     headers,
@@ -59,37 +77,27 @@ export default function () {
   };
 
   const requests = [
-    ["app", {
-      method: "GET",
-      url: BASE_URL + "/",
-      params: { tags: { target: "app" }, timeout: "20s" },
-    }],
-    ["prospects", {
-      method: "GET",
+    {
       url: `${SUPABASE_URL}/rest/v1/prospects?select=id&limit=1`,
       params: { ...protectedReadParams, tags: { target: "prospects" } },
-    }],
-    ["subscriptions", {
-      method: "GET",
+    },
+    {
       url: `${SUPABASE_URL}/rest/v1/subscriptions?select=price_id,status,ends_at&order=created_at.desc&limit=10`,
       params: { ...protectedReadParams, tags: { target: "subscriptions" } },
-    }],
+    },
   ];
 
-  const responses = http.batch(requests.map(([, request]) => request));
-
+  const responses = http.batch(requests);
   for (let i = 0; i < responses.length; i++) {
-    const [name] = requests[i];
+    const name = i === 0 ? "prospects" : "subscriptions";
     const response = responses[i];
-    const ok = name === "app"
-      ? response.status >= 200 && response.status < 400
-      : [200, 401, 403].includes(response.status);
-
+    const ok = [200, 401, 403].includes(response.status);
     failedChecks.add(!ok, { target: name });
     check(response, {
-      [`${name}: expected app success or protected API response`]: () => ok,
+      [`${name}: expected success or protected API denial`]: () => ok,
     }, { target: name });
   }
 
-  sleep(1);
+  // One pair of protected API reads per virtual user every 10 seconds.
+  sleep(10);
 }
