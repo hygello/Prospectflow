@@ -1155,7 +1155,7 @@ document.addEventListener('click',function(e){
   else if(a==='noop'){}else if(a==='tab'){S.tab=v;draw();document.getElementById('main').scrollTop=0}
   else if(a==='sc'){var x=document.getElementById(v);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})}
   else if(a==='agree'){S.agree=S.agree?0:1;el.classList.toggle('on',!!S.agree)}
-  else if(a==='google-auth'){var googleMsg=document.getElementById('am');el.disabled=true;try{localStorage.setItem('pf_google_auth_pending','1');}catch(_){}if(googleMsg)googleMsg.textContent='Redirecting to Google…';pfDb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}}).then(function(r){if(r.error)throw r.error;}).catch(function(error){try{localStorage.removeItem('pf_google_auth_pending');}catch(_){}if(googleMsg)googleMsg.textContent='Google sign-in could not be started: '+String(error.message||'Please try again.');el.disabled=false;});}
+  else if(a==='google-auth'){var googleMsg=document.getElementById('am');el.disabled=true;pfDb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}}).then(function(r){if(r.error)throw r.error;}).catch(function(error){if(googleMsg)googleMsg.textContent='Google sign-in could not be started: '+String(error.message||'Please try again.');el.disabled=false;});}
   else if(a==='sub'){var em=document.getElementById('em').value.trim(),pw=document.getElementById('pw').value,m=document.getElementById('am');
     if(em.indexOf('@')<1){m.textContent='Enter a valid email address.';return}if(pw.length<8){m.textContent='Password must be at least 8 characters.';return}
     if(S.mode==='up'&&!S.agree){m.textContent='Accept the Terms and Privacy Policy to continue.';return}
