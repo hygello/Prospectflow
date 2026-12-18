@@ -275,7 +275,135 @@ Deno.serve(
           },
         );
 
-      const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+
+        server.registerTool("get_credit_balance", {
+          title: "Check available lead-search credits",
+          description: "Read the signed-in user's available purchased lead-search credits. This does not spend credits.",
+          inputSchema: {}, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+        }, async () => {
+          try {
+            const { data, error } = await supabase.from("lead_search_credit_wallets").select("balance,updated_at").eq("user_id", user.id).maybeSingle();
+            if (error) throw error;
+            return json({ credits_available: data?.balance ?? 0, updated_at: data?.updated_at ?? null, credit_value: "1 credit = 1 additional lead search" });
+          } catch { return fail("Could not retrieve the available credit balance."); }
+        });
+
+        server.registerTool("add_prospect", {
+          title: "Add a prospect to PlikoFlow",
+          description: "Create a prospect in the authenticated user's workspace. Requires active PlikoFlow access. User identity is taken from the authenticated session.",
+          inputSchema: {
+            company_name: z.string().min(1).max(200), contact_name: z.string().max(200).optional(),
+            email: z.string().email().max(254).optional(), phone: z.string().max(40).optional(),
+            website: z.string().url().max(2048).optional(), industry: z.string().max(120).optional(),
+            location: z.string().max(200).optional(), notes: z.string().max(5000).optional(),
+          }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        }, async (args) => {
+          try {
+            const access = await accountAccess(supabase, user);
+            if (!access.active) return fail("An active PlikoFlow subscription or explicit lifetime entitlement is required to add prospects.");
+            const { data, error } = await supabase.from("prospects").insert({
+              user_id: user.id, company_name: args.company_name.trim(), contact_name: args.contact_name?.trim() || null,
+              email: args.email?.trim().toLowerCase() || null, phone: args.phone?.trim() || null,
+              website: args.website || null, industry: args.industry?.trim() || null,
+              location: args.location?.trim() || null, notes: args.notes?.trim() || null,
+              source: "AI Agent", status: "new",
+            }).select("id,company_name,contact_name,email,phone,website,industry,location,source,status,notes,created_at").single();
+            if (error) throw error;
+            return json(data);
+          } catch (error) { return fail(error instanceof Error ? error.message : "Could not add this prospect."); }
+        });
+
+        server.registerTool("update_prospect", {
+          title: "Update a saved prospect",
+          description: "Update fields or pipeline stage on a prospect owned by the authenticated user. Requires active PlikoFlow access.",
+          inputSchema: {
+            prospect_id: z.string().uuid(), company_name: z.string().min(1).max(200).optional(),
+            contact_name: z.string().max(200).nullable().optional(), email: z.string().email().max(254).nullable().optional(),
+            phone: z.string().max(40).nullable().optional(), website: z.string().url().max(2048).nullable().optional(),
+            industry: z.string().max(120).nullable().optional(), location: z.string().max(200).nullable().optional(),
+            notes: z.string().max(5000).nullable().optional(),
+            status: z.enum(["new","qualified","contacted","replied","customer","not_interested"]).optional(),
+          }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        }, async ({ prospect_id, ...fields }) => {
+          try {
+            const access = await accountAccess(supabase, user);
+            if (!access.active) return fail("An active PlikoFlow subscription or explicit lifetime entitlement is required to update prospects.");
+            const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+            for (const key of ["company_name","contact_name","email","phone","website","industry","location","notes","status"]) {
+              const value = fields[key as keyof typeof fields];
+              if (value !== undefined) patch[key] = value;
+            }
+            if (typeof patch.email === "string") patch.email = patch.email.trim().toLowerCase();
+            if (typeof patch.company_name === "string") patch.company_name = patch.company_name.trim();
+            const { data, error } = await supabase.from("prospects").update(patch)
+              .eq("id", prospect_id).eq("user_id", user.id)
+              .select("id,company_name,contact_name,email,phone,website,industry,location,source,status,notes,updated_at").maybeSingle();
+            if (error) throw error;
+            if (!data) return fail("Prospect not found in your workspace.");
+            return json(data);
+          } catch (error) { return fail(error instanceof Error ? error.message : "Could not update this prospect."); }
+        });
+
+        server.registerTool("delete_prospect", {
+          title: "Delete a saved prospect",
+          description: "Permanently delete one prospect owned by the authenticated user. Requires active access. The calling agent must obtain user confirmation first.",
+          inputSchema: { prospect_id: z.string().uuid() },
+          annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+        }, async ({ prospect_id }) => {
+          try {
+            const access = await accountAccess(supabase, user);
+            if (!access.active) return fail("An active PlikoFlow subscription or explicit lifetime entitlement is required to delete prospects.");
+            const { data, error } = await supabase.from("prospects").delete()
+              .eq("id", prospect_id).eq("user_id", user.id).select("id").maybeSingle();
+            if (error) throw error;
+            if (!data) return fail("Prospect not found in your workspace.");
+            return json({ deleted: true, prospect_id: data.id });
+          } catch (error) { return fail(error instanceof Error ? error.message : "Could not delete this prospect."); }
+        });
+
+        server.registerTool("update_campaign_draft", {
+          title: "Update an outreach campaign draft",
+          description: "Edit a campaign only while it remains a draft and belongs to the authenticated user. This never sends email.",
+          inputSchema: {
+            campaign_id: z.string().uuid(), name: z.string().min(1).max(120).optional(),
+            subject: z.string().max(180).nullable().optional(), body: z.string().max(20000).nullable().optional(),
+          }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        }, async ({ campaign_id, ...fields }) => {
+          try {
+            const access = await accountAccess(supabase, user);
+            if (!access.active) return fail("An active PlikoFlow subscription or explicit lifetime entitlement is required to update campaign drafts.");
+            const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+            for (const key of ["name","subject","body"]) {
+              const value = fields[key as keyof typeof fields];
+              if (value !== undefined) patch[key] = value;
+            }
+            const { data, error } = await supabase.from("campaigns").update(patch)
+              .eq("id", campaign_id).eq("user_id", user.id).eq("status", "draft")
+              .select("id,name,subject,body,status,updated_at").maybeSingle();
+            if (error) throw error;
+            if (!data) return fail("Draft campaign not found. Only campaigns still in draft status can be edited.");
+            return json(data);
+          } catch (error) { return fail(error instanceof Error ? error.message : "Could not update the campaign draft."); }
+        });
+
+        server.registerTool("delete_campaign_draft", {
+          title: "Delete an outreach campaign draft",
+          description: "Permanently delete a campaign only while it is still a draft and belongs to the authenticated user. Obtain user confirmation first. This does not delete sent mail.",
+          inputSchema: { campaign_id: z.string().uuid() },
+          annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+        }, async ({ campaign_id }) => {
+          try {
+            const access = await accountAccess(supabase, user);
+            if (!access.active) return fail("An active PlikoFlow subscription or explicit lifetime entitlement is required to delete campaign drafts.");
+            const { data, error } = await supabase.from("campaigns").delete()
+              .eq("id", campaign_id).eq("user_id", user.id).eq("status", "draft").select("id").maybeSingle();
+            if (error) throw error;
+            if (!data) return fail("Draft campaign not found. Only campaigns still in draft status can be deleted.");
+            return json({ deleted: true, campaign_id: data.id });
+          } catch (error) { return fail(error instanceof Error ? error.message : "Could not delete the campaign draft."); }
+        });
+
+      const transport = new WebStandardStreamableHTTPServer({ sessionIdGenerator: undefined });
       await server.connect(transport);
       return transport.handleRequest(_req);
     },
