@@ -458,8 +458,8 @@ function Finder(){
  }).join('')+'</section>':'';
  if(S.found){
   var fd=S.finderDiagnostics||{},crawl=String(fd.scrapy_status||'not_run'),crawlLabel='Website enrichment not run',crawlDetail='Search results are based on public discovery sources.';
-  if(crawl==='completed'){crawlLabel='Website enrichment completed';crawlDetail=Number(fd.scrapy_pages_read||0)+' website pages were enriched.';}
-  else if(crawl==='empty'){crawlLabel='Website enrichment completed';crawlDetail='No additional website pages were returned.';}
+  if(crawl==='completed'||crawl==='supabase_native'){var inspected=Number(fd.scrapy_pages_read||fd.pages_read||0);crawlLabel='Website enrichment completed';crawlDetail=inspected+' website pages inspected by PlikoFlow on Supabase.';}
+  else if(crawl==='empty'||crawl==='not_needed'){crawlLabel='Website enrichment completed';crawlDetail='No eligible business websites were available to inspect for this search.';}
   else if(crawl==='unavailable'||crawl==='n8n_unavailable'||crawl.indexOf('http_')===0||crawl.indexOf('n8n_http_')===0){crawlLabel='Website enrichment temporarily unavailable';crawlDetail='Standard discovery results are still available.';}
   res+='<section class="card pf-enrichment"><div class="sec"><h3>Enrichment</h3><span class="pill">'+pfEscape(crawlLabel)+'</span></div><p class="cap">'+pfEscape(crawlDetail)+'</p></section>';
  }
