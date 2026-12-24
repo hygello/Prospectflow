@@ -26,6 +26,15 @@ on:
         required: false
         type: string
 
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/python-discovery.yml"
+      - "scrapy-crawler/run_discovery.py"
+      - "scrapy-crawler/requirements.txt"
+      - "scrapy-crawler/spider.py"
+      - "scrapy-crawler/overture_adapter.py"
+
 permissions:
   contents: read
 
@@ -57,11 +66,11 @@ jobs:
       - name: Run bounded discovery tools
         working-directory: scrapy-crawler
         env:
-          PLIKO_URLS_JSON: ${{ inputs.urls_json }}
-          PLIKO_NICHE: ${{ inputs.niche }}
-          PLIKO_LOCATION: ${{ inputs.location }}
-          PLIKO_BOUNDS_JSON: ${{ inputs.bounds_json }}
-          PLIKO_USERNAMES: ${{ inputs.usernames }}
+          PLIKO_URLS_JSON: ${{ inputs.urls_json || '[]' }}
+          PLIKO_NICHE: ${{ inputs.niche || '' }}
+          PLIKO_LOCATION: ${{ inputs.location || '' }}
+          PLIKO_BOUNDS_JSON: ${{ inputs.bounds_json || '[]' }}
+          PLIKO_USERNAMES: ${{ inputs.usernames || '' }}
           PLIKO_OUTPUT: ../discovery-results.json
         run: python run_discovery.py
 
