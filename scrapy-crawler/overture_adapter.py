@@ -140,29 +140,40 @@ async def search_overture_places(bounds: list[float], niche: str, location: str,
             "overturemaps", "download", f"--bbox={west},{south},{east},{north}",
             "-f", "geojsonseq", "--type=place", "-o", str(output),
         ]
-        try:
-            process = await asyncio.create_subprocess_exec(
-                *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-                start_new_session=True,
-            )
-        except FileNotFoundError as exc:
-            raise RuntimeError("Overture Maps client is not installed") from exc
-        try:
-            async with asyncio.timeout(48):
-                stdout, stderr = await process.communicate()
-        except TimeoutError:
+        last_error = None
+        for attempt in range(3):
+            if output.exists():
+                output.unlink()
             try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+                process = await asyncio.create_subprocess_exec(
+                    *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                    start_new_session=True,
+                )
+            except FileNotFoundError as exc:
+                raise RuntimeError("Overture Maps client is not installed") from exc
             try:
-                await asyncio.wait_for(process.communicate(), timeout=5)
+                async with asyncio.timeout(75):
+                    stdout, stderr = await process.communicate()
             except TimeoutError:
-                pass
-            raise
-        if process.returncode != 0:
-            details = (stderr or stdout or b"").decode("utf-8", "replace")[-1200:]
-            raise RuntimeError("Overture download failed: " + details)
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                try:
+                    await asyncio.wait_for(process.communicate(), timeout=5)
+                except TimeoutError:
+                    pass
+                last_error = RuntimeError("Overture download timed out")
+            else:
+                if process.returncode == 0:
+                    last_error = None
+                    break
+                details = (stderr or stdout or b"").decode("utf-8", "replace")[-1200:]
+                last_error = RuntimeError("Overture download failed: " + details)
+            if attempt < 2:
+                await asyncio.sleep(2 ** (attempt + 1))
+        if last_error is not None:
+            raise last_error
         if not output.exists():
             return []
         results: list[dict[str, Any]] = []
