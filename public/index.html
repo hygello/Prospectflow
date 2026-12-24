@@ -1040,10 +1040,16 @@ async function pfDeleteInboxMessage(){
  }catch(e){pfErrorToast(e,'delete_message');}
 }
 function pfParseFinderQuery(value){
-  var q=String(value||'').trim(),at=q.lastIndexOf(' in ');
+  var q=String(value||'').trim();
+  var globalMatch=q.match(/^(.+?)\\s+(worldwide|globally|global|around the world|the world)\\b(?:[\\s—–-].*)?$/i);
+  if(globalMatch)return{niche:globalMatch[1].trim(),location:'worldwide'};
+  var at=q.lastIndexOf(' in ');
   if(at>0&&at+4<q.length)return{niche:q.slice(0,at).trim(),location:q.slice(at+4).trim()};
   var comma=q.indexOf(',');
-  if(comma>0&&comma<q.length-1)return{niche:q.slice(0,comma).trim(),location:q.slice(comma+1).trim()};
+  if(comma>0&&comma<q.length-1){
+    var suffix=q.slice(comma+1).trim();
+    if(suffix.length<=70&&!/[.!?;]/.test(suffix))return{niche:q.slice(0,comma).trim(),location:suffix};
+  }
   return{niche:q,location:''};
 }
 async function pfPollLateOvertureResults(searchId){
