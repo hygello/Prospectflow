@@ -705,7 +705,7 @@ Deno.serve(async (req: Request) => {
       }).filter(Boolean)))].slice(0,3);
       const [keeleadResult,overtureResult,wikidataResult]=await Promise.all([keeleadPromise,["businesses","both"].includes(targetType)?pfV87Overture(niche,location,osm?.bounds,search.id,runnerCallbackToken,db,runnerUrls,runnerUsernames):Promise.resolve({results:[],status:"skipped"}),["businesses","both"].includes(targetType)?pfV87Wikidata(niche,location):Promise.resolve({results:[],status:"skipped"})]);
       overture=overtureResult;wikidata=wikidataResult;
-      providerStatus.keelead_github=keeleadResult.status;providerStatus.overture_maps=overture.status;providerStatus.wikidata=wikidata.status;
+      providerStatus.keelead_github=keeleadResult.status;providerStatus.overture_maps=overture.status;providerStatus.python_discovery_runner=overture.runner_status||"not_run";providerStatus.wikidata=wikidata.status;
       if(keeleadResult.results?.length)rawCandidates.push(...keeleadResult.results.map((item:any)=>({...item,query:keeleadQuery})));
       if(overture.results?.length)rawCandidates.push(...overture.results);
       if(wikidata.results?.length)rawCandidates.push(...wikidata.results);
