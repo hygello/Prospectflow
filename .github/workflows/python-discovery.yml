@@ -1,0 +1,75 @@
+name: PlikoFlow Python discovery runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      urls_json:
+        description: "JSON array of public company website URLs for Scrapy"
+        required: false
+        type: string
+        default: "[]"
+      niche:
+        description: "Business category for Overture Maps"
+        required: false
+        type: string
+      location:
+        description: "Search location"
+        required: false
+        type: string
+      bounds_json:
+        description: "JSON array [west,south,east,north]"
+        required: false
+        type: string
+        default: "[]"
+      usernames:
+        description: "Comma-separated, explicitly supplied public social usernames (max 3)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plikoflow-python-discovery
+  cancel-in-progress: false
+
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out PlikoFlow
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scrapy-crawler/requirements.txt
+
+      - name: Install Scrapy, Overture Maps and Maigret
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r scrapy-crawler/requirements.txt
+          python -m pip install maigret==0.6.7
+
+      - name: Run bounded discovery tools
+        working-directory: scrapy-crawler
+        env:
+          PLIKO_URLS_JSON: ${{ inputs.urls_json }}
+          PLIKO_NICHE: ${{ inputs.niche }}
+          PLIKO_LOCATION: ${{ inputs.location }}
+          PLIKO_BOUNDS_JSON: ${{ inputs.bounds_json }}
+          PLIKO_USERNAMES: ${{ inputs.usernames }}
+          PLIKO_OUTPUT: ../discovery-results.json
+        run: python run_discovery.py
+
+      - name: Upload discovery results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plikoflow-discovery-results
+          path: discovery-results.json
+          if-no-files-found: warn
+          retention-days: 2
