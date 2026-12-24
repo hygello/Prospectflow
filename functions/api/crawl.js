@@ -22,16 +22,14 @@ function isPublicHost(host) {
     if (p.some(n => n > 255)) return false;
     return !(p[0] === 0 || p[0] === 10 || p[0] === 127 || p[0] >= 224 ||
       (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
-      (p[0] === 192 && p[1] === 168) ||\n      (p[0] === 100 && p[1] >= 64 && p[1] <= 127) ||\n      (p[0] === 192 && p[1] === 0) || (p[0] === 198 && (p[1] === 18 || p[1] === 19 || p[1] === 51)) ||\n      (p[0] === 203 && p[1] === 0 && p[2] === 113));
+      (p[0] === 192 && (p[1] === 0 || p[1] === 168)) ||
+      (p[0] === 100 && p[1] >= 64 && p[1] <= 127) ||
+      (p[0] === 198 && (p[1] === 18 || p[1] === 19 || p[1] === 51)) ||
+      (p[0] === 203 && p[1] === 0 && p[2] === 113));
   }
-  if (h.includes(":")) {
-    const v = h.toLowerCase();
-    return !(v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") ||
-      v.startsWith("fe8") || v.startsWith("fe9") || v.startsWith("fea") || v.startsWith("feb"));
-  }
+  if (h.includes(":")) return false;
   return true;
 }
-
 function safeUrl(value, base) {
   try {
     const u = new URL(value, base);
