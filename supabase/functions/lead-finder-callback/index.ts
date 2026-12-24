@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
     const safeResults = {
       ok: result.ok === true,
       scrapy: Array.isArray(result.scrapy) ? result.scrapy.slice(0, 40) : [],
-      overture: Array.isArray(result.overture) ? result.overture.slice(0, 80) : [],
+      overture: Array.isArray(result.overture) ? result.overture.slice(0, 500) : [],
       social_profiles: Array.isArray(result.social_profiles) ? result.social_profiles.slice(0, 3).map((item: any) => ({
         username: String(item.username || "").slice(0, 80),
         exit_code: Number(item.exit_code ?? 1),
@@ -55,6 +55,7 @@ Deno.serve(async (req: Request) => {
         stage: String(item.stage || "unknown").slice(0, 40),
         message: String(item.message || "").slice(0, 500),
       })) : [],
+      overture_diagnostics: result.overture_diagnostics && typeof result.overture_diagnostics === "object" ? result.overture_diagnostics : {},
       counts: {
         scrapy: Array.isArray(result.scrapy) ? result.scrapy.length : 0,
         overture: Array.isArray(result.overture) ? result.overture.length : 0,
