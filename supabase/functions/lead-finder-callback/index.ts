@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
     let targetSearch: any = search;
     const runnerTimedOut = search.diagnostics?.providers?.python_discovery_runner === "dispatched_no_callback";
     if (runnerTimedOut && targetSearch.status === "running") {
-      for (let attempt = 0; attempt < 75; attempt++) {
+      for (let attempt = 0; attempt < 95; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         const { data: refreshed, error: refreshError } = await db.from("lead_searches")
           .select("id,user_id,niche,location,status,results_count,diagnostics").eq("id", searchId).maybeSingle();
