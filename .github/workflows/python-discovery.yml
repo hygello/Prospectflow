@@ -42,7 +42,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/python-discovery.yml"
-      - "scrapy-crawler/run_discovery.py"\n      - "scrapy-crawler/social_discovery.py"
+      - "scrapy-crawler/run_discovery.py"
+      - "scrapy-crawler/social_discovery.py"
       - "scrapy-crawler/requirements.txt"
       - "scrapy-crawler/spider.py"
       - "scrapy-crawler/overture_adapter.py"
@@ -76,7 +77,13 @@ jobs:
           python -m pip install -r scrapy-crawler/requirements.txt
           python -m pip install maigret==0.6.7
 
-      - name: Install public social discovery tool (pinned source)\n        run: |\n          git clone https://github.com/EdgeAIG/socialfetch.git socialfetch\n          git -C socialfetch checkout 2ea682626aa742dc1a257e69bd1f45a202acaef5\n          chmod +x socialfetch/socialfetch\n\n      - name: Test Overture adapter
+      - name: Install public social discovery tool (pinned source)
+        run: |
+          git clone https://github.com/EdgeAIG/socialfetch.git socialfetch
+          git -C socialfetch checkout 2ea682626aa742dc1a257e69bd1f45a202acaef5
+          chmod +x socialfetch/socialfetch
+
+      - name: Test Overture adapter
         working-directory: scrapy-crawler
         run: python -m unittest test_overture_adapter.py
 
@@ -88,7 +95,8 @@ jobs:
           PLIKO_LOCATION: ${{ inputs.location || (github.event_name == 'push' && 'Port Harcourt, Nigeria' || '') }}
           PLIKO_BOUNDS_JSON: ${{ inputs.bounds_json || (github.event_name == 'push' && '[7.0,4.8,7.02,4.82]' || '[]') }}
           PLIKO_USERNAMES: ${{ inputs.usernames || (github.event_name == 'push' && 'github' || '') }}
-          PLIKO_OUTPUT: ../discovery-results.json\n          SOCIALFETCH_BIN: ../socialfetch/socialfetch
+          PLIKO_OUTPUT: ../discovery-results.json
+          SOCIALFETCH_BIN: ../socialfetch/socialfetch
         run: python run_discovery.py
 
       - name: Return results to PlikoFlow
