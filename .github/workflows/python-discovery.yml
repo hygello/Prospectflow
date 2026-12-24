@@ -80,7 +80,7 @@ jobs:
       - name: Install public social discovery tool (pinned source)
         run: |
           git clone https://github.com/EdgeAIG/socialfetch.git socialfetch
-          git -C socialfetch checkout 2ea682626aa742dc1a257e69bd1f45a202acaef5
+          git -C socialfetch checkout e438a6856d60a5e8c8da3e33cccde2a256360d35
           chmod +x socialfetch/socialfetch
 
       - name: Test Overture adapter
