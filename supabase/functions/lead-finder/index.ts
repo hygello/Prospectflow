@@ -208,6 +208,8 @@ function pfV87IsEditorialOrMedia(result:any):boolean{
  const text=[title,snippet,description].join(" ");
  let host="",path="";try{const u=new URL(raw);host=u.hostname.toLowerCase();path=u.pathname.toLowerCase()}catch{}
  if(host==="youtube.com"||host.endsWith(".youtube.com")||host==="youtu.be")return true;
+ // LinkedIn Pulse articles and post/feed URLs are content, not company lead records.
+ if((host==="linkedin.com"||host.endsWith(".linkedin.com"))&&path.split("/").some(part=>["pulse","posts","feed","learning","events","news"].includes(part)))return true;
  if(/(^|\.)(stylist\.co\.uk|allure\.com|vogue\.com|elle\.com|glamour\.com|cosmopolitan\.com|harpersbazaar\.com|byrdie\.com|refinery29\.com)$/.test(host))return true;
  if(path.split("/").some(part=>["blog","blogs","article","articles","news","press","video","videos","watch","playlist","magazine","journal","resources","insights"].includes(part)))return true;
  return /\b(what is|was ist|how to|wie (?:du|man)|guide|tips|for beginners|beginner'?s guide|anfänger|erklärt|explained|benefits of|meaning of|definition of|history of|workout video|youtube|news|blog|article|review of|top \d+|best \d+|press release|white paper|case study|research paper|market report|industry report|influencer marketing report|consumer report|trend report|benchmark report|annual report|published by|written by|author:|editorial team)\b/i.test(text);
