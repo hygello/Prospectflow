@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import signal
 import subprocess
 import tempfile
 from pathlib import Path
@@ -72,8 +73,16 @@ async def main():
                     "--no-color", "--no-progressbar", "--no-recursion",
                     "--timeout", "8", "--top-sites", "50",
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                    start_new_session=True,
                 )
-                stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
+                try:
+                    stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
+                except TimeoutError:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    raise
                 report_path = Path(tmp) / f"report_{username}_ndjson.json"
                 report_data = None
                 if report_path.exists():
@@ -94,6 +103,7 @@ async def main():
         except Exception as exc:
             result["errors"].append({"stage": "maigret", "username": username, "message": str(exc)[:1000]})
 
+    result["ok"] = not result["errors"]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
