@@ -52,7 +52,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: plikoflow-python-discovery-smoke-v2
+  group: plikoflow-python-discovery-${{ inputs.search_id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
