@@ -71,18 +71,28 @@ async def main():
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             )
             stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
-            result["social_profiles"].append({
+            profile_run = {
                 "username": username,
                 "exit_code": proc.returncode,
                 "output": stdout.decode("utf-8", "replace")[-120000:],
                 "diagnostics": stderr.decode("utf-8", "replace")[-3000:],
-            })
+            }
+            result["social_profiles"].append(profile_run)
+            if proc.returncode != 0:
+                result["errors"].append({"stage": "maigret", "username": username, "message": profile_run["diagnostics"][-1000:] or "Maigret returned a non-zero exit code"})
         except Exception as exc:
             result["errors"].append({"stage": "maigret", "username": username, "message": str(exc)[:1000]})
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"ok": result["ok"], "scrapy_count": len(result["scrapy"]), "overture_count": len(result["overture"]), "maigret_runs": len(result["social_profiles"]), "errors": result["errors"]}, ensure_ascii=False))
+    print(json.dumps({
+        "ok": not result["errors"],
+        "scrapy_count": len(result["scrapy"]),
+        "overture_count": len(result["overture"]),
+        "maigret_runs": len(result["social_profiles"]),
+        "maigret_exit_codes": [item.get("exit_code") for item in result["social_profiles"]],
+        "errors": result["errors"],
+    }, ensure_ascii=False))
 
 
 if __name__ == "__main__":
