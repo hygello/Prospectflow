@@ -39,7 +39,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: plikoflow-python-discovery
+  group: plikoflow-python-discovery-smoke-v2
   cancel-in-progress: false
 
 jobs:
@@ -62,6 +62,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r scrapy-crawler/requirements.txt
           python -m pip install maigret==0.6.7
+
+      - name: Test Overture adapter
+        working-directory: scrapy-crawler
+        run: python -m unittest test_overture_adapter.py
 
       - name: Run bounded discovery tools
         working-directory: scrapy-crawler
