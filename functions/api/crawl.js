@@ -1,8 +1,8 @@
 const SUPABASE_URL = "https://skwpjtbqanhfngvoniqh.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
 const USER_AGENT = "PlikoFlowBot/1.0 (+https://plikoflow.pages.dev)";
-const MAX_URLS = 8;
-const MAX_HTML_BYTES = 120_000;
+const MAX_URLS = 6;
+const MAX_HTML_BYTES = 80_000;
 const CONTACT_HINT = /contact|about|support|customer-service|help|team|imprint|reach-us|get-in-touch/i;
 const SOCIAL_HOSTS = ["instagram.com", "facebook.com", "linkedin.com", "tiktok.com", "youtube.com", "x.com", "twitter.com"];
 
@@ -14,7 +14,7 @@ function json(data, status = 200) {
 }
 
 function isPublicHost(host) {
-  const h = String(host || "").toLowerCase().replace(/\.$/, "");
+  const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!h || h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") ||
       h.endsWith(".internal") || h === "metadata.google.internal") return false;
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)) {
@@ -22,7 +22,7 @@ function isPublicHost(host) {
     if (p.some(n => n > 255)) return false;
     return !(p[0] === 0 || p[0] === 10 || p[0] === 127 || p[0] >= 224 ||
       (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
-      (p[0] === 192 && p[1] === 168));
+      (p[0] === 192 && p[1] === 168) ||\n      (p[0] === 100 && p[1] >= 64 && p[1] <= 127) ||\n      (p[0] === 192 && p[1] === 0) || (p[0] === 198 && (p[1] === 18 || p[1] === 19 || p[1] === 51)) ||\n      (p[0] === 203 && p[1] === 0 && p[2] === 113));
   }
   if (h.includes(":")) {
     const v = h.toLowerCase();
@@ -43,7 +43,7 @@ function safeUrl(value, base) {
   }
 }
 
-function decodeEntities(value) {
+function safeDecode(value) {\n  try { return decodeURIComponent(value); } catch { return value; }\n}\n\nfunction decodeEntities(value) {
   return String(value || "")
     .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
@@ -71,8 +71,8 @@ function extractPage(html, pageUrl) {
   const phones = [];
   const socials = [];
   const links = [];
-  for (const m of html.matchAll(/(?:mailto:)([^"'? >]+)/gi)) emails.push(decodeURIComponent(m[1]).replace(/^mailto:/i, "").toLowerCase());
-  for (const m of html.matchAll(/(?:tel:)([^"'? >]+)/gi)) phones.push(decodeURIComponent(m[1]).replace(/^tel:/i, ""));
+  for (const m of html.matchAll(/(?:mailto:)([^"'? >]+)/gi)) emails.push(safeDecode(m[1]).replace(/^mailto:/i, "").toLowerCase());
+  for (const m of html.matchAll(/(?:tel:)([^"'? >]+)/gi)) phones.push(safeDecode(m[1]).replace(/^tel:/i, ""));
   for (const m of html.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)) emails.push(m[0].toLowerCase());
   for (const m of html.matchAll(/(?:\+?\d[\d\s().-]{7,}\d)/g)) phones.push(m[0].trim());
   for (const m of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi)) {
