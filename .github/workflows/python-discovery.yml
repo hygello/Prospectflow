@@ -46,6 +46,7 @@ on:
       - "scrapy-crawler/requirements.txt"
       - "scrapy-crawler/spider.py"
       - "scrapy-crawler/overture_adapter.py"
+      - "scrapy-crawler/test_overture_adapter.py"
 
 permissions:
   contents: read
