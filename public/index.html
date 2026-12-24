@@ -548,7 +548,7 @@ async function pfAddSelectedCampaignProspects(id){
  sheet('<h2>Preparing recipients…</h2><div class="sp"></div><p class="cap">Personalizing '+unique.length+' selected prospects. No emails will be sent.</p>');
  var prepared=[],failed=[];
  for(var i=0;i<unique.length;i++){var p=unique[i];try{
-  var result=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id,campaign_context:'Existing campaign: '+String(campaign.name||'').slice(0,120)+'. Campaign subject direction: '+String(campaign.subject||'').slice(0,160)+'. Campaign message and offer: '+String(campaign.body||'').slice(0,700)+'. Keep the message aligned with this existing campaign.'}});
+  var result=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id,campaign_subject:campaign.subject,campaign_body:campaign.body}});
   if(result.error)throw new Error(await pfFunctionError(result.error));if(result.data?.error)throw new Error(result.data.error);if(!result.data?.subject||!result.data?.body)throw new Error('Personalization returned an empty message.');
   prepared.push({campaign_id:id,prospect_id:p.id,user_id:pfSession.user.id,status:'queued',personalized_subject:result.data.subject,personalized_body:result.data.body,site_insight:result.data.site_insight||null,site_checked_at:result.data.checked_at||new Date().toISOString()});
  }catch(error){pfLogDiagnostic(error,'add_campaign_prospect_personalization');failed.push(p.co||p.em);}}
@@ -825,7 +825,7 @@ async function pfPrepareAndSendCampaign(){
  for(var i=0;i<unique.length;i++){
   var p=unique[i];
   try{
-   var r=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id,campaign_context:'Offer: '+offer+'. Campaign brief: '+body.slice(0,350)+'. Subject direction: '+subject+'.'+bookingContext}});
+   var r=await pfDb.functions.invoke('personalize-outreach',{body:{prospect_id:p.id,campaign_subject:subject,campaign_body:body||offer}});
    if(r.error)throw new Error(await pfFunctionError(r.error));
    if(r.data?.error)throw new Error(r.data.error);
    if(!r.data?.subject||!r.data?.body)throw new Error('The generator returned an empty message.');
