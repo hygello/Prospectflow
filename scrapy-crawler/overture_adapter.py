@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
+import signal
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -141,6 +143,7 @@ async def search_overture_places(bounds: list[float], niche: str, location: str,
         try:
             process = await asyncio.create_subprocess_exec(
                 *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                start_new_session=True,
             )
         except FileNotFoundError as exc:
             raise RuntimeError("Overture Maps client is not installed") from exc
@@ -148,8 +151,14 @@ async def search_overture_places(bounds: list[float], niche: str, location: str,
             async with asyncio.timeout(48):
                 stdout, stderr = await process.communicate()
         except TimeoutError:
-            process.kill()
-            await process.communicate()
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            try:
+                await asyncio.wait_for(process.communicate(), timeout=5)
+            except TimeoutError:
+                pass
             raise
         if process.returncode != 0:
             details = (stderr or stdout or b"").decode("utf-8", "replace")[-1200:]
