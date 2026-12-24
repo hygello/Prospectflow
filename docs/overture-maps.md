@@ -25,7 +25,7 @@ For a local, bounded extract, the existing Python package can run:
 ```bash
 cd scrapy-crawler
 python -m pip install -r requirements.txt
-overturemaps download --bbox=-7.2,4.6,-6.8,5.0 -f geojsonseq --type=place -o port-harcourt-places.geojsonseq
+overturemaps download --bbox=6.9,4.7,7.2,4.95 -f geojsonseq --type=place -o port-harcourt-places.geojsonseq
 ```
 
 Replace the example bounding box with the intended area. Keep extracts bounded; Overture warns that downloading the full dataset can produce very large files. Official guide: https://docs.overturemaps.org/guides/places/
