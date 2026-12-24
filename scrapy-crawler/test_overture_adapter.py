@@ -21,7 +21,7 @@ class OvertureAdapterTests(unittest.TestCase):
         self.assertIsNone(_feature_to_result(feature,"schools","Owerri"))
 
     def test_splits_country_bounds_into_small_global_tiles(self):
-        tiles = _tile_bounds([-8.0, 4.0, 12.0, 14.0])
+        tiles = _tile_bounds([2.7, 4.2, 14.7, 13.9])
         self.assertGreater(len(tiles), 1)
         self.assertLessEqual(len(tiles), 256)
         for west, south, east, north in tiles:
