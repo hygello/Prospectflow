@@ -120,7 +120,17 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const diagnostics = { ...(targetSearch.diagnostics || {}), python_runner: safeResults };
+    const compactRunner = lateSaved > 0
+      ? {
+          ok: safeResults.ok,
+          received_at: safeResults.received_at,
+          counts: safeResults.counts,
+          overture_diagnostics: safeResults.overture_diagnostics,
+          late_saved: lateSaved,
+          late_results_compacted: true,
+        }
+      : safeResults;
+    const diagnostics = { ...(targetSearch.diagnostics || {}), python_runner: compactRunner };
     delete diagnostics.runner_callback_hash;
     const { error: updateError } = await db.from("lead_searches").update({ diagnostics }).eq("id", searchId);
     if (updateError) return json({ error: "Could not save discovery results" }, 500);
