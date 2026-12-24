@@ -1,6 +1,8 @@
-# Pliko Flow Solutions
+# PlikoFlow
 
-Responsive static web app hosted on Render. The frontend is plain HTML/CSS/JavaScript with Supabase JS. Backend operations run in Supabase Edge Functions. Public search also uses a separate Node.js relay on Render.
+Responsive static web app hosted on Cloudflare Pages at https://plikoflow.pages.dev. The frontend is plain HTML/CSS/JavaScript with Supabase JS. Supabase remains the only application backend and system of record; database, authentication, billing, mailbox operations and Lead Finder data remain in the existing Supabase project. Cloudflare Pages Functions provide lightweight website crawling without moving the application backend away from Supabase.
+
+The original Python Scrapy crawler and Overture/KeeLead adapters are preserved in `scrapy-crawler/`. See [Cloudflare crawler deployment](docs/cloudflare-crawler.md) for the current Cloudflare integration and its limitations.
 
 ## Accounts and third-party services
 
@@ -9,7 +11,7 @@ Store credentials and recovery codes in a password manager. Share access only us
 | Account/service | Purpose | Keep access to |
 |---|---|---|
 | GitHub | Source and deployment source | Account with access to `hygello/Prospectflow` |
-| Render | Static website and Node.js search relay hosting | Workspace owning `prospectflow-solutions` and `prospectflow-google-search` |
+| Cloudflare | Static website hosting and lightweight crawler runtime | Account owning `plikoflow.pages.dev` |
 | Supabase | Database, Auth, Edge Functions, encrypted mailbox credentials | **Essentials.ai** organization (connected account label: “Essential solutions”); **Pliko Flow Solutions** project |
 | Flutterwave | Subscription checkout, transaction verification and webhook | Merchant account |
 | Google Cloud | Gmail OAuth client | Project owner account |
@@ -22,7 +24,7 @@ Store credentials and recovery codes in a password manager. Share access only us
 
 ### Domain and sign-in
 
-- No separate custom domain or registrar is configured. The app uses Render's `onrender.com` hostname; Render manages DNS/TLS.
+- The production frontend is served from `https://plikoflow.pages.dev` by Cloudflare Pages. Cloudflare manages the Pages hostname and TLS.
 - Pliko Flow account sign-in is email/password through Supabase Auth.
 - No Google/Facebook/Apple social sign-in is configured. Google and Microsoft OAuth are for connecting mailboxes, not signing in to Pliko Flow.
 - Google Fonts is used for typography. Public web search uses Google's public HTML results and other public-source providers.
