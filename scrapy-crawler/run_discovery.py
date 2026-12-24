@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from overture_adapter import search_overture_places
+from overture_adapter import search_overture_places, get_last_scan_diagnostics
 
 ROOT = Path(__file__).resolve().parent
 OUT = Path(os.environ.get("PLIKO_OUTPUT", "discovery-results.json"))
@@ -51,7 +51,7 @@ async def main():
     location = os.environ.get("PLIKO_LOCATION", "").strip()[:180]
     usernames = [x.strip().lstrip("@") for x in os.environ.get("PLIKO_USERNAMES", "").split(",") if x.strip()][:3]
 
-    result = {"ok": True, "provider": "github-actions-python-runner", "scrapy": [], "overture": [], "social_profiles": [], "errors": []}
+    result = {"ok": True, "provider": "github-actions-python-runner", "scrapy": [], "overture": [], "overture_diagnostics": {}, "social_profiles": [], "errors": []}
 
     try:
         result["scrapy"] = run_scrapy(urls)
@@ -60,7 +60,8 @@ async def main():
 
     if niche and location and isinstance(bounds, list) and len(bounds) == 4:
         try:
-            result["overture"] = await search_overture_places(bounds, niche, location, 60)
+            result["overture"] = await search_overture_places(bounds, niche, location, 500)
+            result["overture_diagnostics"] = get_last_scan_diagnostics()
         except Exception as exc:
             result["errors"].append({"stage": "overture", "message": str(exc)[:1000]})
 
@@ -137,6 +138,7 @@ async def main():
         "ok": not result["errors"],
         "scrapy_count": len(result["scrapy"]),
         "overture_count": len(result["overture"]),
+        "overture_diagnostics": result["overture_diagnostics"],
         "maigret_runs": len(result["social_profiles"]),
         "maigret_exit_codes": [item.get("exit_code") for item in result["social_profiles"]],
         "errors": result["errors"],
