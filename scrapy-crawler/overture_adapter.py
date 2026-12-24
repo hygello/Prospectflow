@@ -125,79 +125,154 @@ def _feature_to_result(feature: dict[str, Any], niche: str, location: str) -> di
     }
 
 
-async def search_overture_places(bounds: list[float], niche: str, location: str, count: int = 40) -> list[dict[str, Any]]:
-    if len(bounds) != 4:
-        raise ValueError("Expected west, south, east, north bounds")
+def _tile_bounds(bounds: list[float], max_span: float = 0.75) -> list[list[float]]:
     west, south, east, north = [float(value) for value in bounds]
     if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
         raise ValueError("Invalid geographic bounds")
-    if east - west > 0.8 or north - south > 0.8:
-        raise ValueError("Search area is too large")
-    count = max(1, min(int(count), 100))
-    with tempfile.TemporaryDirectory(prefix="pliko-overture-") as directory:
-        output = Path(directory) / "places.geojsonseq"
-        command = [
-            "overturemaps", "download", f"--bbox={west},{south},{east},{north}",
-            "-f", "geojsonseq", "--type=place", "-o", str(output),
-        ]
-        last_error = None
-        for attempt in range(3):
-            if output.exists():
-                output.unlink()
-            try:
-                process = await asyncio.create_subprocess_exec(
-                    *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-                    start_new_session=True,
-                )
-            except FileNotFoundError as exc:
-                raise RuntimeError("Overture Maps client is not installed") from exc
-            try:
-                async with asyncio.timeout(75):
-                    stdout, stderr = await process.communicate()
-            except TimeoutError:
+    columns = max(1, int((east - west + max_span - 1e-9) // max_span) + 1)
+    rows = max(1, int((north - south + max_span - 1e-9) // max_span) + 1)
+    # Correct exact multiples without producing a zero-width final tile.
+    columns = max(1, int(__import__("math").ceil((east - west) / max_span)))
+    rows = max(1, int(__import__("math").ceil((north - south) / max_span)))
+    if columns * rows > 256:
+        raise ValueError(
+            f"Search covers {columns * rows} geographic tiles; maximum is 256 per job. "
+            "Search a country, state, or smaller region instead of the entire planet."
+        )
+    tiles: list[list[float]] = []
+    for row in range(rows):
+        tile_south = south + row * max_span
+        tile_north = min(north, tile_south + max_span)
+        for column in range(columns):
+            tile_west = west + column * max_span
+            tile_east = min(east, tile_west + max_span)
+            if tile_west < tile_east and tile_south < tile_north:
+                tiles.append([tile_west, tile_south, tile_east, tile_north])
+    return tiles
+
+
+LAST_SCAN_DIAGNOSTICS: dict[str, Any] = {}
+
+
+async def _download_overture_tile(
+    tile: list[float], niche: str, location: str, count: int, semaphore: asyncio.Semaphore
+) -> list[dict[str, Any]]:
+    west, south, east, north = tile
+    async with semaphore:
+        with tempfile.TemporaryDirectory(prefix="pliko-overture-") as directory:
+            output = Path(directory) / "places.geojsonseq"
+            command = [
+                "overturemaps", "download",
+                f"--bbox={west},{south},{east},{north}",
+                "-f", "geojsonseq", "--type=place", "-o", str(output),
+            ]
+            last_error = None
+            for attempt in range(3):
+                if output.exists():
+                    output.unlink()
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                    process = await asyncio.create_subprocess_exec(
+                        *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                        start_new_session=True,
+                    )
+                except FileNotFoundError as exc:
+                    raise RuntimeError("Overture Maps client is not installed") from exc
                 try:
-                    await asyncio.wait_for(process.communicate(), timeout=5)
+                    async with asyncio.timeout(90):
+                        stdout, stderr = await process.communicate()
                 except TimeoutError:
-                    pass
-                last_error = RuntimeError("Overture download timed out")
-            else:
-                if process.returncode == 0:
-                    last_error = None
-                    break
-                details = (stderr or stdout or b"").decode("utf-8", "replace")[-1200:]
-                last_error = RuntimeError("Overture download failed: " + details)
-            if attempt < 2:
-                await asyncio.sleep(2 ** (attempt + 1))
-        if last_error is not None:
-            raise last_error
-        if not output.exists():
-            return []
-        results: list[dict[str, Any]] = []
-        seen: set[str] = set()
-        with output.open("r", encoding="utf-8") as stream:
-            for index, line in enumerate(stream):
-                if index >= 30000:
-                    break
-                line = line.lstrip("\x1e").strip()
-                if not line:
-                    continue
-                try:
-                    feature = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if not isinstance(feature, dict):
-                    continue
-                result = _feature_to_result(feature, niche, location)
-                if not result:
-                    continue
-                key = str(result.get("overture_id") or result["title"]).casefold()
-                if key in seen:
-                    continue
-                seen.add(key)
-                results.append(result)
-        results.sort(key=lambda item: item.get("confidence") if item.get("confidence") is not None else 0.35, reverse=True)
-        return results[:count]
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        await asyncio.wait_for(process.communicate(), timeout=5)
+                    except TimeoutError:
+                        pass
+                    last_error = RuntimeError("Overture tile download timed out")
+                else:
+                    if process.returncode == 0:
+                        last_error = None
+                        break
+                    details = (stderr or stdout or b"").decode("utf-8", "replace")[-1200:]
+                    last_error = RuntimeError("Overture tile download failed: " + details)
+                if attempt < 2:
+                    await asyncio.sleep(2 ** (attempt + 1))
+            if last_error is not None:
+                raise last_error
+            if not output.exists():
+                return []
+            results: list[dict[str, Any]] = []
+            seen: set[str] = set()
+            with output.open("r", encoding="utf-8") as stream:
+                for index, line in enumerate(stream):
+                    if index >= 50000:
+                        break
+                    line = line.lstrip("\x1e").strip()
+                    if not line:
+                        continue
+                    try:
+                        feature = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(feature, dict):
+                        continue
+                    result = _feature_to_result(feature, niche, location)
+                    if not result:
+                        continue
+                    key = str(result.get("overture_id") or result["title"]).casefold()
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    results.append(result)
+                    if len(results) >= count:
+                        break
+            return results
+
+
+async def search_overture_places(bounds: list[float], niche: str, location: str, count: int = 40) -> list[dict[str, Any]]:
+    global LAST_SCAN_DIAGNOSTICS
+    if len(bounds) != 4:
+        raise ValueError("Expected west, south, east, north bounds")
+    count = max(1, min(int(count), 500))
+    tiles = _tile_bounds(bounds)
+    per_tile_limit = max(3, min(500, int(__import__("math").ceil((count * 2) / len(tiles)))))
+    semaphore = asyncio.Semaphore(4)
+    tasks = [_download_overture_tile(tile, niche, location, per_tile_limit, semaphore) for tile in tiles]
+    tile_results = await asyncio.gather(*tasks, return_exceptions=True)
+    results: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    failed_tiles = 0
+    for tile_result in tile_results:
+        if isinstance(tile_result, BaseException):
+            failed_tiles += 1
+            continue
+        for result in tile_result:
+            key = str(result.get("overture_id") or result["title"]).casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            results.append(result)
+    results.sort(
+        key=lambda item: item.get("confidence") if item.get("confidence") is not None else 0.35,
+        reverse=True,
+    )
+    LAST_SCAN_DIAGNOSTICS = {
+        "coverage": "tiled_global_overture_places",
+        "tiles_total": len(tiles),
+        "tiles_succeeded": len(tiles) - failed_tiles,
+        "tiles_failed": failed_tiles,
+        "tile_span_degrees": 0.75,
+        "per_tile_candidate_cap": per_tile_limit,
+        "unique_matches_before_final_cap": len(results),
+        "returned_matches": min(len(results), count),
+        "max_tiles_per_job": 256,
+        "max_results_per_job": count,
+    }
+    if failed_tiles == len(tiles):
+        raise RuntimeError("All Overture geographic tiles failed")
+    return results[:count]
+
+
+def get_last_scan_diagnostics() -> dict[str, Any]:
+    return dict(LAST_SCAN_DIAGNOSTICS)
