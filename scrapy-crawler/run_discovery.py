@@ -66,20 +66,31 @@ async def main():
     # Maigret is used only for explicit public usernames/handles, never guessed names.
     for username in usernames:
         try:
-            proc = await asyncio.create_subprocess_exec(
-                "maigret", username, "--json", "ndjson",
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            )
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
-            profile_run = {
-                "username": username,
-                "exit_code": proc.returncode,
-                "output": stdout.decode("utf-8", "replace")[-120000:],
-                "diagnostics": stderr.decode("utf-8", "replace")[-3000:],
-            }
-            result["social_profiles"].append(profile_run)
-            if proc.returncode != 0:
-                result["errors"].append({"stage": "maigret", "username": username, "message": profile_run["diagnostics"][-1000:] or "Maigret returned a non-zero exit code"})
+            with tempfile.TemporaryDirectory(prefix="pliko-maigret-") as tmp:
+                proc = await asyncio.create_subprocess_exec(
+                    "maigret", username, "--json", "ndjson", "-fo", tmp,
+                    "--no-color", "--no-progressbar", "--no-recursion",
+                    "--timeout", "8", "--top-sites", "50",
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                )
+                stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
+                report_path = Path(tmp) / f"report_{username}_ndjson.json"
+                report_data = None
+                if report_path.exists():
+                    try:
+                        report_data = json.loads(report_path.read_text(encoding="utf-8"))
+                    except json.JSONDecodeError:
+                        report_data = report_path.read_text(encoding="utf-8", errors="replace")[-120000:]
+                profile_run = {
+                    "username": username,
+                    "exit_code": proc.returncode,
+                    "report": report_data,
+                    "output": stdout.decode("utf-8", "replace")[-12000:],
+                    "diagnostics": stderr.decode("utf-8", "replace")[-3000:],
+                }
+                result["social_profiles"].append(profile_run)
+                if proc.returncode != 0 or report_data is None:
+                    result["errors"].append({"stage": "maigret", "username": username, "message": profile_run["diagnostics"][-1000:] or "Maigret failed or did not create its NDJSON report"})
         except Exception as exc:
             result["errors"].append({"stage": "maigret", "username": username, "message": str(exc)[:1000]})
 
