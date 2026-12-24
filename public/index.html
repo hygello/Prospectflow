@@ -1055,7 +1055,7 @@ async function pfPollLateOvertureResults(searchId){
       if(state.error)continue;
       var row=state.data||{},runner=row.diagnostics&&row.diagnostics.python_runner;
       if(runner&&runner.received_at){
-        var saved=await pfDb.from('discovered_leads').select('id,business_name,email,website,industry,location,description,source,contact_name,confidence,imported_to_prospects,raw_result,buying_signals,buying_signal_score').eq('search_id',searchId).eq('source','overture_maps').order('created_at',{ascending:true});
+        var saved=await pfDb.from('discovered_leads').select('id,business_name,email,website,industry,location,description,source,contact_name,confidence,imported_to_prospects,raw_result,buying_signals,buying_signal_score').eq('search_id',searchId).in('source',['overture_maps','social_media']).order('created_at',{ascending:true});
         if(saved.error)throw saved.error;
         var existing=new Set(L.map(function(item){return String(item.id);}));
         var added=0;
@@ -1067,7 +1067,7 @@ async function pfPollLateOvertureResults(searchId){
         });
         S.finderDiagnostics=row.diagnostics||S.finderDiagnostics;
         S.found=1;draw(1);
-        toast(added?added+' additional global map leads loaded.':'Global map search completed; no additional new leads.');
+        toast(added?added+' additional map/social leads loaded.':'Background map/social discovery completed; no additional new leads.');
         return;
       }
       if(row.status==='failed')return;
