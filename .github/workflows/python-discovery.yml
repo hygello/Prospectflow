@@ -17,7 +17,7 @@ on:
         required: false
         type: string
       bounds_json:
-        description: "JSON array [west,south,east,north]"
+        description: "JSON array [west,south,east,north]; tiled automatically up to 256 geographic tiles"
         required: false
         type: string
         default: "[]"
@@ -57,7 +57,7 @@ concurrency:
 jobs:
   discovery:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - name: Check out PlikoFlow
         uses: actions/checkout@v4
