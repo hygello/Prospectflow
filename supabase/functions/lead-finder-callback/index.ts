@@ -34,12 +34,11 @@ Deno.serve(async (req: Request) => {
     if (readError || !search) return json({ error: "Search not found" }, 404);
     const expected = String(search.diagnostics?.runner_callback_hash || "");
     const supplied = await sha256(callbackToken);
-    if (!expected || expected.length !== supplied.length || !crypto.subtle.timingSafeEqual) {
-      // Deno WebCrypto does not expose timingSafeEqual; compare fixed-length hashes without returning either value.
-      if (!expected || expected !== supplied) return json({ error: "Invalid or expired callback token" }, 401);
-    } else if (expected !== supplied) {
-      return json({ error: "Invalid or expired callback token" }, 401);
+    let mismatch = expected.length ^ supplied.length;
+    for (let i = 0; i < Math.max(expected.length, supplied.length); i++) {
+      mismatch |= (expected.charCodeAt(i) || 0) ^ (supplied.charCodeAt(i) || 0);
     }
+    if (!expected || mismatch !== 0) return json({ error: "Invalid or expired callback token" }, 401);
 
     const safeResults = {
       ok: result.ok === true,
