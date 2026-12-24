@@ -293,24 +293,41 @@ async function pfV87KeeLeadGithub(query:string,location:string,authHeader:string
   return {results,status:results.length?"working":"empty"};
  }catch(error){console.warn("GitHub organization discovery unavailable",String((error as any)?.message||error));return {results:[],status:"unavailable"};}
 }
-async function pfV87Overture(niche:string,location:string,bounds:any,authHeader:string){
- if(!Array.isArray(bounds)||bounds.length!==4)return {results:[],status:"skipped"};
+async function pfV87Overture(niche:string,location:string,bounds:any,searchId:string,callbackToken:string,db:any,urls:string[],usernames:string[]){
+ if(!Array.isArray(bounds)||bounds.length!==4)return {results:[],status:"skipped",runner_status:"invalid_bounds"};
+ const githubToken=Deno.env.get("GITHUB_ACTIONS_TOKEN")?.trim();
+ if(!githubToken)return {results:[],status:"missing_github_actions_token",runner_status:"missing_github_actions_token"};
  try{
-  const response=await fetch("https://pliko-scrapy-crawler.onrender.com/places/overture",{
-   method:"POST",headers:{"Authorization":authHeader,"Content-Type":"application/json"},
-   body:JSON.stringify({niche,location,bounds,count:60}),signal:AbortSignal.timeout(55000)
+  const callbackUrl=(Deno.env.get("SUPABASE_URL")||"").replace(/\/+$/,"")+"/functions/v1/lead-finder-callback";
+  const dispatch=await fetch("https://api.github.com/repos/hygello/Prospectflow/actions/workflows/python-discovery.yml/dispatches",{
+   method:"POST",
+   headers:{"Authorization":"Bearer "+githubToken,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},
+   body:JSON.stringify({ref:"main",inputs:{niche,location,bounds_json:JSON.stringify(bounds),urls_json:JSON.stringify(urls.slice(0,6)),usernames:usernames.slice(0,3).join(","),search_id:searchId,callback_url:callbackUrl,callback_token:callbackToken}}),
+   signal:AbortSignal.timeout(12000)
   });
-  if(!response.ok)return {results:[],status:"http_"+response.status};
-  const data=await response.json();
-  const results=(Array.isArray(data.results)?data.results:[]).filter((item:any)=>item&&typeof item.title==="string"&&item.title.trim()&&typeof item.link==="string"&&/^https?:\/\//i.test(item.link)).map((item:any)=>({
+  if(dispatch.status!==204){
+   const details=(await dispatch.text()).slice(0,700);
+   console.warn("GitHub Actions dispatch failed",dispatch.status,details);
+   return {results:[],status:"dispatch_http_"+dispatch.status,runner_status:"dispatch_failed"};
+  }
+  let runner:any=null;
+  for(let attempt=0;attempt<45;attempt++){
+   await wait(2000);
+   const {data:row,error}=await db.from("lead_searches").select("diagnostics").eq("id",searchId).maybeSingle();
+   if(error)throw error;
+   runner=row?.diagnostics?.python_runner||null;
+   if(runner?.received_at)break;
+  }
+  if(!runner?.received_at)return {results:[],status:"runner_timeout",runner_status:"dispatched_no_callback"};
+  const results=(Array.isArray(runner.overture)?runner.overture:[]).filter((item:any)=>item&&typeof item.title==="string"&&item.title.trim()&&typeof item.link==="string"&&/^https?:\/\//i.test(item.link)).map((item:any)=>({
    title:item.title.trim().slice(0,180),link:item.website&&/^https?:\/\//i.test(item.website)?item.website:item.link,
    source_url:item.source_url||"https://explore.overturemaps.org/",website:item.website&&/^https?:\/\//i.test(item.website)?item.website:null,
    email:typeof item.email==="string"?cleanEmail(item.email):null,phone:typeof item.phone==="string"?item.phone:null,
    location:typeof item.location==="string"?item.location:location,snippet:[item.snippet,niche].filter(Boolean).join(" | ").slice(0,900),
-   source:"overture_maps",search_provider:"Overture Maps",search_source:"overture_places",overture_id:item.overture_id||null
+   source:"overture_maps",search_provider:"Overture Maps",search_source:"overture_places",overture_id:item.overture_id||null,confidence:item.confidence
   }));
-  return {results,status:results.length?"working":"empty"};
- }catch(error){console.warn("Overture Maps discovery unavailable",String((error as any)?.message||error));return {results:[],status:"unavailable"};}
+  return {results,status:results.length?"working":"empty",runner_status:runner.ok?"completed":"completed_with_errors",python_runner:runner};
+ }catch(error){console.warn("Python discovery runner unavailable",String((error as any)?.message||error));return {results:[],status:"unavailable",runner_status:"unavailable"};}
 }
 async function pfV87Wikidata(niche:string,location:string){
  const cityName=String(location||"").split(",")[0].trim();
@@ -604,8 +621,12 @@ Deno.serve(async (req: Request) => {
     }
     reservedCreditTransactionId=monthlyUsage.credit_used?String(monthlyUsage.credit_transaction_id||"")||null:null;
     const monthlySearchUsage={limit:hasActiveSubscription?monthlySearchLimit:(trialSearchClaimed?1:0),used:Number(monthlyUsage.used??0),remaining:hasActiveSubscription?Math.max(0,monthlySearchLimit-Number(monthlyUsage.used??0)):0,month_start:monthlyUsage.month_start,credit_balance:Number(monthlyUsage.credit_balance||0),credit_used:!!monthlyUsage.credit_used,trial_search:trialSearchClaimed};
+    const runnerCallbackToken=crypto.randomUUID();
+    const runnerHashBytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(runnerCallbackToken));
+    const runnerCallbackHash=[...new Uint8Array(runnerHashBytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
     const {data:search,error:searchInsertError} = await db.from("lead_searches").insert({
-      user_id:user.id,niche,location:location||null,target_type:targetType,keywords,sources,status:"running"
+      user_id:user.id,niche,location:location||null,target_type:targetType,keywords,sources,status:"running",
+      diagnostics:{phase:"Started",runner_callback_hash:runnerCallbackHash}
     }).select("id").single();
     if (searchInsertError) throw searchInsertError;
     activeSearchId=search.id;
@@ -648,7 +669,7 @@ Deno.serve(async (req: Request) => {
       if(!dailyRows?.[0]?.allowed){await db.rpc("pf_release_search_cache",{p_cache_key:cacheKey,p_owner_token:ownerToken});await db.from("lead_searches").update({status:"failed",error_message:"Daily fresh-search limit reached.",diagnostics:{phase:"Daily limit reached",daily_limit:100,daily_used:dailyRows?.[0]?.used||100}}).eq("id",search.id);return json({error:"You have reached today's 100 fresh-search limit. Cached searches remain available."},429);}
       const osmPromise=location?pfV87Osm(location,niche):Promise.resolve({results:[],error:"No location supplied"});
       plan=await pfV87Plan(niche,location,targetType,keywords,sources,deepSearch);
-      await db.from("lead_searches").update({diagnostics:{phase:"Searching selected public sources",plan,cache_hit:false}}).eq("id",search.id);
+      await db.from("lead_searches").update({diagnostics:{phase:"Searching selected public sources",plan,cache_hit:false,runner_callback_hash:runnerCallbackHash}}).eq("id",search.id);
       const queryList=(plan.queries||[]).slice(0,deepSearch?6:4);
       const searchQueryList=queryList.slice(0,deepSearch?4:3);
       const batches:any[]=[];
@@ -673,14 +694,23 @@ Deno.serve(async (req: Request) => {
         batches.push({...item,results:[...merged.values()],provider:"Tavily + Exa",status:merged.size?"working":"empty"});
       }
       osm=await osmPromise;
-      const [keeleadResult,overtureResult,wikidataResult]=await Promise.all([keeleadPromise,["businesses","both"].includes(targetType)?pfV87Overture(niche,location,osm?.bounds,authHeader):Promise.resolve({results:[],status:"skipped"}),["businesses","both"].includes(targetType)?pfV87Wikidata(niche,location):Promise.resolve({results:[],status:"skipped"})]);
+      const runnerUrls=[...new Set(batches.flatMap((batch:any)=>(batch.results||[]).map((item:any)=>item.link).filter((url:any)=>typeof url==="string"&&/^https?:\/\//i.test(url))))].slice(0,6);
+      const runnerUsernames=[...new Set(batches.flatMap((batch:any)=>(batch.results||[]).map((item:any)=>{
+        const u=safePublicUrl(String(item.link||""));if(!u)return null;
+        const host=u.hostname.toLowerCase().replace(/^www\./,"");
+        if(!/(^|\.)(instagram\.com|facebook\.com|tiktok\.com|linkedin\.com|pinterest\.com|reddit\.com|youtube\.com|x\.com|twitter\.com)$/.test(host))return null;
+        const part=u.pathname.split("/").filter(Boolean)[0]||"";
+        if(!part||/^(p|reel|reels|stories|watch|share|hashtag|explore|company|in|channel|c)$/i.test(part))return null;
+        return part.replace(/^@/,"").slice(0,80);
+      }).filter(Boolean)))].slice(0,3);
+      const [keeleadResult,overtureResult,wikidataResult]=await Promise.all([keeleadPromise,["businesses","both"].includes(targetType)?pfV87Overture(niche,location,osm?.bounds,search.id,runnerCallbackToken,db,runnerUrls,runnerUsernames):Promise.resolve({results:[],status:"skipped"}),["businesses","both"].includes(targetType)?pfV87Wikidata(niche,location):Promise.resolve({results:[],status:"skipped"})]);
       overture=overtureResult;wikidata=wikidataResult;
       providerStatus.keelead_github=keeleadResult.status;providerStatus.overture_maps=overture.status;providerStatus.wikidata=wikidata.status;
       if(keeleadResult.results?.length)rawCandidates.push(...keeleadResult.results.map((item:any)=>({...item,query:keeleadQuery})));
       if(overture.results?.length)rawCandidates.push(...overture.results);
       if(wikidata.results?.length)rawCandidates.push(...wikidata.results);
       for(const x of (osm.results||[]).slice(0,30))rawCandidates.push({title:x.title,link:x.website||x.link,source_url:x.link,email:x.email,snippet:x.snippet,source:"openstreetmap",phone:x.phone,website:x.website,location:x.location,osm_id:x.osm_id});
-      await db.from("lead_searches").update({diagnostics:{phase:"Qualifying candidates",plan,providers:providerStatus,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length,queries_made:searchQueryList.length,source_counts:batches.map(b=>({source:b.source,count:(b.results||[]).length,status:b.status}))}}).eq("id",search.id);
+      await db.from("lead_searches").update({diagnostics:{phase:"Qualifying candidates",plan,providers:providerStatus,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length,queries_made:searchQueryList.length,source_counts:batches.map(b=>({source:b.source,count:(b.results||[]).length,status:b.status})),runner_callback_hash:runnerCallbackHash}}).eq("id",search.id);
       for(const batch of batches)for(const result of batch.results||[]){if(!result.link||pfV87Adult(result.link+" "+result.title+" "+result.snippet))continue;rawCandidates.push({title:result.title||result.link,link:result.link,snippet:result.snippet||"",source:sourceFor(result.link),query:batch.q,search_source:batch.source,search_provider:batch.provider})}
       const directoryTargets=batches.flatMap(batch=>(batch.results||[]).filter(result=>{const u=safePublicUrl(result.link);return !!u&&directoryResult(result,u)}).map(result=>({batch,result}))).slice(0,3);
       const directoryRuns=await Promise.all(directoryTargets.map(async ({batch,result})=>{directoryPagesSkipped++;try{return {batch,result,businesses:await extractDirectoryBusinesses(result)}}catch(e){console.warn("Directory expansion skipped",String(e));return {batch,result,businesses:[]}}}));
@@ -699,6 +729,15 @@ Deno.serve(async (req: Request) => {
     const inspectionWorkers=Array.from({length:6},async()=>{while(inspectQueue.length){const task=inspectQueue.shift();if(!task)break;try{inspectionPages.set(task.index,await inspectWebsite({link:task.result.link,title:task.result.title,snippet:task.result.snippet}));pagesRead++}catch{inspectionPages.set(task.index,{emails:[],website:null,title:task.result.title,description:task.result.snippet})}}});
     await Promise.all(inspectionWorkers);
     const scrapyPages=new Map<string,any>();let scrapyStatus="not_run",scrapyPagesRead=0;
+    const pythonRunner=overture.python_runner||null;
+    for(const item of (Array.isArray(pythonRunner?.scrapy)?pythonRunner.scrapy:[])){
+      const key=websiteKey(item.seed_url||item.page_url);if(!key)continue;
+      const previous=scrapyPages.get(key)||{emails:[],phones:[],social_profiles:[]};
+      previous.business_name=previous.business_name||item.business_name;previous.title=previous.title||item.title;previous.description=previous.description||item.description;
+      previous.emails=[...new Set([...(previous.emails||[]),...(item.emails||[])])];previous.phones=[...new Set([...(previous.phones||[]),...(item.phones||[])])];previous.social_profiles=[...new Set([...(previous.social_profiles||[]),...(item.social_profiles||[])])];
+      scrapyPages.set(key,previous);scrapyPagesRead++;
+    }
+    if(scrapyPagesRead)scrapyStatus="completed_python_runner";
     if(inspectionTargets.length){
       const crawlPayload={urls:inspectionTargets.slice(0,6).map(({result})=>result.link)};
       try{
