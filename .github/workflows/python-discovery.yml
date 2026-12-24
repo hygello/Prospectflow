@@ -25,6 +25,18 @@ on:
         description: "Comma-separated, explicitly supplied public social usernames (max 3)"
         required: false
         type: string
+      search_id:
+        description: "PlikoFlow lead search UUID for secure callback"
+        required: false
+        type: string
+      callback_url:
+        description: "PlikoFlow callback endpoint"
+        required: false
+        type: string
+      callback_token:
+        description: "One-time callback token"
+        required: false
+        type: string
 
   push:
     branches: [main]
@@ -77,6 +89,25 @@ jobs:
           PLIKO_USERNAMES: ${{ inputs.usernames || (github.event_name == 'push' && 'github' || '') }}
           PLIKO_OUTPUT: ../discovery-results.json
         run: python run_discovery.py
+
+      - name: Return results to PlikoFlow
+        if: ${{ inputs.callback_url != '' && inputs.callback_token != '' && inputs.search_id != '' && hashFiles('discovery-results.json') != '' }}
+        working-directory: scrapy-crawler
+        env:
+          PLIKO_CALLBACK_URL: ${{ inputs.callback_url }}
+          PLIKO_CALLBACK_TOKEN: ${{ inputs.callback_token }}
+          PLIKO_SEARCH_ID: ${{ inputs.search_id }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+          result = json.loads(Path("../discovery-results.json").read_text(encoding="utf-8"))
+          payload = json.dumps({"search_id": os.environ["PLIKO_SEARCH_ID"], "callback_token": os.environ["PLIKO_CALLBACK_TOKEN"], "results": result}).encode()
+          request = urllib.request.Request(os.environ["PLIKO_CALLBACK_URL"], data=payload, headers={"Content-Type":"application/json"}, method="POST")
+          with urllib.request.urlopen(request, timeout=20) as response:
+              print("PlikoFlow callback HTTP", response.status)
+              print(response.read(500).decode("utf-8", "replace"))
+          PY
 
       - name: Upload discovery results
         if: always()
