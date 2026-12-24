@@ -80,7 +80,8 @@ Deno.serve(async (req: Request) => {
     // Persist late Overture rows after the main search has completed. This keeps
     // them visible in search history without duplicating the main qualification path.
     let lateSaved = 0;
-    if (targetSearch.status !== "running" && safeResults.overture.length) {
+    const isLateCallback = targetSearch.status !== "running";
+    if (isLateCallback && safeResults.overture.length) {
       const { data: existingRows, error: existingError } = await db.from("discovered_leads")
         .select("business_name,location,website,email")
         .eq("search_id", searchId).eq("source", "overture_maps");
@@ -120,7 +121,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const compactRunner = lateSaved > 0
+    const compactRunner = isLateCallback
       ? {
           ok: safeResults.ok,
           received_at: safeResults.received_at,
