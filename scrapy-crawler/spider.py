@@ -25,7 +25,7 @@ class BusinessSiteSpider(scrapy.Spider):
         "CLOSESPIDER_PAGECOUNT": 36,
         "LOG_LEVEL": "WARNING",
         "TELNETCONSOLE_ENABLED": False,
-        "USER_AGENT": "PlikoFlowResearchBot/1.0 (+https://prospectflow-solutions.onrender.com; public business contact discovery)",
+        "USER_AGENT": "PlikoFlowResearchBot/1.0 (+https://plikoflow.pages.dev; public business contact discovery)",
         "FEEDS": {},
     }
 
