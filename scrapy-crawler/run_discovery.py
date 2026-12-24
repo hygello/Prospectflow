@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+from overture_adapter import search_overture_places
+
+ROOT = Path(__file__).resolve().parent
+OUT = Path(os.environ.get("PLIKO_OUTPUT", "discovery-results.json"))
+
+
+def env_json(name: str, default):
+    try:
+        return json.loads(os.environ.get(name, ""))
+    except (TypeError, json.JSONDecodeError):
+        return default
+
+
+def run_scrapy(urls: list[str]) -> list[dict]:
+    urls = [u for u in urls if isinstance(u, str) and u.startswith(("https://", "http://"))][:12]
+    if not urls:
+        return []
+    with tempfile.TemporaryDirectory(prefix="pliko-scrapy-") as tmp:
+        output = Path(tmp) / "scrapy-results.json"
+        feed = Path(tmp) / "feed.json"
+        command = [
+            "scrapy", "runspider", str(ROOT / "spider.py"),
+            "-a", "urls_json=" + json.dumps(urls),
+            "-s", "PLIKO_OUTPUT_FILE=" + str(output),
+            "-s", "LOG_LEVEL=WARNING",
+            "-O", str(feed),
+        ]
+        completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=150)
+        if completed.returncode:
+            raise RuntimeError("Scrapy failed: " + (completed.stderr or completed.stdout)[-2500:])
+        if not output.exists():
+            return []
+        data = json.loads(output.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+
+
+async def main():
+    urls = env_json("PLIKO_URLS_JSON", [])
+    bounds = env_json("PLIKO_BOUNDS_JSON", [])
+    niche = os.environ.get("PLIKO_NICHE", "").strip()[:120]
+    location = os.environ.get("PLIKO_LOCATION", "").strip()[:180]
+    usernames = [x.strip().lstrip("@") for x in os.environ.get("PLIKO_USERNAMES", "").split(",") if x.strip()][:3]
+
+    result = {"ok": True, "provider": "github-actions-python-runner", "scrapy": [], "overture": [], "social_profiles": [], "errors": []}
+
+    try:
+        result["scrapy"] = run_scrapy(urls)
+    except Exception as exc:
+        result["errors"].append({"stage": "scrapy", "message": str(exc)[:1000]})
+
+    if niche and location and isinstance(bounds, list) and len(bounds) == 4:
+        try:
+            result["overture"] = await search_overture_places(bounds, niche, location, 60)
+        except Exception as exc:
+            result["errors"].append({"stage": "overture", "message": str(exc)[:1000]})
+
+    # Maigret is used only for explicit public usernames/handles, never guessed names.
+    for username in usernames:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "maigret", username, "--json", "ndjson",
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
+            result["social_profiles"].append({
+                "username": username,
+                "exit_code": proc.returncode,
+                "output": stdout.decode("utf-8", "replace")[-120000:],
+                "diagnostics": stderr.decode("utf-8", "replace")[-3000:],
+            })
+        except Exception as exc:
+            result["errors"].append({"stage": "maigret", "username": username, "message": str(exc)[:1000]})
+
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"ok": result["ok"], "scrapy_count": len(result["scrapy"]), "overture_count": len(result["overture"]), "maigret_runs": len(result["social_profiles"]), "errors": result["errors"]}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
