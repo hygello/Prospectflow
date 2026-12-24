@@ -1,0 +1,75 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+});
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  try {
+    const raw = await req.text();
+    if (raw.length > 1_500_000) return json({ error: "Payload too large" }, 413);
+    const body = JSON.parse(raw);
+    const searchId = String(body.search_id || "");
+    const callbackToken = String(body.callback_token || "");
+    const result = body.results;
+    if (!/^[0-9a-f-]{36}$/i.test(searchId) || callbackToken.length < 32 || !result || typeof result !== "object") {
+      return json({ error: "Invalid callback payload" }, 400);
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceKey) return json({ error: "Server configuration unavailable" }, 500);
+    const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    const { data: search, error: readError } = await db.from("lead_searches")
+      .select("id,status,diagnostics").eq("id", searchId).maybeSingle();
+    if (readError || !search) return json({ error: "Search not found" }, 404);
+    const expected = String(search.diagnostics?.runner_callback_hash || "");
+    const supplied = await sha256(callbackToken);
+    if (!expected || expected.length !== supplied.length || !crypto.subtle.timingSafeEqual) {
+      // Deno WebCrypto does not expose timingSafeEqual; compare fixed-length hashes without returning either value.
+      if (!expected || expected !== supplied) return json({ error: "Invalid or expired callback token" }, 401);
+    } else if (expected !== supplied) {
+      return json({ error: "Invalid or expired callback token" }, 401);
+    }
+
+    const safeResults = {
+      ok: result.ok === true,
+      scrapy: Array.isArray(result.scrapy) ? result.scrapy.slice(0, 40) : [],
+      overture: Array.isArray(result.overture) ? result.overture.slice(0, 80) : [],
+      social_profiles: Array.isArray(result.social_profiles) ? result.social_profiles.slice(0, 3).map((item: any) => ({
+        username: String(item.username || "").slice(0, 80),
+        exit_code: Number(item.exit_code ?? 1),
+        checked_sites: Number(item.checked_sites || 0),
+        claimed_profiles: Array.isArray(item.claimed_profiles) ? item.claimed_profiles.slice(0, 80) : [],
+        social_profiles: Array.isArray(item.social_profiles) ? item.social_profiles.slice(0, 40) : [],
+      })) : [],
+      errors: Array.isArray(result.errors) ? result.errors.slice(0, 10).map((item: any) => ({
+        stage: String(item.stage || "unknown").slice(0, 40),
+        message: String(item.message || "").slice(0, 500),
+      })) : [],
+      counts: {
+        scrapy: Array.isArray(result.scrapy) ? result.scrapy.length : 0,
+        overture: Array.isArray(result.overture) ? result.overture.length : 0,
+        usernames: Array.isArray(result.social_profiles) ? result.social_profiles.length : 0,
+      },
+      received_at: new Date().toISOString(),
+    };
+    const diagnostics = { ...(search.diagnostics || {}), python_runner: safeResults };
+    delete diagnostics.runner_callback_hash;
+    const { error: updateError } = await db.from("lead_searches").update({ diagnostics }).eq("id", searchId);
+    if (updateError) return json({ error: "Could not save discovery results" }, 500);
+    return json({ ok: true, counts: safeResults.counts });
+  } catch (error) {
+    console.error("lead-finder-callback error", error);
+    return json({ error: "Invalid callback request" }, 400);
+  }
+});
