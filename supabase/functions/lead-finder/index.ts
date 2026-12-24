@@ -672,6 +672,7 @@ Deno.serve(async (req: Request) => {
     const cachedPlannerError=String(cached?.diagnostics?.plan?.error||"");
     if(cached&&(cached.source!=="combined_v118"||/No AI model key configured|model.*no longer available|AI planner failed/i.test(cachedPlannerError))){await db.from("lead_search_cache").delete().eq("cache_key",cacheKey);cached=null;plan={queries:[],provider:"cache_invalidated",fallback:false};providerStatus={tavily:"not_run",exa:"not_run",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run"};}
     const rawCandidates:any[]=cached&&Array.isArray(cached.results)?cached.results:[];let cacheHit=!!cached,directoriesExpanded=0,directoryPagesSkipped=0;
+    const manufacturerSearch=/computer hardware|computer manufacturer|laptop manufacturer|pc manufacturer|electronics manufacturing|semiconductor|motherboard|computer assembly|hardware manufacturer/i.test(niche);
     if(!cached){
       const ownerToken=crypto.randomUUID();
       const {data:claimed,error:claimError}=await db.rpc("pf_claim_search_cache",{p_cache_key:cacheKey,p_owner_token:ownerToken,p_lease_seconds:120});
@@ -689,7 +690,6 @@ Deno.serve(async (req: Request) => {
  const osmPromise=location&&!globalSearch?pfV87Osm(location,niche):Promise.resolve({results:[],error:globalSearch?"Worldwide search: geographic OSM lookup skipped":"No location supplied"});
       plan=await pfV87Plan(niche,location,targetType,keywords,sources,deepSearch);
       await db.from("lead_searches").update({diagnostics:{phase:"Searching selected public sources",plan,cache_hit:false,runner_callback_hash:runnerCallbackHash}}).eq("id",search.id);
-      const manufacturerSearch=/computer hardware|computer manufacturer|laptop manufacturer|pc manufacturer|electronics manufacturing|semiconductor|motherboard|computer assembly|hardware manufacturer/i.test(niche);
       const manufacturerQueries=manufacturerSearch?[
         {q:"computer hardware manufacturers official websites OEM ODM companies worldwide -article -blog -news",source:"manufacturer_official_sites"},
         {q:"laptop ODM OEM manufacturers company official website Quanta Compal Wistron Inventec Pegatron",source:"laptop_oem_odm"},
