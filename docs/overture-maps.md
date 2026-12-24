@@ -31,7 +31,7 @@ python -m pip install -r requirements.txt
 python -m unittest test_overture_adapter.py
 python - <<'PY'
 from overture_adapter import _tile_bounds
-print(len(_tile_bounds([-8.0, 4.0, 12.0, 14.0])))
+print(len(_tile_bounds([2.7, 4.2, 14.7, 13.9])))
 PY
 ```
 
