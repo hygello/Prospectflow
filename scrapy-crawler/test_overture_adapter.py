@@ -1,5 +1,5 @@
 import unittest
-from overture_adapter import _feature_to_result
+from overture_adapter import _feature_to_result, _tile_bounds
 
 
 class OvertureAdapterTests(unittest.TestCase):
@@ -19,6 +19,18 @@ class OvertureAdapterTests(unittest.TestCase):
         feature["properties"]["taxonomy"]["primary"]="school"
         feature["properties"]["confidence"]=0.1
         self.assertIsNone(_feature_to_result(feature,"schools","Owerri"))
+
+    def test_splits_country_bounds_into_small_global_tiles(self):
+        tiles = _tile_bounds([-8.0, 4.0, 12.0, 14.0])
+        self.assertGreater(len(tiles), 1)
+        self.assertLessEqual(len(tiles), 256)
+        for west, south, east, north in tiles:
+            self.assertLessEqual(east - west, 0.75)
+            self.assertLessEqual(north - south, 0.75)
+
+    def test_rejects_whole_world_single_job(self):
+        with self.assertRaises(ValueError):
+            _tile_bounds([-180.0, -90.0, 180.0, 90.0])
 
     def test_skips_permanently_closed_places(self):
         feature={"properties":{"names":{"primary":"Closed School"},"taxonomy":{"primary":"school"},"operating_status":"permanently_closed"}}
