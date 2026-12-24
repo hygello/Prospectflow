@@ -41,7 +41,11 @@ function safeUrl(value, base) {
   }
 }
 
-function safeDecode(value) {\n  try { return decodeURIComponent(value); } catch { return value; }\n}\n\nfunction decodeEntities(value) {
+function safeDecode(value) {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
+function decodeEntities(value) {
   return String(value || "")
     .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
