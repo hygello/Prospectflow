@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
       const lateRows = safeResults.overture.filter((item: any) => {
         const name = String(item?.title || "").trim();
         const link = String(item?.website || item?.link || "");
-        if (!name || !/^https?:\\/\\//i.test(link)) return false;
+        if (!name || !/^https?:\/\//i.test(link)) return false;
         const key = [name.toLowerCase(), String(item?.location || search.location || "").toLowerCase().trim()].join("|");
         if (existingKeys.has(key)) return false;
         existingKeys.add(key);
@@ -90,7 +90,7 @@ Deno.serve(async (req: Request) => {
         source_url: String(item.source_url || "https://explore.overturemaps.org/").slice(0, 500),
         business_name: String(item.title || "").slice(0, 180),
         email: typeof item.email === "string" ? item.email.slice(0, 254) : null,
-        website: typeof item.website === "string" && /^https?:\\/\\//i.test(item.website) ? item.website.slice(0, 1000) : null,
+        website: typeof item.website === "string" && /^https?:\/\//i.test(item.website) ? item.website.slice(0, 1000) : null,
         industry: String(search.niche || "").slice(0, 120),
         location: String(item.location || search.location || "").slice(0, 240),
         description: String(item.snippet || "").slice(0, 900),
