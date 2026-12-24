@@ -718,6 +718,14 @@ Deno.serve(async (req: Request) => {
       providerStatus.keelead_github=keeleadResult.status;providerStatus.overture_maps=overture.status;providerStatus.python_discovery_runner=overture.runner_status||"not_run";providerStatus.wikidata=wikidata.status;
       if(keeleadResult.results?.length)rawCandidates.push(...keeleadResult.results.map((item:any)=>({...item,query:keeleadQuery})));
       if(overture.results?.length)rawCandidates.push(...overture.results);
+      const socialDiscovery= overture.python_runner?.social_discovery;
+      const socialCandidates=Array.isArray(socialDiscovery?.results)?socialDiscovery.results:[];
+      if(socialCandidates.length)rawCandidates.push(...socialCandidates.filter((item:any)=>item&&typeof item.title==="string"&&typeof item.website==="string"&&/^https?:\/\//i.test(item.website)&&typeof item.source_url==="string"&&/^https?:\/\//i.test(item.source_url)).map((item:any)=>({
+        title:item.title.slice(0,180),link:item.website,website:item.website,source_url:item.source_url,
+        email:typeof item.email==="string"?cleanEmail(item.email):null,location:item.location||location,
+        snippet:String(item.snippet||"").slice(0,900),source:"social_media",search_provider:"SocialFetch / "+String(item.platform||"public social"),
+        search_source:"social_discovery",confidence:Number(item.confidence||0.4)
+      })));
       if(wikidata.results?.length)rawCandidates.push(...wikidata.results);
       for(const x of (osm.results||[]).slice(0,30))rawCandidates.push({title:x.title,link:x.website||x.link,source_url:x.link,email:x.email,snippet:x.snippet,source:"openstreetmap",phone:x.phone,website:x.website,location:x.location,osm_id:x.osm_id});
       await db.from("lead_searches").update({diagnostics:{phase:"Qualifying candidates",plan,providers:providerStatus,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length,queries_made:searchQueryList.length,source_counts:batches.map(b=>({source:b.source,count:(b.results||[]).length,status:b.status})),...(overture.python_runner?.received_at?{python_runner:overture.python_runner}:{runner_callback_hash:runnerCallbackHash})}}).eq("id",search.id);
