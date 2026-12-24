@@ -42,7 +42,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/python-discovery.yml"
-      - "scrapy-crawler/run_discovery.py"
+      - "scrapy-crawler/run_discovery.py"\n      - "scrapy-crawler/social_discovery.py"
       - "scrapy-crawler/requirements.txt"
       - "scrapy-crawler/spider.py"
       - "scrapy-crawler/overture_adapter.py"
