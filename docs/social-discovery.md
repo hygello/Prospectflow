@@ -1,26 +1,32 @@
-# Social profile discovery for PlikoFlow
+# PlikoFlow public social discovery
 
-## Selected open-source project: Maigret
+## Providers and why this is a stack
 
-Repository: https://github.com/soxoj/maigret
+There is no single free, anonymous scraper that reliably searches every major social network. PlikoFlow uses multiple open-source/public-data adapters and reports provider failures instead of pretending every platform is searchable.
 
-- Licence: MIT
-- Runtime: Python 3.10+
-- Purpose: find public profiles from a known username across thousands of sites, and extract public profile metadata.
-- API keys: not required for its basic username checks.
+- **[EdgeAIG/socialfetch](https://github.com/EdgeAIG/socialfetch)** — MIT-licensed, pinned to upstream commit `e438a6856d60a5e8c8da3e33cccde2a256360d35`. Provides public keyword search on Reddit, Bluesky, Mastodon, Lemmy and Hacker News, plus URL/profile lookups on some other networks.
+- **[Instaloader](https://github.com/instaloader/instaloader)** — MIT-licensed, pinned to `4.16.1`. Uses public Instagram hashtag posts and the public profile metadata of post owners; it does not download images/videos in this integration.
+- **Maigret** — retained as a supporting username-to-profile checker. It is not the keyword search engine and does not replace social content discovery.
 
-## How it fits Lead Finder
+## What PlikoFlow collects
 
-Maigret is a username-to-profile discovery tool, not a keyword-to-business search engine. The safe pipeline is:
+For each business search, the runner searches the niche + location phrase on Reddit, Bluesky, Mastodon, Lemmy and Hacker News. It also checks public Instagram hashtag posts for niche and location mentions.
 
-1. Discover a business from PlikoFlow's existing public search sources.
-2. Crawl its official website and collect social profile links and public brand handles.
-3. Use Maigret to check likely handles on supported public sites.
-4. Keep only high-confidence profile matches whose displayed name or linked website supports the business identity.
-5. Save profile URLs as contact channels; never infer a person's identity from a weak username match.
+Only social posts with a public external website are converted into candidate leads. The adapter records the source post/profile URL, platform, public snippet, website and any email explicitly visible in the public text or Instagram bio. It never invents email addresses.
 
-Do not bypass login walls, private profiles, CAPTCHAs, or platform access controls. Respect each platform's terms and rate limits.
+## Platform limitations
 
-## Runtime constraint
+- Reddit and Bluesky may block GitHub-hosted/datacenter IPs.
+- Instagram can rate-limit anonymous requests; hashtag and profile endpoints can change without notice.
+- TikTok supports public URL metadata through SocialFetch, not anonymous keyword search. The separate TikTokApi project needs browser automation and may require a session token/proxy; it is not enabled in this zero-cost runner.
+- X supports individual public post/profile lookups, not general search.
+- Facebook and LinkedIn are mostly limited to public URL metadata; feeds, search, groups and private data are not scraped.
+- Threads, DMs, private accounts and login-walled content are not scraped.
 
-Maigret is a Python application and cannot be launched as a normal subprocess from a Cloudflare Pages Function. The first Cloudflare crawler route therefore collects social links already published on business websites. Maigret should be added to the same isolated Linux background runner proposed for the existing Scrapy and Overture adapters, rather than forcing a large Python OSINT stack into the Pages runtime.
+## Lead quality and storage
+
+- Social candidates are filtered for the requested niche and location and must contain an external website.
+- Social candidates remain low-confidence and explicitly marked `unverified_social_mention`; they are not treated as verified companies or verified contact details.
+- The callback uses its one-time token and saves only a small bounded set of late social candidates with `source = social_media`.
+- Provider success/failure, counts and errors are recorded in search diagnostics.
+- No database migration, paid API, new backend, or new billing path is required.
