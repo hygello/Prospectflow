@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
         if (existingKeys.has(key)) return false;
         existingKeys.add(key);
         return true;
-      }).map((item: any) => ({
+      }).slice(0, 60).map((item: any) => ({
         user_id: targetSearch.user_id,
         search_id: searchId,
         source: "overture_maps",
