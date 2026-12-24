@@ -86,13 +86,40 @@ async def main():
                 report_path = Path(tmp) / f"report_{username}_ndjson.json"
                 report_data = None
                 if report_path.exists():
+                    report_text = report_path.read_text(encoding="utf-8", errors="replace")
                     try:
-                        report_data = json.loads(report_path.read_text(encoding="utf-8"))
+                        report_data = json.loads(report_text)
                     except json.JSONDecodeError:
-                        report_data = report_path.read_text(encoding="utf-8", errors="replace")[-120000:]
+                        # Maigret NDJSON is one JSON object per line.
+                        report_data = []
+                        for line in report_text.splitlines():
+                            try:
+                                report_data.append(json.loads(line))
+                            except json.JSONDecodeError:
+                                continue
+                records = report_data if isinstance(report_data, list) else []
+                claimed = []
+                social = []
+                for record in records:
+                    status = record.get("status") if isinstance(record, dict) else None
+                    if not isinstance(status, dict) or status.get("status") != "Claimed":
+                        continue
+                    item = {
+                        "site": status.get("site_name") or record.get("sitename"),
+                        "url": status.get("url") or record.get("url_user"),
+                        "tags": status.get("tags") or record.get("site", {}).get("tags", []),
+                        "confidence": status.get("confidence"),
+                    }
+                    claimed.append(item)
+                    tags = {str(tag).casefold() for tag in item["tags"]}
+                    if tags.intersection({"social", "photo", "video", "professional", "sharing", "messaging"}):
+                        social.append(item)
                 profile_run = {
                     "username": username,
                     "exit_code": proc.returncode,
+                    "checked_sites": len(records),
+                    "claimed_profiles": claimed,
+                    "social_profiles": social,
                     "report": report_data,
                     "output": stdout.decode("utf-8", "replace")[-12000:],
                     "diagnostics": stderr.decode("utf-8", "replace")[-3000:],
