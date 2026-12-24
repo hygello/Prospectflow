@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
       ok: result.ok === true,
       scrapy: Array.isArray(result.scrapy) ? result.scrapy.slice(0, 40) : [],
       overture: Array.isArray(result.overture) ? result.overture.slice(0, 500) : [],
-      social_profiles: Array.isArray(result.social_profiles) ? result.social_profiles.slice(0, 3).map((item: any) => ({
+      social_discovery: {\n        status: String(result.social_discovery?.status || "skipped").slice(0, 30),\n        providers: result.social_discovery?.providers && typeof result.social_discovery.providers === "object" ? result.social_discovery.providers : {},\n        results: Array.isArray(result.social_discovery?.results) ? result.social_discovery.results.slice(0, 40).map((item: any) => ({\n          title: String(item.title || "").slice(0, 180),\n          link: String(item.link || item.website || "").slice(0, 1000),\n          website: String(item.website || item.link || "").slice(0, 1000),\n          source_url: String(item.source_url || "").slice(0, 1000),\n          snippet: String(item.snippet || "").slice(0, 900),\n          email: typeof item.email === "string" ? item.email.slice(0, 254) : null,\n          location: String(item.location || search.location || "").slice(0, 240),\n          platform: String(item.platform || "").slice(0, 30),\n          confidence: Number(item.confidence || 0.4),\n        })) : [],\n      },\n      social_profiles: Array.isArray(result.social_profiles) ? result.social_profiles.slice(0, 3).map((item: any) => ({
         username: String(item.username || "").slice(0, 80),
         exit_code: Number(item.exit_code ?? 1),
         checked_sites: Number(item.checked_sites || 0),
@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
       counts: {
         scrapy: Array.isArray(result.scrapy) ? result.scrapy.length : 0,
         overture: Array.isArray(result.overture) ? result.overture.length : 0,
-        usernames: Array.isArray(result.social_profiles) ? result.social_profiles.length : 0,
+        usernames: Array.isArray(result.social_profiles) ? result.social_profiles.length : 0,\n        social_discovery: Array.isArray(result.social_discovery?.results) ? result.social_discovery.results.length : 0,
       },
       received_at: new Date().toISOString(),
     };
@@ -114,11 +114,48 @@ Deno.serve(async (req: Request) => {
       if (lateRows.length) {
         const { data: inserted, error: insertError } = await db.from("discovered_leads").insert(lateRows).select("id");
         if (insertError) return json({ error: "Could not save late Overture results" }, 500);
-        lateSaved = inserted?.length || 0;
-        await db.from("lead_searches").update({
-          results_count: Number(targetSearch.results_count || 0) + lateSaved,
-        }).eq("id", searchId);
+        lateSaved += inserted?.length || 0;
       }
+    }
+    if (isLateCallback && safeResults.social_discovery.results.length) {
+      const { data: existingSocial, error: existingSocialError } = await db.from("discovered_leads")
+        .select("business_name,website,email").eq("search_id", searchId).eq("source", "social_media");
+      if (existingSocialError) return json({ error: "Could not inspect existing social results" }, 500);
+      const seen = new Set((existingSocial || []).map((row: any) => String(row.website || "").toLowerCase().replace(/\/$/, "")));
+      const socialRows = safeResults.social_discovery.results.filter((item: any) => {
+        const name = String(item.title || "").trim();
+        const website = String(item.website || item.link || "");
+        const snippet = String(item.snippet || "");
+        if (!name || !/^https?:\/\//i.test(website) || !/^https?:\/\//i.test(item.source_url || "")) return false;
+        if (targetSearch.niche && !String(name + " " + snippet).toLowerCase().includes(String(targetSearch.niche).toLowerCase().split(/\s+/)[0])) return false;
+        const key = website.toLowerCase().replace(/\/$/, "");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).slice(0, 20).map((item: any) => ({
+        user_id: targetSearch.user_id,
+        search_id: searchId,
+        source: "social_media",
+        source_url: String(item.source_url).slice(0, 1000),
+        business_name: String(item.title).slice(0, 180),
+        email: typeof item.email === "string" ? item.email.slice(0, 254) : null,
+        website: String(item.website || item.link).slice(0, 1000),
+        industry: String(targetSearch.niche || "").slice(0, 120),
+        location: String(item.location || targetSearch.location || "").slice(0, 240),
+        description: String(item.snippet || "").slice(0, 900),
+        confidence: Math.max(0.25, Math.min(0.5, Number(item.confidence || 0.4))),
+        raw_result: { ...item, discovery_method: "socialfetch_public_search", verification: "unverified_social_mention" },
+      }));
+      if (socialRows.length) {
+        const { data: inserted, error: insertError } = await db.from("discovered_leads").insert(socialRows).select("id");
+        if (insertError) return json({ error: "Could not save late social results" }, 500);
+        lateSaved += inserted?.length || 0;
+      }
+    }
+    if (lateSaved) {
+      await db.from("lead_searches").update({
+        results_count: Number(targetSearch.results_count || 0) + lateSaved,
+      }).eq("id", searchId);
     }
 
     const compactRunner = isLateCallback
