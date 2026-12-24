@@ -63,11 +63,24 @@ Deno.serve(async (req: Request) => {
       },
       received_at: new Date().toISOString(),
     };
-    // If the interactive Edge Function already returned after its bounded wait,
-    // persist the late Overture results as discovered leads so the completed search
-    // can still surface them in search history without storing raw global map data.
+    // If the interactive Edge Function timed out waiting for the tiled job,
+    // let its normal qualification/save path finish before persisting late map rows.
+    let targetSearch: any = search;
+    const runnerTimedOut = search.diagnostics?.providers?.python_discovery_runner === "dispatched_no_callback";
+    if (runnerTimedOut && targetSearch.status === "running") {
+      for (let attempt = 0; attempt < 75; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        const { data: refreshed, error: refreshError } = await db.from("lead_searches")
+          .select("id,user_id,niche,location,status,results_count,diagnostics").eq("id", searchId).maybeSingle();
+        if (refreshError) return json({ error: "Could not refresh search status" }, 500);
+        if (refreshed) targetSearch = refreshed;
+        if (targetSearch.status !== "running") break;
+      }
+    }
+    // Persist late Overture rows after the main search has completed. This keeps
+    // them visible in search history without duplicating the main qualification path.
     let lateSaved = 0;
-    if (search.status !== "running" && safeResults.overture.length) {
+    if (targetSearch.status !== "running" && safeResults.overture.length) {
       const { data: existingRows, error: existingError } = await db.from("discovered_leads")
         .select("business_name,location,website,email")
         .eq("search_id", searchId).eq("source", "overture_maps");
@@ -79,20 +92,20 @@ Deno.serve(async (req: Request) => {
         const name = String(item?.title || "").trim();
         const link = String(item?.website || item?.link || "");
         if (!name || !/^https?:\/\//i.test(link)) return false;
-        const key = [name.toLowerCase(), String(item?.location || search.location || "").toLowerCase().trim()].join("|");
+        const key = [name.toLowerCase(), String(item?.location || targetSearch.location || "").toLowerCase().trim()].join("|");
         if (existingKeys.has(key)) return false;
         existingKeys.add(key);
         return true;
       }).map((item: any) => ({
-        user_id: search.user_id,
+        user_id: targetSearch.user_id,
         search_id: searchId,
         source: "overture_maps",
         source_url: String(item.source_url || "https://explore.overturemaps.org/").slice(0, 500),
         business_name: String(item.title || "").slice(0, 180),
         email: typeof item.email === "string" ? item.email.slice(0, 254) : null,
         website: typeof item.website === "string" && /^https?:\/\//i.test(item.website) ? item.website.slice(0, 1000) : null,
-        industry: String(search.niche || "").slice(0, 120),
-        location: String(item.location || search.location || "").slice(0, 240),
+        industry: String(targetSearch.niche || "").slice(0, 120),
+        location: String(item.location || targetSearch.location || "").slice(0, 240),
         description: String(item.snippet || "").slice(0, 900),
         confidence: Number.isFinite(Number(item.confidence)) ? Math.max(0, Math.min(1, Number(item.confidence))) : 0.5,
         raw_result: item,
@@ -102,12 +115,12 @@ Deno.serve(async (req: Request) => {
         if (insertError) return json({ error: "Could not save late Overture results" }, 500);
         lateSaved = inserted?.length || 0;
         await db.from("lead_searches").update({
-          results_count: Number(search.results_count || 0) + lateSaved,
+          results_count: Number(targetSearch.results_count || 0) + lateSaved,
         }).eq("id", searchId);
       }
     }
 
-    const diagnostics = { ...(search.diagnostics || {}), python_runner: safeResults };
+    const diagnostics = { ...(targetSearch.diagnostics || {}), python_runner: safeResults };
     delete diagnostics.runner_callback_hash;
     const { error: updateError } = await db.from("lead_searches").update({ diagnostics }).eq("id", searchId);
     if (updateError) return json({ error: "Could not save discovery results" }, 500);
