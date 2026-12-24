@@ -250,7 +250,12 @@ async function pfV87Osm(location,niche=""){
   const g=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(location),{headers:{"User-Agent":"ProspectFlowLeadFinder/1.0 contact: bahdboidancer@gmail.com"},signal:AbortSignal.timeout(9000)});
   const geo=await g.json();if(!Array.isArray(geo)||!geo[0])return {results,error:"Location geocoding returned no match"};
   const lat=Number(geo[0].lat),lon=Number(geo[0].lon),n=String(niche||"").toLowerCase();
-  const span=0.25;bounds=[Math.max(-180,lon-span),Math.max(-90,lat-span),Math.min(180,lon+span),Math.min(90,lat+span)];
+  const rawBox=Array.isArray(geo[0].boundingbox)?geo[0].boundingbox.map(Number):[];
+  if(rawBox.length===4&&rawBox.every(Number.isFinite)){
+   const [south,north,west,east]=rawBox;
+   bounds=(-180<=west&&west<east&&east<=180&&-90<=south&&south<north&&north<=90)?[west,south,east,north]:null;
+  }
+  if(!bounds){const span=0.25;bounds=[Math.max(-180,lon-span),Math.max(-90,lat-span),Math.min(180,lon+span),Math.min(90,lat+span)];}
   let selectors='node["name"]["shop"](around:25000,'+lat+','+lon+');way["name"]["shop"](around:25000,'+lat+','+lon+');node["name"]["office"](around:25000,'+lat+','+lon+');way["name"]["office"](around:25000,'+lat+','+lon+');node["name"]["amenity"](around:25000,'+lat+','+lon+');way["name"]["amenity"](around:25000,'+lat+','+lon+');node["name"]["craft"](around:25000,'+lat+','+lon+');way["name"]["craft"](around:25000,'+lat+','+lon+');';
   if(/yoga/.test(n))selectors='nwr["sport"~"yoga",i](around:25000,'+lat+','+lon+');nwr["leisure"~"fitness_centre|sports_centre|sports_hall",i](around:25000,'+lat+','+lon+');nwr["amenity"="yoga"](around:25000,'+lat+','+lon+');nwr["club"="sport"](around:25000,'+lat+','+lon+');';
   else if(/gym|fitness/.test(n))selectors='nwr["leisure"~"fitness_centre|sports_centre",i](around:25000,'+lat+','+lon+');nwr["sport"~"fitness|gym",i](around:25000,'+lat+','+lon+');';
@@ -310,15 +315,20 @@ async function pfV87Overture(niche:string,location:string,bounds:any,searchId:st
    console.warn("GitHub Actions dispatch failed",dispatch.status,details);
    return {results:[],status:"dispatch_http_"+dispatch.status,runner_status:"dispatch_failed"};
   }
-  let runner:any=null;
+  let runner:any=null,latestDiagnostics:any={};
   for(let attempt=0;attempt<45;attempt++){
    await wait(2000);
    const {data:row,error}=await db.from("lead_searches").select("diagnostics").eq("id",searchId).maybeSingle();
    if(error)throw error;
-   runner=row?.diagnostics?.python_runner||null;
+   latestDiagnostics=row?.diagnostics||{};
+   runner=latestDiagnostics.python_runner||null;
    if(runner?.received_at)break;
   }
-  if(!runner?.received_at)return {results:[],status:"runner_timeout",runner_status:"dispatched_no_callback"};
+  if(!runner?.received_at){
+   const providers={...(latestDiagnostics.providers||{}),python_discovery_runner:"dispatched_no_callback"};
+   await db.from("lead_searches").update({diagnostics:{...latestDiagnostics,providers}}).eq("id",searchId);
+   return {results:[],status:"runner_timeout",runner_status:"dispatched_no_callback"};
+  }
   const results=(Array.isArray(runner.overture)?runner.overture:[]).filter((item:any)=>item&&typeof item.title==="string"&&item.title.trim()&&typeof item.link==="string"&&/^https?:\/\//i.test(item.link)).map((item:any)=>({
    title:item.title.trim().slice(0,180),link:item.website&&/^https?:\/\//i.test(item.website)?item.website:item.link,
    source_url:item.source_url||"https://explore.overturemaps.org/",website:item.website&&/^https?:\/\//i.test(item.website)?item.website:null,
@@ -635,7 +645,7 @@ Deno.serve(async (req: Request) => {
 
     const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),1)).toISOString().slice(0,10);
     const budget = Number(Deno.env.get("MONTHLY_SEARCH_BUDGET_USD") || 0);
-    const normalized = JSON.stringify({niche:niche.toLowerCase(),location:location.toLowerCase(),targetType,keywords:[...keywords].sort(),sources:[...sources].sort(),deepSearch,mapRulesVersion:4});
+    const normalized = JSON.stringify({niche:niche.toLowerCase(),location:location.toLowerCase(),targetType,keywords:[...keywords].sort(),sources:[...sources].sort(),deepSearch,mapRulesVersion:5});
     const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalized));
     const cacheKey = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
     let {data:cached,error:cacheError}=await db.from("lead_search_cache").select("results,diagnostics,expires_at,source").eq("cache_key",cacheKey).gt("expires_at",new Date().toISOString()).maybeSingle();
