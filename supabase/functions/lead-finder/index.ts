@@ -653,7 +653,7 @@ Deno.serve(async (req: Request) => {
 
     const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),1)).toISOString().slice(0,10);
     const budget = Number(Deno.env.get("MONTHLY_SEARCH_BUDGET_USD") || 0);
-    const normalized = JSON.stringify({niche:niche.toLowerCase(),location:location.toLowerCase(),targetType,keywords:[...keywords].sort(),sources:[...sources].sort(),deepSearch,mapRulesVersion:5});
+    const normalized = JSON.stringify({niche:niche.toLowerCase(),location:location.toLowerCase(),targetType,keywords:[...keywords].sort(),sources:[...sources].sort(),deepSearch,mapRulesVersion:6});
     const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalized));
     const cacheKey = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
     let {data:cached,error:cacheError}=await db.from("lead_search_cache").select("results,diagnostics,expires_at,source").eq("cache_key",cacheKey).gt("expires_at",new Date().toISOString()).maybeSingle();
@@ -670,7 +670,7 @@ Deno.serve(async (req: Request) => {
     let plan:any={queries:[],provider:"cache",fallback:false},osm:any={results:[]},overture:any={results:[]},wikidata:any={results:[]},providerStatus:any={tavily:"not_run",exa:"not_run",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run"};
     if(cached?.diagnostics){plan=cached.diagnostics.plan||plan;providerStatus=cached.diagnostics.providers||providerStatus;}
     const cachedPlannerError=String(cached?.diagnostics?.plan?.error||"");
-    if(cached&&(cached.source!=="combined_v117"||/No AI model key configured|model.*no longer available|AI planner failed/i.test(cachedPlannerError))){await db.from("lead_search_cache").delete().eq("cache_key",cacheKey);cached=null;plan={queries:[],provider:"cache_invalidated",fallback:false};providerStatus={tavily:"not_run",exa:"not_run",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run"};}
+    if(cached&&(cached.source!=="combined_v118"||/No AI model key configured|model.*no longer available|AI planner failed/i.test(cachedPlannerError))){await db.from("lead_search_cache").delete().eq("cache_key",cacheKey);cached=null;plan={queries:[],provider:"cache_invalidated",fallback:false};providerStatus={tavily:"not_run",exa:"not_run",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run"};}
     const rawCandidates:any[]=cached&&Array.isArray(cached.results)?cached.results:[];let cacheHit=!!cached,directoriesExpanded=0,directoryPagesSkipped=0;
     if(!cached){
       const ownerToken=crypto.randomUUID();
@@ -759,7 +759,7 @@ Deno.serve(async (req: Request) => {
       for(const run of directoryRuns)for(const biz of run.businesses){if(!biz.title)continue;directoriesExpanded++;rawCandidates.push({title:biz.title,link:biz.link||biz.profile_url||null,profile_url:biz.profile_url||null,email:biz.email||null,snippet:biz.snippet||run.result.snippet||"",listing_url:biz.listing_url||run.result.link,source:biz.source||(biz.link?"website":"directory"),search_source:"directory_extracted",search_provider:run.batch.provider})}
       const cacheable=rawCandidates.filter((item:any)=>pfV87MatchesNiche(item,niche)&&!pfV87IsEditorialOrMedia(item)&&(targetType!=="businesses"||pfV87LocationEvidence(item,location)));
       if(cacheable.length>=3){
-        const {error:cacheWriteError}=await db.from("lead_search_cache").upsert({cache_key:cacheKey,niche_norm:niche.toLowerCase(),city_norm:location.toLowerCase(),state_norm:"",country_norm:"",source:"combined_v117",results:cacheable.slice(0,manufacturerSearch?500:180),diagnostics:{plan,providers:providerStatus,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length},created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3*86400000).toISOString()},{onConflict:"cache_key"});
+        const {error:cacheWriteError}=await db.from("lead_search_cache").upsert({cache_key:cacheKey,niche_norm:niche.toLowerCase(),city_norm:location.toLowerCase(),state_norm:"",country_norm:"",source:"combined_v118",results:cacheable.slice(0,manufacturerSearch?500:180),diagnostics:{plan,providers:providerStatus,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length},created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3*86400000).toISOString()},{onConflict:"cache_key"});
         if(cacheWriteError)throw cacheWriteError;
       }
       await db.rpc("pf_release_search_cache",{p_cache_key:cacheKey,p_owner_token:ownerToken});
