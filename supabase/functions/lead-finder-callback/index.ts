@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
           ok: safeResults.ok,
           received_at: safeResults.received_at,
           counts: safeResults.counts,
-          overture_diagnostics: safeResults.overture_diagnostics,
+          overture_diagnostics: safeResults.overture_diagnostics,\n          social_discovery: { status: safeResults.social_discovery.status, providers: safeResults.social_discovery.providers, count: safeResults.social_discovery.results.length },
           late_saved: lateSaved,
           late_results_compacted: true,
         }
