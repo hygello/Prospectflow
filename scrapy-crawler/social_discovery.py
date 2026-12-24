@@ -93,6 +93,79 @@ def _post_fields(provider: str, post: dict) -> tuple[str, str, str]:
     return title, body, str(post.get("url") or post.get("story_url") or "")
 
 
+
+def _instagram_hashtag_search(niche: str, location: str, limit: int = 12) -> tuple[dict, list[dict]]:
+    try:
+        import instaloader
+    except Exception as exc:
+        return {"ok": False, "count": 0, "error": "Instaloader unavailable: " + str(exc)[:200]}, []
+
+    loader = instaloader.Instaloader(
+        download_pictures=False, download_videos=False,
+        download_video_thumbnails=False, save_metadata=False,
+        compress_json=False, quiet=True,
+    )
+    city = location.split(",")[0].strip().lower() if location else ""
+    niche_terms = [x.lower() for x in re.findall(r"[a-z0-9]{3,}", niche.lower()) if x not in {"the", "and", "for", "with"}]
+    tags = []
+    for value in (niche, niche + " " + city if city else ""):
+        tag = re.sub(r"[^a-z0-9]", "", value.lower())
+        if len(tag) >= 3 and tag not in tags:
+            tags.append(tag)
+
+    found: list[dict] = []
+    errors: list[str] = []
+    scanned = 0
+    for tag in tags[:2]:
+        try:
+            hashtag = instaloader.Hashtag.from_name(loader.context, tag)
+            for post in hashtag.get_posts():
+                scanned += 1
+                caption = _clean(getattr(post, "caption", "") or "", 1600)
+                combined = caption.lower()
+                if niche_terms and not any(term in combined for term in niche_terms):
+                    if scanned >= 60:
+                        break
+                    continue
+                if city and city not in combined:
+                    if scanned >= 60:
+                        break
+                    continue
+                owner = post.owner_profile
+                external = _external_url(getattr(owner, "external_url", None))
+                if not external:
+                    if scanned >= 60:
+                        break
+                    continue
+                bio = _clean(getattr(owner, "biography", "") or "", 700)
+                profile_url = "https://www.instagram.com/" + str(getattr(owner, "username", "")).strip("/") + "/"
+                emails = list(dict.fromkeys(EMAIL_RE.findall(caption + " " + bio)))[:3]
+                found.append({
+                    "title": _clean(getattr(owner, "full_name", "") or getattr(owner, "username", "") or "Instagram business profile", 180),
+                    "link": external,
+                    "website": external,
+                    "source_url": str(getattr(post, "url", "") or profile_url)[:1000],
+                    "snippet": (caption + (" | Bio: " + bio if bio else ""))[:900],
+                    "email": emails[0] if emails else None,
+                    "location": location,
+                    "source": "social_media",
+                    "platform": "instagram",
+                    "profile_url": profile_url,
+                    "confidence": 0.5 if getattr(owner, "is_business_account", False) else 0.4,
+                })
+                if len(found) >= limit:
+                    break
+                if scanned >= 60:
+                    break
+            if len(found) >= limit or scanned >= 60:
+                break
+        except Exception as exc:
+            errors.append(str(exc)[:250])
+    if found:
+        return {"ok": True, "count": len(found), "scanned": scanned, "error": ""}, found[:limit]
+    return {"ok": False if errors else True, "count": 0, "scanned": scanned, "error": "; ".join(errors[:2])[:350]}, []
+
+
 def search_social_posts(niche: str, location: str, limit: int = 8) -> dict:
     query = " ".join(x.strip() for x in (niche, location) if x and x.strip())[:180]
     if not query or not SOCIALFETCH.exists():
@@ -152,6 +225,12 @@ def search_social_posts(niche: str, location: str, limit: int = 8) -> dict:
         except Exception as exc:
             provider_status[provider] = {"ok": False, "count": 0, "error": str(exc)[:350]}
             errors.append(provider + ": " + str(exc)[:350])
+
+    ig_status, ig_results = _instagram_hashtag_search(niche, location, min(12, limit + 4))
+    provider_status["instagram"] = ig_status
+    results.extend(ig_results)
+    if ig_status.get("error"):
+        errors.append("instagram: " + str(ig_status["error"])[:350])
 
     unique: dict[str, dict] = {}
     for item in results:
