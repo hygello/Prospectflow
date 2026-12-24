@@ -1,9 +1,9 @@
 const SUPABASE_URL = "https://skwpjtbqanhfngvoniqh.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
 const USER_AGENT = "PlikoFlowBot/1.0 (+https://plikoflow.pages.dev)";
-const MAX_URLS = 6;
+const MAX_URLS = 18;
 const MAX_HTML_BYTES = 80_000;
-const CONTACT_HINT = /contact|about|support|customer-service|help|team|imprint|reach-us|get-in-touch/i;
+const CONTACT_HINT = /sales|business|partner|supplier|corporate|contact|about|support|customer-service|help|team|imprint|reach-us|get-in-touch|inquir|enquir/i;
 const SOCIAL_HOSTS = ["instagram.com", "facebook.com", "linkedin.com", "tiktok.com", "youtube.com", "x.com", "twitter.com"];
 
 function json(data, status = 200) {
@@ -201,13 +201,18 @@ async function crawlOne(seed, robotsCache) {
   if (!first) return [];
   const initial = extractPage(first.html, first.finalUrl);
   const results = [initial];
-  const contact = initial.contact_links.find(link => {
+  const contacts = initial.contact_links.filter(link => {
     const u = safeUrl(link, seed.href);
-    return u && u.hostname === seed.hostname && robotsAllows(policy, u.pathname);
-  });
-  if (contact && contact !== seed.href) {
-    const second = await fetchText(contact);
-    if (second) results.push(extractPage(second.html, second.finalUrl));
+    return u && u.hostname === seed.hostname && u.href !== seed.href && robotsAllows(policy, u.pathname);
+  }).sort((a, b) => {
+    const rank = value => /sales|business|partner|supplier|corporate/i.test(value) ? 0 : /contact|inquir|enquir/i.test(value) ? 1 : 2;
+    return rank(a) - rank(b);
+  }).slice(0, 4);
+  for (const contact of contacts) {
+    try {
+      const page = await fetchText(contact);
+      if (page) results.push(extractPage(page.html, page.finalUrl));
+    } catch {}
   }
   return results.map(item => ({
     ...item,
