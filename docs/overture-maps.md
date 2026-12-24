@@ -1,39 +1,46 @@
-# Overture Maps in PlikoFlow
+# PlikoFlow global Overture Places discovery
 
-## Existing integration
+## Architecture
 
-The repository already contains:
+PlikoFlow does **not** import the worldwide Overture dataset into Supabase. The current Places release contains roughly 99 million records and is published as cloud-hosted GeoParquet. The official Overture Python client reads the cloud data and downloads only bounded extracts for the requested geographic area.
 
-- `scrapy-crawler/overture_adapter.py`
-- `scrapy-crawler/test_overture_adapter.py`
-- `overturemaps==2.1.1` in `scrapy-crawler/requirements.txt`
-- An authenticated `POST /places/overture` route in the Python crawler service
-- A Lead Finder adapter that consumes the returned business records
+- Source: Overture Maps Foundation, Places theme.
+- Release selection: the Overture CLI discovers the current release through the official catalog/STAC instead of pinning a release date.
+- Processing: geographic bounds are split into tiles no larger than 0.75 degrees per side.
+- Parallelism: at most four tile downloads at a time.
+- Job ceiling: 256 tiles per job. A whole-planet scan must be broken into country/region jobs; it is not a single interactive request.
+- Output ceiling: 500 matching records per job. Supabase stores search results and compact diagnostics, not the raw global dataset.
+- Deduplication: Overture GERS/place ID, with name fallback.
+- Data fields: only public attributes present in Overture are returned; email/phone/website are never invented.
 
-The adapter uses the official Overture Python CLI to download only a bounded place extract for a search bounding box, then filters the GeoJSON sequence by business category. It does not download the entire global dataset on every search.
+## Why not download all 99 million places into Supabase?
 
-## Why it is not running on Pages yet
+The dataset is already compressed and columnar in GeoParquet on AWS S3 and Azure Blob Storage. Cloud-native queries and geographic extracts avoid duplicating the global dataset in the application's transactional database. Supabase remains responsible for users, subscriptions, searches, saved prospects, inbox, and compact result metadata.
 
-The official CLI path uses a temporary filesystem, launches a subprocess, and processes the downloaded extract. Cloudflare Pages Functions run in the Workers runtime and cannot host that normal Linux process. Cloudflare Python Workers run on Pyodide; Scrapy itself depends on Twisted, lxml/parsel and other native/runtime-specific components, and the current adapter also explicitly launches a subprocess. The existing Python adapter must therefore run in a Linux runner/container, not inside the Pages Function.
+## Running a global-coverage search
 
-Cloudflare Containers are a paid Workers feature. Do not enable them for this zero-budget deployment.
+The authenticated Lead Finder geocodes the selected location and passes its bounding box to the GitHub Actions Linux runner. The runner uses the official `overturemaps` CLI to read each geographic tile, filters by business taxonomy, deduplicates matches, and sends a bounded result payload to the authenticated Supabase callback.
 
-## Data download
+A location can cover a city, state, province, or country, subject to the 256-tile ceiling. For larger areas, run multiple regional searches. Do not use an entire-world bounding box in one job.
 
-For a local, bounded extract, the existing Python package can run:
+## Local smoke test
 
 ```bash
 cd scrapy-crawler
 python -m pip install -r requirements.txt
-overturemaps download --bbox=6.9,4.7,7.2,4.95 -f geojsonseq --type=place -o port-harcourt-places.geojsonseq
+python -m unittest test_overture_adapter.py
+python - <<'PY'
+from overture_adapter import _tile_bounds
+print(len(_tile_bounds([-8.0, 4.0, 12.0, 14.0])))
+PY
 ```
 
-Replace the example bounding box with the intended area. Keep extracts bounded; Overture warns that downloading the full dataset can produce very large files. Official guide: https://docs.overturemaps.org/guides/places/
+## Sources
 
-## Zero-budget app integration recommendation
+- Overture cloud catalog: https://docs.overturemaps.org/getting-data/cloud-sources/
+- Places guide: https://docs.overturemaps.org/guides/places/
+- Latest release and coverage: https://docs.overturemaps.org/blog/tags/releases/
 
-Use a GitHub Actions Linux runner to execute the existing Overture CLI and Scrapy service code as an asynchronous worker. The repository is public, so standard GitHub-hosted runner usage is available for public repositories. A scheduled poller can run no more frequently than every five minutes, or a workflow can be dispatched on demand.
+## Storage and licensing
 
-To connect this safely to Lead Finder, the app needs a small asynchronous job hand-off and a callback protected by a dedicated random token. Do not put the Supabase service-role key in the repository or browser. This requires a GitHub Actions write token stored only in Supabase Function Secrets, plus a callback token stored as GitHub Actions and Supabase secrets. The UI must show the queued state and refresh when the job callback completes.
-
-The third-party Overture Maps API is not the default route: its published Free plan is restricted to non-commercial projects, so it is not appropriate for PlikoFlow's commercial SaaS use. Do not use its demo key for production.
+Overture's published data is under CDLA-Permissive-2.0, with some upstream-derived data subject to upstream license terms. Preserve Overture attribution and follow the applicable source license. No global Overture rows are copied into Supabase by this integration.
