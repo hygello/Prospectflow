@@ -44,7 +44,22 @@ Deno.serve(async (req: Request) => {
       ok: result.ok === true,
       scrapy: Array.isArray(result.scrapy) ? result.scrapy.slice(0, 40) : [],
       overture: Array.isArray(result.overture) ? result.overture.slice(0, 500) : [],
-      social_discovery: {\n        status: String(result.social_discovery?.status || "skipped").slice(0, 30),\n        providers: result.social_discovery?.providers && typeof result.social_discovery.providers === "object" ? result.social_discovery.providers : {},\n        results: Array.isArray(result.social_discovery?.results) ? result.social_discovery.results.slice(0, 40).map((item: any) => ({\n          title: String(item.title || "").slice(0, 180),\n          link: String(item.link || item.website || "").slice(0, 1000),\n          website: String(item.website || item.link || "").slice(0, 1000),\n          source_url: String(item.source_url || "").slice(0, 1000),\n          snippet: String(item.snippet || "").slice(0, 900),\n          email: typeof item.email === "string" ? item.email.slice(0, 254) : null,\n          location: String(item.location || search.location || "").slice(0, 240),\n          platform: String(item.platform || "").slice(0, 30),\n          confidence: Number(item.confidence || 0.4),\n        })) : [],\n      },\n      social_profiles: Array.isArray(result.social_profiles) ? result.social_profiles.slice(0, 3).map((item: any) => ({
+      social_discovery: {
+        status: String(result.social_discovery?.status || "skipped").slice(0, 30),
+        providers: result.social_discovery?.providers && typeof result.social_discovery.providers === "object" ? result.social_discovery.providers : {},
+        results: Array.isArray(result.social_discovery?.results) ? result.social_discovery.results.slice(0, 40).map((item: any) => ({
+          title: String(item.title || "").slice(0, 180),
+          link: String(item.link || item.website || "").slice(0, 1000),
+          website: String(item.website || item.link || "").slice(0, 1000),
+          source_url: String(item.source_url || "").slice(0, 1000),
+          snippet: String(item.snippet || "").slice(0, 900),
+          email: typeof item.email === "string" ? item.email.slice(0, 254) : null,
+          location: String(item.location || search.location || "").slice(0, 240),
+          platform: String(item.platform || "").slice(0, 30),
+          confidence: Number(item.confidence || 0.4),
+        })) : [],
+      },
+      social_profiles: Array.isArray(result.social_profiles) ? result.social_profiles.slice(0, 3).map((item: any) => ({
         username: String(item.username || "").slice(0, 80),
         exit_code: Number(item.exit_code ?? 1),
         checked_sites: Number(item.checked_sites || 0),
@@ -59,7 +74,8 @@ Deno.serve(async (req: Request) => {
       counts: {
         scrapy: Array.isArray(result.scrapy) ? result.scrapy.length : 0,
         overture: Array.isArray(result.overture) ? result.overture.length : 0,
-        usernames: Array.isArray(result.social_profiles) ? result.social_profiles.length : 0,\n        social_discovery: Array.isArray(result.social_discovery?.results) ? result.social_discovery.results.length : 0,
+        usernames: Array.isArray(result.social_profiles) ? result.social_profiles.length : 0,
+        social_discovery: Array.isArray(result.social_discovery?.results) ? result.social_discovery.results.length : 0,
       },
       received_at: new Date().toISOString(),
     };
