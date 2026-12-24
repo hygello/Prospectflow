@@ -8,7 +8,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from overture_adapter import search_overture_places, get_last_scan_diagnostics\nfrom social_discovery import search_social_posts
+from overture_adapter import search_overture_places, get_last_scan_diagnostics
+from social_discovery import search_social_posts
 
 ROOT = Path(__file__).resolve().parent
 OUT = Path(os.environ.get("PLIKO_OUTPUT", "discovery-results.json"))
@@ -65,7 +66,12 @@ async def main():
         except Exception as exc:
             result["errors"].append({"stage": "overture", "message": str(exc)[:1000]})
 
-    try:\n        result["social_discovery"] = search_social_posts(niche, location, 8)\n    except Exception as exc:\n        result["errors"].append({"stage": "social_discovery", "message": str(exc)[:1000]})\n\n    # Maigret is used only for explicit public usernames/handles, never guessed names.
+    try:
+        result["social_discovery"] = search_social_posts(niche, location, 8)
+    except Exception as exc:
+        result["errors"].append({"stage": "social_discovery", "message": str(exc)[:1000]})
+
+    # Maigret is used only for explicit public usernames/handles, never guessed names.
     for username in usernames:
         try:
             with tempfile.TemporaryDirectory(prefix="pliko-maigret-") as tmp:
@@ -139,7 +145,10 @@ async def main():
         "scrapy_count": len(result["scrapy"]),
         "overture_count": len(result["overture"]),
         "overture_diagnostics": result["overture_diagnostics"],
-        "social_discovery_status": result["social_discovery"].get("status"),\n        "social_discovery_count": len(result["social_discovery"].get("results", [])),\n        "social_provider_status": result["social_discovery"].get("providers", {}),\n        "maigret_runs": len(result["social_profiles"]),
+        "social_discovery_status": result["social_discovery"].get("status"),
+        "social_discovery_count": len(result["social_discovery"].get("results", [])),
+        "social_provider_status": result["social_discovery"].get("providers", {}),
+        "maigret_runs": len(result["social_profiles"]),
         "maigret_exit_codes": [item.get("exit_code") for item in result["social_profiles"]],
         "errors": result["errors"],
     }, ensure_ascii=False))
