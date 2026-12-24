@@ -30,7 +30,7 @@ Deno.serve(async (req: Request) => {
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
     const { data: search, error: readError } = await db.from("lead_searches")
-      .select("id,status,diagnostics").eq("id", searchId).maybeSingle();
+      .select("id,user_id,niche,location,status,results_count,diagnostics").eq("id", searchId).maybeSingle();
     if (readError || !search) return json({ error: "Search not found" }, 404);
     const expected = String(search.diagnostics?.runner_callback_hash || "");
     const supplied = await sha256(callbackToken);
@@ -63,11 +63,55 @@ Deno.serve(async (req: Request) => {
       },
       received_at: new Date().toISOString(),
     };
+    // If the interactive Edge Function already returned after its bounded wait,
+    // persist the late Overture results as discovered leads so the completed search
+    // can still surface them in search history without storing raw global map data.
+    let lateSaved = 0;
+    if (search.status !== "running" && safeResults.overture.length) {
+      const { data: existingRows, error: existingError } = await db.from("discovered_leads")
+        .select("business_name,location,website,email")
+        .eq("search_id", searchId).eq("source", "overture_maps");
+      if (existingError) return json({ error: "Could not inspect existing Overture results" }, 500);
+      const existingKeys = new Set((existingRows || []).map((row: any) =>
+        [String(row.business_name || "").toLowerCase().trim(), String(row.location || "").toLowerCase().trim()].join("|")
+      ));
+      const lateRows = safeResults.overture.filter((item: any) => {
+        const name = String(item?.title || "").trim();
+        const link = String(item?.website || item?.link || "");
+        if (!name || !/^https?:\\/\\//i.test(link)) return false;
+        const key = [name.toLowerCase(), String(item?.location || search.location || "").toLowerCase().trim()].join("|");
+        if (existingKeys.has(key)) return false;
+        existingKeys.add(key);
+        return true;
+      }).map((item: any) => ({
+        user_id: search.user_id,
+        search_id: searchId,
+        source: "overture_maps",
+        source_url: String(item.source_url || "https://explore.overturemaps.org/").slice(0, 500),
+        business_name: String(item.title || "").slice(0, 180),
+        email: typeof item.email === "string" ? item.email.slice(0, 254) : null,
+        website: typeof item.website === "string" && /^https?:\\/\\//i.test(item.website) ? item.website.slice(0, 1000) : null,
+        industry: String(search.niche || "").slice(0, 120),
+        location: String(item.location || search.location || "").slice(0, 240),
+        description: String(item.snippet || "").slice(0, 900),
+        confidence: Number.isFinite(Number(item.confidence)) ? Math.max(0, Math.min(1, Number(item.confidence))) : 0.5,
+        raw_result: item,
+      }));
+      if (lateRows.length) {
+        const { data: inserted, error: insertError } = await db.from("discovered_leads").insert(lateRows).select("id");
+        if (insertError) return json({ error: "Could not save late Overture results" }, 500);
+        lateSaved = inserted?.length || 0;
+        await db.from("lead_searches").update({
+          results_count: Number(search.results_count || 0) + lateSaved,
+        }).eq("id", searchId);
+      }
+    }
+
     const diagnostics = { ...(search.diagnostics || {}), python_runner: safeResults };
     delete diagnostics.runner_callback_hash;
     const { error: updateError } = await db.from("lead_searches").update({ diagnostics }).eq("id", searchId);
     if (updateError) return json({ error: "Could not save discovery results" }, 500);
-    return json({ ok: true, counts: safeResults.counts });
+    return json({ ok: true, counts: safeResults.counts, late_saved: lateSaved });
   } catch (error) {
     console.error("lead-finder-callback error", error);
     return json({ error: "Invalid callback request" }, 400);
