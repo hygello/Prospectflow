@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import ipaddress
 import json
 import os
 import re
@@ -34,6 +35,14 @@ def _external_url(value: object) -> str | None:
         host = (parsed.hostname or "").lower().removeprefix("www.")
         if parsed.scheme not in ("http", "https") or not host or any(host == s or host.endswith("." + s) for s in SOCIAL_HOSTS):
             return None
+        if host == "localhost" or host.endswith((".local", ".internal", ".test")):
+            return None
+        try:
+            address = ipaddress.ip_address(host)
+            if not address.is_global:
+                return None
+        except ValueError:
+            pass
         if host in ("google.com", "bing.com", "duckduckgo.com"):
             return None
         return raw[:1000]
@@ -122,7 +131,9 @@ def _instagram_hashtag_search(niche: str, location: str, limit: int = 12) -> tup
             for post in hashtag.get_posts():
                 scanned += 1
                 caption = _clean(getattr(post, "caption", "") or "", 1600)
-                combined = caption.lower()
+                owner = post.owner_profile
+                bio = _clean(getattr(owner, "biography", "") or "", 700)
+                combined = (caption + " " + bio).lower()
                 if niche_terms and not any(term in combined for term in niche_terms):
                     if scanned >= 60:
                         break
@@ -131,13 +142,11 @@ def _instagram_hashtag_search(niche: str, location: str, limit: int = 12) -> tup
                     if scanned >= 60:
                         break
                     continue
-                owner = post.owner_profile
                 external = _external_url(getattr(owner, "external_url", None))
                 if not external:
                     if scanned >= 60:
                         break
                     continue
-                bio = _clean(getattr(owner, "biography", "") or "", 700)
                 profile_url = "https://www.instagram.com/" + str(getattr(owner, "username", "")).strip("/") + "/"
                 emails = list(dict.fromkeys(EMAIL_RE.findall(caption + " " + bio)))[:3]
                 found.append({
