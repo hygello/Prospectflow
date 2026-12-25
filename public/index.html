@@ -326,7 +326,7 @@ h1,h2,h3{font-family:"Space Grotesk",Inter,-apple-system,system-ui,sans-serif!im
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script>if(!window.supabase){document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\\/script>')}</script>
 <script>
-if(!window.supabase){document.getElementById("main").innerHTML='<section class="card stack"><h2>Error</h2><button class="btn f" onclick="location.reload()">Reload</button></section>';throw new Error("Supabase client library unavailable");}
+if(!window.supabase){document.getElementById("main").innerHTML='<section class="card stack"><h2>Unable to load PlikoFlow</h2><p class="body">The Supabase client library did not load. Check your internet connection and reload the page.</p><button class="btn f" onclick="location.reload()">Reload PlikoFlow</button></section>';throw new Error("Supabase client library unavailable. Check your connection and reload PlikoFlow.");}
 var PF_SUPABASE_URL="https://skwpjtbqanhfngvoniqh.supabase.co";
 var PF_SUPABASE_KEY="sb_publishable_UXBqEqizdgoMi4HFppI-Iw_8SsVavkk";
 var pfDb=window.supabase.createClient(PF_SUPABASE_URL,PF_SUPABASE_KEY,{auth:{persistSession:true,storage:window.localStorage,storageKey:"sb-skwpjtbqanhfngvoniqh-auth-token",autoRefreshToken:true,detectSessionInUrl:true}});
