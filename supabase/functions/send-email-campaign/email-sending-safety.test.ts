@@ -18,8 +18,8 @@ Deno.test("Bearer parsing accepts whitespace after the scheme", () => {
   assert(!bearer.test("Basic token"), "non-Bearer schemes must not parse");
 });
 
-Deno.test("custom IMAP/SMTP campaign batches respect five sends per minute", () => {
-  assert(campaign.includes('remaining.slice(0,connection.provider==="custom_imap_smtp"?5:50)'), "custom SMTP batch cap is missing");
+Deno.test("custom IMAP/SMTP campaign batches respect ten sends per minute", () => {
+  assert(campaign.includes('remaining.slice(0,connection.provider==="custom_imap_smtp"?10:50)'), "custom SMTP batch cap is missing");
   assert(campaign.includes('resp.status===429&&connection.provider==="custom_imap_smtp"'), "provider rate limit must pause the batch");
 });
 
