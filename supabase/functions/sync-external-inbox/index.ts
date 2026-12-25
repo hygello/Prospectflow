@@ -57,7 +57,7 @@ Deno.serve(async(req:Request)=>{
   uid=String(b.internal_user_id);
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uid))return out(400,{error:"Invalid internal mailbox owner."});
  }else{
-  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,""),auth=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}}}),{data:u,error:ue}=await auth.auth.getUser(token);
+  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,""),auth=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}}}),{data:u,error:ue}=await auth.auth.getUser(token);
   if(ue||!u.user)return out(401,{error:"Please sign in again."});
   uid=u.user.id;
  }
