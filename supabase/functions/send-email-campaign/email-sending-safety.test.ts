@@ -37,6 +37,7 @@ Deno.test("provider timeouts and ambiguous outcomes are recorded as unknown", ()
 Deno.test("provider failures preserve a redacted reason and HTTP status", () => {
   assert(campaign.includes("safeProviderError(result.error||result.message||result.detail"), "provider error redaction is missing");
   assert(campaign.includes("http_status:resp.status"), "provider HTTP status is missing from event_data");
+  assert(campaign.includes("resp.status>=500&&!clearlyRejected"), "ambiguous provider 5xx responses must be marked unknown");
 });
 
 Deno.test("stalled sending jobs are recovered without retrying uncertain recipients", () => {
