@@ -8,39 +8,29 @@
 
 /app.html
   X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
 
 /login.html
   X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
 
 /ai-connections.html
   X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
 
 /billing-return.html
   X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
 
 /oauth/*
   X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
 
 /icon.svg
   Cache-Control: public, max-age=604800, immutable
 
 /guides/*
   Cache-Control: public, max-age=3600, must-revalidate
-
-/app.html
-  Referrer-Policy: no-referrer
-
-/login.html
-  Referrer-Policy: no-referrer
-
-/ai-connections.html
-  Referrer-Policy: no-referrer
-
-/billing-return.html
-  Referrer-Policy: no-referrer
-
-/oauth/*
-  Referrer-Policy: no-referrer
 
 /sozo/*
   Referrer-Policy: no-referrer
