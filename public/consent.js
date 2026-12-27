@@ -28,6 +28,14 @@
     window.dataLayer = window.dataLayer || [];
     window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
     window.gtag("js", new Date());
+    window.gtag("consent", "default", {
+      analytics_storage: "granted",
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+      functionality_storage: "granted",
+      security_storage: "granted"
+    });
     window.gtag("set", "page_location", safeCurrentUrl());
     window.gtag("set", "page_referrer", document.referrer ? (new URL(document.referrer)).origin + "/" : "");
 
@@ -57,9 +65,22 @@
       updatedAt: new Date().toISOString()
     };
     try { window.localStorage.setItem(CONSENT_KEY, JSON.stringify(value)); } catch (_) {}
-    if (analytics) loadAnalytics();
+    if (analytics) {
+      loadAnalytics();
+    } else if (gtmLoaded && typeof window.gtag === "function") {
+      window.gtag("consent", "update", {
+        analytics_storage: "denied",
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied"
+      });
+    }
     renderSettingsButton();
     closeBanner();
+    if (!analytics && gtmLoaded) {
+      // Reload into a clean no-analytics document after a visitor revokes consent.
+      window.location.reload();
+    }
   }
 
   var banner;
