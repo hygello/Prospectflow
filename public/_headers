@@ -6,6 +6,21 @@
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 
+/app.html
+  X-Robots-Tag: noindex, nofollow
+
+/login.html
+  X-Robots-Tag: noindex, nofollow
+
+/ai-connections.html
+  X-Robots-Tag: noindex, nofollow
+
+/billing-return.html
+  X-Robots-Tag: noindex, nofollow
+
+/oauth/*
+  X-Robots-Tag: noindex, nofollow
+
 /icon.svg
   Cache-Control: public, max-age=604800, immutable
 
