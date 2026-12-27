@@ -49,6 +49,8 @@
 <li><strong>Legal and safety recipients:</strong> authorities or other parties where disclosure is required by law or reasonably necessary to protect rights, safety and service integrity.</li>
 </ul>
 <p>We do not sell personal information or Google user data. We do not share mailbox content with advertisers.</p>
+<h2>7. Analytics and cookies</h2>
+<p>Optional website analytics are disabled by default. Google Tag Manager is loaded on public marketing pages only after a visitor explicitly accepts optional analytics. If analytics are rejected, the Google Tag Manager container is not loaded. When it is enabled, PlikoFlow removes query strings from public page URLs before loading the container and supplies query-free page location and referrer values. We do not load marketing analytics on application, sign-in, OAuth, verification or billing routes.</p>
 <h2>7. Retention and deletion</h2>
 <p>We keep account and workspace information while it is needed to provide the service, maintain your workspace, meet legal obligations, resolve disputes and enforce agreements. Synchronized messages and campaign records may remain in your workspace until you delete them or request account/data deletion. Disconnecting a mailbox removes its connection from your workspace and stops future access through that connection; it does not necessarily delete messages or campaign records already stored in your workspace. Contact us to request deletion of account information. Some records may be retained where legally required or for legitimate security and recordkeeping purposes.</p>
 <h2>8. Your choices and rights</h2>
@@ -62,29 +64,4 @@
 <h2>12. Contact</h2>
 <p>For questions or privacy requests, email <a href="mailto:plikoflowsolutions@gmail.com">plikoflowsolutions@gmail.com</a>.</p>
 </article></main>
-<footer class="wrap foot">© 2026 PlikoFlow · <a href="/">Home</a> · <a href="/terms.html">Terms of Service</a> · <a href="/cookie-policy.html">Cookie Policy</a> · <a href="/refund-policy.html">Refund Policy</a> · <a href="mailto:plikoflowsolutions@gmail.com">Contact</a></footer><style>
-.pf-legal-cookie{position:fixed;z-index:1200;left:14px;right:14px;bottom:14px;margin:auto;width:min(100% - 28px,740px);padding:17px;border:1px solid #424242;border-radius:15px;background:#171717;color:#f3f3f3;box-shadow:0 18px 70px #000b;font:14px/1.5 Inter,system-ui,sans-serif}
-.pf-legal-cookie p{margin:7px 0 12px;color:#c2c2c2}.pf-legal-cookie a{color:#c0c0c0}.pf-legal-cookie button{min-height:38px;padding:0 13px;margin:3px;border:1px solid #494949;border-radius:9px;background:transparent;color:#f3f3f3;font-weight:600}.pf-legal-cookie .primary{background:#adadad;color:#111111;border-color:#adadad}.pf-legal-cookie label{display:flex;align-items:center;gap:8px;margin:8px 0}.pf-legal-cookie-settings{display:none;border-top:1px solid #494949;margin-top:10px;padding-top:10px}.pf-legal-cookie-settings.open{display:block}
-@media(max-width:560px){.pf-legal-cookie{bottom:10px}.pf-legal-cookie button{width:calc(33.33% - 10px);padding:0 5px;font-size:12px}}
-</style>
-<script>
-(function(){
- const key="pf_cookie_consent_v1";
- function show(){
-  let saved=null;try{saved=JSON.parse(localStorage.getItem(key)||"null")}catch(e){}
-  if(saved)return;
-  const box=document.createElement("aside");box.className="pf-legal-cookie";box.setAttribute("role","dialog");box.setAttribute("aria-label","Cookie preferences");
-  box.innerHTML='<strong>Privacy and cookie choices</strong><p>Essential browser storage supports sign-in, security and core functions. Optional analytics are not currently enabled. Read our <a href="/cookie-policy.html">Cookie Policy</a> and <a href="/privacy.html">Privacy Policy</a>.</p><div><button data-choice="reject">Reject optional</button><button data-choice="customize">Customize</button><button class="primary" data-choice="accept">Accept all</button></div><div class="pf-legal-cookie-settings"><label><input type="checkbox" checked disabled> Essential storage (always active)</label><label><input type="checkbox" data-analytics> Optional analytics (currently not active)</label><button class="primary" data-choice="save">Save choices</button></div>';
-  document.body.appendChild(box);
-  box.addEventListener("click",function(ev){
-   const b=ev.target.closest("[data-choice]");if(!b)return;
-   const choice=b.dataset.choice;
-   if(choice==="customize"){box.querySelector(".pf-legal-cookie-settings").classList.add("open");return}
-   const analytics=choice==="accept"?true:choice==="reject"?false:!!box.querySelector("[data-analytics]").checked;
-   try{localStorage.setItem(key,JSON.stringify({necessary:true,analytics,choice,updatedAt:new Date().toISOString(),policyVersion:"1.0"}))}catch(e){}
-   box.remove();
-  });
- }
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",show);else show();
-})();
-</script></body></html>
+<footer class="wrap foot">© 2026 PlikoFlow · <a href="/">Home</a> · <a href="/terms.html">Terms of Service</a> · <a href="/cookie-policy.html">Cookie Policy</a> · <a href="/refund-policy.html">Refund Policy</a> · <a href="mailto:plikoflowsolutions@gmail.com">Contact</a></footer></body></html>
