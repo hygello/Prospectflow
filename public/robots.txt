@@ -1,0 +1,33 @@
+User-agent: Googlebot
+Allow: /
+Disallow: /app.html
+Disallow: /login.html
+Disallow: /ai-connections.html
+Disallow: /billing-return.html
+Disallow: /oauth/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /app.html
+Disallow: /login.html
+Disallow: /ai-connections.html
+Disallow: /billing-return.html
+Disallow: /oauth/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /app.html
+Disallow: /login.html
+Disallow: /ai-connections.html
+Disallow: /billing-return.html
+Disallow: /oauth/
+
+User-agent: *
+Allow: /
+Disallow: /app.html
+Disallow: /login.html
+Disallow: /ai-connections.html
+Disallow: /billing-return.html
+Disallow: /oauth/
+
+Sitemap: https://plikoflow.pages.dev/sitemap.xml
