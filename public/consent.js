@@ -66,7 +66,16 @@
     };
     try { window.localStorage.setItem(CONSENT_KEY, JSON.stringify(value)); } catch (_) {}
     if (analytics) {
-      loadAnalytics();
+      if (gtmLoaded && typeof window.gtag === "function") {
+        window.gtag("consent", "update", {
+          analytics_storage: "granted",
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied"
+        });
+      } else {
+        loadAnalytics();
+      }
     } else if (gtmLoaded && typeof window.gtag === "function") {
       window.gtag("consent", "update", {
         analytics_storage: "denied",
@@ -162,6 +171,14 @@
     settingsButton.textContent = "Cookie settings";
     settingsButton.setAttribute("aria-label", "Change cookie settings");
     settingsButton.addEventListener("click", function () {
+      if (gtmLoaded && typeof window.gtag === "function") {
+        window.gtag("consent", "update", {
+          analytics_storage: "denied",
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied"
+        });
+      }
       settingsButton.remove();
       settingsButton = null;
       try { window.localStorage.removeItem(CONSENT_KEY); } catch (_) {}
