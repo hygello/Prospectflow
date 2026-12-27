@@ -31,6 +31,7 @@
     window.gtag("set", "page_location", safeCurrentUrl());
     window.gtag("set", "page_referrer", document.referrer ? (new URL(document.referrer)).origin + "/" : "");
 
+    window.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
     var firstScript = document.getElementsByTagName("script")[0];
     var script = document.createElement("script");
     script.async = true;
