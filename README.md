@@ -51,7 +51,7 @@ The main app is static; no frontend build is required.
 
 Lead Finder searches for genuine businesses only. It excludes business directories, review/listing pages, editorial articles, job boards and personal social profiles without an official business website. Search sources include Tavily, Exa, OpenStreetMap, Overture Maps, Wikidata and relevant public GitHub organization profiles. Groq plans queries; Gemini is not used by Lead Finder.
 
-Verified business identities with an official website are deduplicated by domain into the owner-operated private business catalogue. That catalogue stores company-level identity and provenance only; it deliberately excludes contact names, email addresses, phone numbers, mailbox content and user notes.
+Only the owner-operated account's own searches populate the owner-operated private business catalogue; other customers' search results are never copied into it. Verified business identities with an official website are deduplicated by domain. The catalogue stores company-level identity and provenance only; it deliberately excludes contact names, email addresses, phone numbers, mailbox content and user notes.
 
 ### AI writing and saved drafts
 
