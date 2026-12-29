@@ -244,23 +244,29 @@ async function pfV87Osm(location,niche=""){
 }
 async function pfV87KeeLeadGithub(query:string,location:string,authHeader:string){
  const clean=String(query||"").replace(/\s+/g," ").trim().slice(0,100);
- if(clean.length<2||!location)return {results:[],status:"skipped"};
+ if(clean.length<2||!location)return {results:[],status:"skipped",provider:"github_organizations"};
+ const token=Deno.env.get("GITHUB_ACTIONS_TOKEN")?.trim()||"";
+ const headers:Record<string,string>={"Accept":"application/vnd.github+json","User-Agent":"PlikoFlowLeadFinder/1.0","X-GitHub-Api-Version":"2022-11-28"};
+ if(token)headers.Authorization="Bearer "+token;
  try{
-  const response=await fetch("https://pliko-scrapy-crawler.onrender.com/keelead/github-organizations",{
-   method:"POST",headers:{"Authorization":authHeader,"Content-Type":"application/json"},
-   body:JSON.stringify({query:clean,location,count:3}),signal:AbortSignal.timeout(24000)
-  });
-  if(!response.ok)return {results:[],status:"http_"+response.status};
-  const data=await response.json();
-  const results=(Array.isArray(data.results)?data.results:[]).filter((item:any)=>item&&typeof item.name==="string"&&item.name.trim()&&typeof item.source_url==="string"&&/^https:\/\/github\.com\//i.test(item.source_url)).map((item:any)=>({
-   title:item.name.trim().slice(0,180),link:typeof item.website==="string"&&/^https?:\/\//i.test(item.website)?item.website:item.source_url,
-   source_url:item.source_url,website:typeof item.website==="string"&&/^https?:\/\//i.test(item.website)?item.website:null,
-   email:typeof item.email==="string"?cleanEmail(item.email):null,location:typeof item.location==="string"?item.location:null,
-   snippet:[item.description,item.location,clean].filter(Boolean).join(" | ").slice(0,900),
-   source:"keelead_github",search_provider:"KeeLead / GitHub Organizations",search_source:"github_organizations"
-  }));
-  return {results,status:results.length?"working":"empty"};
- }catch(error){console.warn("GitHub organization discovery unavailable",String((error as any)?.message||error));return {results:[],status:"unavailable"};}
+  const searchQuery=[clean,location,"type:org"].filter(Boolean).join(" ");
+  const response=await fetch("https://api.github.com/search/users?q="+encodeURIComponent(searchQuery)+"&per_page=10",{headers,signal:AbortSignal.timeout(12000)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)return {results:[],status:"http_"+response.status,provider:"github_organizations",authenticated:!!token};
+  const accounts=(Array.isArray(data.items)?data.items:[]).filter((x:any)=>x&&x.type==="Organization"&&/^[A-Za-z0-9-]{1,39}$/.test(String(x.login||""))).slice(0,6);
+  const detailQueue=[...accounts],details:any[]=[];
+  const workers=Array.from({length:3},async()=>{while(detailQueue.length){const item=detailQueue.shift();if(!item)break;try{
+   const r=await fetch("https://api.github.com/orgs/"+encodeURIComponent(item.login),{headers,signal:AbortSignal.timeout(9000)});
+   if(!r.ok)continue;const d=await r.json();
+   const blog=String(d.blog||"").trim();const safeWebsite=blog?(()=>{try{const u=new URL(/^https?:\/\//i.test(blog)?blog:"https://"+blog);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password?u.toString():null}catch{return null}})():null;
+   const orgLocation=String(d.location||"").trim();
+   const name=String(d.name||item.login).trim();
+   const description=String(d.description||"").trim();
+   details.push({title:name.slice(0,180),link:safeWebsite||String(d.html_url||item.html_url),source_url:String(d.html_url||item.html_url),website:safeWebsite,email:typeof d.email==="string"?cleanEmail(d.email):null,location:orgLocation||location,snippet:[description,orgLocation,clean].filter(Boolean).join(" | ").slice(0,900),source:"keelead_github",search_provider:"GitHub Organizations API",search_source:"github_organizations",github_login:item.login,github_followers:Number(d.followers||0)});
+  }catch(e){console.warn("GitHub organization detail lookup failed",String((e as any)?.message||e))}}});
+  await Promise.all(workers);
+  return {results:details,status:details.length?"working":"empty",provider:"github_organizations",authenticated:!!token,accounts_found:accounts.length};
+ }catch(error){console.warn("GitHub organization discovery unavailable",String((error as any)?.message||error));return {results:[],status:"unavailable",provider:"github_organizations"};}
 }
 async function pfV87Overture(niche:string,location:string,bounds:any,searchId:string,callbackToken:string,db:any,urls:string[],usernames:string[]){
  if(pfV87IsGlobalLocation(location))return {results:[],status:"skipped",runner_status:"worldwide_requires_regional_batches"};
@@ -308,6 +314,7 @@ async function pfV87Wikidata(niche:string,location:string){
  const cityName=String(location||"").split(",")[0].trim();
  const industryQuery=(()=>{
   const n=String(niche||"").toLowerCase();
+  if(/computer hardware|laptop|notebook|motherboard|semiconductor|chip manufacturer|electronics manufacturing|computer assembly|pc manufacturer|oem|odm/.test(n))return "computer hardware industry";
   if(/artificial intelligence|\bAI\b|machine learning|data science/.test(n))return "artificial intelligence";
   if(/web developer|web development|software|technology|it services/.test(n))return "software industry";
   if(/lawyer|legal|attorney|solicitor|barrister/.test(n))return "legal services";
@@ -664,7 +671,7 @@ Deno.serve(async (req: Request) => {
       const queryList=manufacturerQueries||((plan.queries||[]).slice(0,deepSearch?6:4));
       const searchQueryList=queryList.slice(0,manufacturerSearch?12:(deepSearch?6:3));
       const batches:any[]=[];
-      providerStatus={tavily:"not_configured",exa:"not_configured",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run",tavily_calls:0,exa_calls:0,queries_used:searchQueryList.length};
+      providerStatus={tavily:"not_configured",exa:"not_configured",github_organizations:"not_run",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run",tavily_calls:0,exa_calls:0,queries_used:searchQueryList.length};
       const keeleadQuery=[niche,...keywords].filter(Boolean).join(" ");
       const isTechNiche=/software|web developer|web development|technology|tech|it services|app developer|artificial intelligence|\bAI\b|machine learning|cybersecurity|data science|programming/i.test(niche);
       const keeleadPromise=isTechNiche&&["businesses","both"].includes(targetType)?pfV87KeeLeadGithub(keeleadQuery,location,authHeader):Promise.resolve({results:[],status:"skipped"});
