@@ -895,7 +895,7 @@ async function pfSendCampaignNow(campaignId,jobId,acknowledge){
   if(!currentJob)throw new Error('The send process did not return a resumable job ID.');
   acknowledge=true;loops++;
  }
- await pfDb.from('campaigns').update({status:pausedByUser?'paused':remaining===0?(totalSent>0?'completed':'failed'):'queued',updated_at:new Date().toISOString()}).eq('id',campaignId).eq('user_id',pfSession.user.id);
+ await pfDb.from('campaigns').update({status:pausedByUser?'paused':remaining===0?'completed':'ready',updated_at:new Date().toISOString()}).eq('id',campaignId).eq('user_id',pfSession.user.id);
  await pfLoadWorkspaceData();draw(1);
  toast(pausedByUser?'Campaign paused. '+totalSent+' sent in this run; '+remaining+' remain.':rateLimited?'Mailbox send limit reached. '+totalSent+' sent; '+remaining+' remain pending. Resume after 60 seconds.':'Campaign batch finished: '+totalSent+' sent, '+totalFailed+' failed'+(remaining?' · '+remaining+' remaining':'')+'.');
  if(remaining>0)sheet('<h2>Campaign paused</h2><p class="body">'+totalSent+' sent in this run. '+remaining+' recipients remain. '+(pausedByUser?'You can resume whenever you are ready.':rateLimited?'Wait for the mailbox limit to clear, then continue.':'Continue when ready.')+'</p><button class="btn f" data-a="campaign-resume" data-v="'+campaignId+'" data-job="'+(currentJob||'')+'">Continue sending</button><button class="btn g f" data-a="cancel">Close</button>');
