@@ -249,11 +249,12 @@ async function pfV87KeeLeadGithub(query:string,location:string,authHeader:string
  const headers:Record<string,string>={"Accept":"application/vnd.github+json","User-Agent":"PlikoFlowLeadFinder/1.0","X-GitHub-Api-Version":"2022-11-28"};
  if(token)headers.Authorization="Bearer "+token;
  try{
-  const searchQuery=[clean,location,"type:org"].filter(Boolean).join(" ");
-  const response=await fetch("https://api.github.com/search/users?q="+encodeURIComponent(searchQuery)+"&per_page=10",{headers,signal:AbortSignal.timeout(12000)});
-  const data=await response.json().catch(()=>({}));
+  const searchQuery=[clean,"type:org",'location:"'+location.replace(/["\\]/g," ") + '"' ].filter(Boolean).join(" ");
+  let response=await fetch("https://api.github.com/search/users?q="+encodeURIComponent(searchQuery)+"&per_page=10",{headers,signal:AbortSignal.timeout(12000)});
+  let data=await response.json().catch(()=>({}));
   if(!response.ok)return {results:[],status:"http_"+response.status,provider:"github_organizations",authenticated:!!token};
-  const accounts=(Array.isArray(data.items)?data.items:[]).filter((x:any)=>x&&x.type==="Organization"&&/^[A-Za-z0-9-]{1,39}$/.test(String(x.login||""))).slice(0,6);
+  let accounts=(Array.isArray(data.items)?data.items:[]).filter((x:any)=>x&&x.type==="Organization"&&/^[A-Za-z0-9-]{1,39}$/.test(String(x.login||""))).slice(0,6);
+  if(!accounts.length){response=await fetch("https://api.github.com/search/users?q="+encodeURIComponent(clean+" type:org")+"&per_page=10",{headers,signal:AbortSignal.timeout(12000)});data=await response.json().catch(()=>({}));if(response.ok)accounts=(Array.isArray(data.items)?data.items:[]).filter((x:any)=>x&&x.type==="Organization"&&/^[A-Za-z0-9-]{1,39}$/.test(String(x.login||""))).slice(0,6);else return {results:[],status:"http_"+response.status,provider:"github_organizations",authenticated:!!token};}
   const detailQueue=[...accounts],details:any[]=[];
   const workers=Array.from({length:3},async()=>{while(detailQueue.length){const item=detailQueue.shift();if(!item)break;try{
    const r=await fetch("https://api.github.com/orgs/"+encodeURIComponent(item.login),{headers,signal:AbortSignal.timeout(9000)});
@@ -262,7 +263,7 @@ async function pfV87KeeLeadGithub(query:string,location:string,authHeader:string
    const orgLocation=String(d.location||"").trim();
    const name=String(d.name||item.login).trim();
    const description=String(d.description||"").trim();
-   details.push({title:name.slice(0,180),link:safeWebsite||String(d.html_url||item.html_url),source_url:String(d.html_url||item.html_url),website:safeWebsite,email:typeof d.email==="string"?cleanEmail(d.email):null,location:orgLocation||location,snippet:[description,orgLocation,clean].filter(Boolean).join(" | ").slice(0,900),source:"keelead_github",search_provider:"GitHub Organizations API",search_source:"github_organizations",github_login:item.login,github_followers:Number(d.followers||0)});
+   details.push({title:name.slice(0,180),link:safeWebsite||String(d.html_url||item.html_url),source_url:String(d.html_url||item.html_url),website:safeWebsite,email:typeof d.email==="string"?cleanEmail(d.email):null,location:orgLocation||null,snippet:[description,orgLocation,clean].filter(Boolean).join(" | ").slice(0,900),source:"keelead_github",search_provider:"GitHub Organizations API",search_source:"github_organizations",github_login:item.login,github_followers:Number(d.followers||0)});
   }catch(e){console.warn("GitHub organization detail lookup failed",String((e as any)?.message||e))}}});
   await Promise.all(workers);
   return {results:details,status:details.length?"working":"empty",provider:"github_organizations",authenticated:!!token,accounts_found:accounts.length};
