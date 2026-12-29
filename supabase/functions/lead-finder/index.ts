@@ -129,6 +129,7 @@ async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
  }catch(e){
   return {queries:queriesFor(niche,location,keywords,sources,targetType).slice(0,deep?8:6).map(x=>({...x,q:x.q+' "'+location.replace(/["']/g," ")+'"'})),provider:"deterministic_fallback",fallback:true,error:String((e as any)?.message||e),provider_diagnostics:diag};
  }
+}
 function pfV87NicheTerms(niche:string):string[]{
  const n=String(niche||"").toLowerCase();
  const groups:[RegExp,string[]][]=[
