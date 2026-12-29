@@ -790,26 +790,28 @@ Deno.serve(async (req: Request) => {
     }
     // Add only verified organization-level facts to the owner's private catalogue.
     // No personal contact names, emails, phone numbers, customer notes, or user search data are copied.
-    const catalogByDomain=new Map<string,any>();
-    for(const item of enriched){
-      const domain=websiteKey(item.website);
-      if(!domain||!item.business_name||Number(item.confidence||0)<0.7)continue;
-      catalogByDomain.set(domain,{
-        normalized_domain:domain,
-        business_name:String(item.business_name).slice(0,180),
-        website:String(item.website).slice(0,500),
-        industry:String(item.industry||niche).slice(0,120),
-        location:String(item.location||location||"").slice(0,180),
-        source_url:String(item.source_url||item.website).slice(0,800),
-        source_provider:String(item.raw_result?.search_provider||item.source||"public_web").slice(0,100),
-        verification_evidence:{confidence:Number(item.confidence||0),official_website_checked:true,discovery_source:String(item.source||"public_web")}
-      });
-    }
-    let businessCatalogUpserted=0,businessCatalogStatus="not_needed";
-    if(catalogByDomain.size){
-      const {data:catalogCount,error:catalogError}=await db.rpc("pf_upsert_business_catalog",{p_rows:[...catalogByDomain.values()]});
-      if(catalogError){businessCatalogStatus="write_failed";console.warn("Private business catalogue write failed",catalogError.message);}
-      else{businessCatalogUpserted=Number(catalogCount||0);businessCatalogStatus="updated";}
+    let businessCatalogUpserted=0,businessCatalogStatus=lifetime?"not_needed":"owner_only";
+    if(lifetime){
+      const catalogByDomain=new Map<string,any>();
+      for(const item of enriched){
+        const domain=websiteKey(item.website);
+        if(!domain||!item.business_name||Number(item.confidence||0)<0.7)continue;
+        catalogByDomain.set(domain,{
+          normalized_domain:domain,
+          business_name:String(item.business_name).slice(0,180),
+          website:String(item.website).slice(0,500),
+          industry:String(item.industry||niche).slice(0,120),
+          location:String(item.location||location||"").slice(0,180),
+          source_url:String(item.source_url||item.website).slice(0,800),
+          source_provider:String(item.raw_result?.search_provider||item.source||"public_web").slice(0,100),
+          verification_evidence:{confidence:Number(item.confidence||0),official_website_checked:true,discovery_source:String(item.source||"public_web")}
+        });
+      }
+      if(catalogByDomain.size){
+        const {data:catalogCount,error:catalogError}=await db.rpc("pf_upsert_business_catalog",{p_rows:[...catalogByDomain.values()]});
+        if(catalogError){businessCatalogStatus="write_failed";console.warn("Private business catalogue write failed",catalogError.message);}
+        else{businessCatalogUpserted=Number(catalogCount||0);businessCatalogStatus="updated";}
+      }
     }
     const {data:monthlyProviderUsage}=await db.from("lead_search_provider_monthly_usage").select("provider,successful_calls,free_units_used,paid_cost_usd,month_start").eq("month_start",monthStart);
     const {data:userProviderUsage}=await db.from("lead_search_user_provider_usage").select("provider,successful_calls,estimated_cost_usd").eq("user_id",user.id).eq("month_start",monthStart);
