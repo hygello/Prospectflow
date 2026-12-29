@@ -106,55 +106,12 @@ async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
  const globalSearch=pfV87IsGlobalLocation(location);
  const system="Return JSON only: {queries:[{q,source}]}. Plan 4-8 precise public-web searches for real businesses, professionals or creators. "+(globalSearch?"This is a worldwide search: do not require a city or country, and search manufacturers and companies across all countries.":"Include the exact location in quotes in every query.")+" Respect target type and selected sources. For manufacturing niches, prioritize actual manufacturers, factories, OEM/ODM producers, assembly plants and component makers; exclude retailers and repair shops. Never invent facts or contacts. Exclude adult content. Do not search job boards, job listings, vacancies, recruitment pages or hiring results. Never use site:indeed.com, site:glassdoor.com, site:monster.com or LinkedIn /jobs pages. If LinkedIn is selected, search only company pages or public professional profiles, not jobs.";
  const payload={niche,location,target_type:targetType,keywords,selected_sources:sources,deep_search:deep};
- const keyNames=["GEMINI_API_KEY","GOOGLE_GEMINI_API_KEY","GOOGLE_API_KEY","GEMINI_KEY","GEMINI_API"];
- const gemEntry=keyNames.map(name=>({name,value:Deno.env.get(name)?.trim()||""})).find(x=>x.value);
  const groqEntry=["GROQ_API_KEY","GROQ_API_TOKEN"].map(name=>({name,value:Deno.env.get(name)?.trim()||""})).find(x=>x.value);
- const gem=gemEntry?.value, key=groqEntry?.value;
- const diag:any={gemini_key_present:!!gem,gemini_key_source:gemEntry?.name||null,groq_key_present:!!key,groq_key_source:groqEntry?.name||null,gemini_models_http_status:null,gemini_available_flash_models:[],gemini_selected_model:null,gemini_generate_http_status:null,gemini_google_error_status:null,gemini_google_error_message:null,gemini_elapsed_ms:null};
+ const key=groqEntry?.value;
+ const diag:any={groq_key_present:!!key,groq_key_source:groqEntry?.name||null,groq_http_status:null,groq_error:null};
  try{
-  let content="",provider="",geminiError="",groqError="";
-  if(gem){
-   const started=Date.now();
-   try{
-    const listResponse=await fetch("https://generativelanguage.googleapis.com/v1beta/models?key="+encodeURIComponent(gem),{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(8000)});
-    const listData=await listResponse.json().catch(()=>({}));
-    diag.gemini_models_http_status=listResponse.status;
-    if(!listResponse.ok)throw new Error(listData.error?.message||("Gemini model-list HTTP "+listResponse.status));
-    const available=(listData.models||[]).filter((m:any)=>Array.isArray(m.supportedGenerationMethods)&&m.supportedGenerationMethods.includes("generateContent")).map((m:any)=>String(m.name||"").replace(/^models\//,""));
-    const flash=available.filter((name:string)=>/flash/i.test(name)&&!/audio|image|embedding/i.test(name));
-    diag.gemini_available_flash_models=flash.slice(0,20);
-    const preferred=["gemini-3.5-flash-lite","gemini-2.5-flash-lite","gemini-3.1-flash-lite","gemini-flash-lite-latest","gemini-3.5-flash","gemini-2.5-flash"];
-    const candidates=[...preferred.filter(name=>flash.includes(name)),...flash.filter((name:string)=>!preferred.includes(name))];
-    if(!candidates.length)throw new Error("Gemini key authenticated, but Google returned no Flash model with generateContent support. Available models: "+available.slice(0,12).join(", "));
-    const attempts:any[]=[];let lastGeminiError="";
-    for(const model of candidates.slice(0,6)){
-      diag.gemini_selected_model=model;
-      try{
-        const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(gem),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{parts:[{text:JSON.stringify(payload)}]}],generationConfig:{temperature:0.15,responseMimeType:"application/json"}}),signal:AbortSignal.timeout(10000)});
-        const data=await response.json().catch(()=>({}));
-        attempts.push({model,http_status:response.status,error_status:data.error?.status||null});
-        diag.gemini_generate_http_status=response.status;
-        if(!response.ok){
-          lastGeminiError=data.error?.message||("Gemini generateContent HTTP "+response.status);
-          diag.gemini_google_error_status=data.error?.status||null;
-          diag.gemini_google_error_message=lastGeminiError;
-          if(response.status===404||response.status===408||response.status===429||response.status>=500||data.error?.status==="UNAVAILABLE"||data.error?.status==="RESOURCE_EXHAUSTED"||/no longer available|not found|not supported|temporarily unavailable|high demand/i.test(lastGeminiError))continue;
-          throw new Error(lastGeminiError);
-        }
-        const candidateText=data.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join("")||"";
-        if(!candidateText)throw new Error("Gemini returned HTTP 200 but no candidate text. finishReason="+String(data.candidates?.[0]?.finishReason||"unknown"));
-        content=candidateText;provider="gemini";diag.gemini_selected_model=model;break;
-      }catch(modelError){
-        lastGeminiError=String((modelError as any)?.message||modelError);
-        if(!/404|408|429|5\d\d|UNAVAILABLE|RESOURCE_EXHAUSTED|temporarily unavailable|high demand|timed out|timeout|network|fetch failed|connection reset|aborted|no longer available|not found|not supported/i.test(lastGeminiError))throw modelError;
-      }
-    }
-    diag.gemini_model_attempts=attempts;
-    if(!content)throw new Error(lastGeminiError||"No listed Gemini Flash model accepted generateContent.");
-   }catch(e){geminiError=String((e as any)?.message||e);diag.gemini_error=geminiError}
-   finally{diag.gemini_elapsed_ms=Date.now()-started}
-  }else{geminiError="GEMINI_KEY_NOT_VISIBLE_IN_EDGE_FUNCTION_ENVIRONMENT";diag.gemini_error=geminiError}
-  if(!content&&key){
+  let content="",provider="",groqError="";
+  if(key){
    try{
     const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:"llama-3.3-70b-versatile",temperature:0.15,max_tokens:900,response_format:{type:"json_object"},messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}]}),signal:AbortSignal.timeout(10000)});
     const d=await r.json().catch(()=>({}));
@@ -164,15 +121,14 @@ async function pfV87Plan(niche,location,targetType,keywords,sources,deep){
     if(!content)throw new Error("Groq returned empty content");
     provider="groq";
    }catch(e){groqError=String((e as any)?.message||e);diag.groq_error=groqError}
-  }else if(!content&&!key){groqError="GROQ_KEY_NOT_VISIBLE_IN_EDGE_FUNCTION_ENVIRONMENT"}
-  if(!content)throw new Error([geminiError&&("Gemini: "+geminiError),groqError&&("Groq: "+groqError)].filter(Boolean).join(" | ")||"AI planner returned no content");
+  }else{groqError="GROQ_KEY_NOT_VISIBLE_IN_EDGE_FUNCTION_ENVIRONMENT";diag.groq_error=groqError}
+  if(!content)throw new Error(groqError||"Groq query planner returned no content");
   const parsed=JSON.parse(content.trim()),queries=(Array.isArray(parsed.queries)?parsed.queries:[]).map((x:any)=>({q:String(x.q||"").trim().slice(0,400),source:String(x.source||"web")})).filter((x:any)=>x.q).slice(0,deep?8:6).map((x:any)=>({...x,q:x.q+" -porn -xxx -escort -adult"}));
-  if(queries.length>=3)return {queries,provider,fallback:false,provider_diagnostics:diag,provider_errors:{gemini:geminiError||null,groq:groqError||null}};
+  if(queries.length>=3)return {queries,provider,fallback:false,provider_diagnostics:diag,provider_errors:{groq:groqError||null}};
   throw new Error("AI planner returned too few queries");
  }catch(e){
   return {queries:queriesFor(niche,location,keywords,sources,targetType).slice(0,deep?8:6).map(x=>({...x,q:x.q+' "'+location.replace(/["']/g," ")+'"'})),provider:"deterministic_fallback",fallback:true,error:String((e as any)?.message||e),provider_diagnostics:diag};
  }
-}
 function pfV87NicheTerms(niche:string):string[]{
  const n=String(niche||"").toLowerCase();
  const groups:[RegExp,string[]][]=[
