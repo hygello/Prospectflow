@@ -53,6 +53,17 @@ Lead Finder searches for genuine businesses only. It excludes business directori
 
 Verified business identities with an official website are deduplicated by domain into the owner-operated private business catalogue. That catalogue stores company-level identity and provenance only; it deliberately excludes contact names, email addresses, phone numbers, mailbox content and user notes.
 
+### AI writing and saved drafts
+
+Personalized outreach emails and reply suggestions use the Gemini 2.5 Flash API endpoint only. Lead Finder does not use Gemini; Groq handles query planning and inbox classification.
+
+- Per-user Gemini allowance: 8 requests in a rolling 24-hour window.
+- Per-user burst protection: 5 requests in 10 minutes.
+- There is no shared project-wide daily Gemini cap.
+- Google controls model lifecycle and serving. A request addressed to the retired Gemini 2.5 Flash model name may be routed by Google to a newer compatible model; PlikoFlow records returned model-version telemetry rather than claiming it can override Google's routing.
+
+Single-prospect email drafts are stored in the user-owned, subscription-guarded prospect_email_drafts table and autosaved while edited. Campaign-specific personalized messages remain stored with their campaign recipients.
+
 ## Environment variables (names only)
 
 Never put values in this README, source control, screenshots, support messages, or logs.
