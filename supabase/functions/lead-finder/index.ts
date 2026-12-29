@@ -673,7 +673,7 @@ Deno.serve(async (req: Request) => {
       const batches:any[]=[];
       providerStatus={tavily:"not_configured",exa:"not_configured",github_organizations:"not_run",keelead_github:"not_run",overture_maps:"not_run",wikidata:"not_run",tavily_calls:0,exa_calls:0,queries_used:searchQueryList.length};
       const keeleadQuery=[niche,...keywords].filter(Boolean).join(" ");
-      const isTechNiche=/software|web developer|web development|technology|tech|it services|app developer|artificial intelligence|\bAI\b|machine learning|cybersecurity|data science|programming/i.test(niche);
+      const isTechNiche=/software|web developer|web development|technology|tech|it services|app developer|artificial intelligence|\bAI\b|machine learning|cybersecurity|data science|programming|computer hardware|laptop|notebook|semiconductor|motherboard|electronics manufacturing|computer assembly|\bOEM\b|\bODM\b/i.test(niche);
       const keeleadPromise=isTechNiche&&["businesses","both"].includes(targetType)?pfV87KeeLeadGithub(keeleadQuery,location,authHeader):Promise.resolve({results:[],status:"skipped"});
       for(let queryIndex=0;queryIndex<searchQueryList.length;queryIndex++){
         if(queryIndex>0)await wait(1000);
@@ -703,7 +703,7 @@ Deno.serve(async (req: Request) => {
       }).filter(Boolean)))].slice(0,3);
       const [keeleadResult,overtureResult,wikidataResult]=await Promise.all([keeleadPromise,["businesses","both"].includes(targetType)?pfV87Overture(niche,location,osm?.bounds,search.id,runnerCallbackToken,db,runnerUrls,runnerUsernames):Promise.resolve({results:[],status:"skipped"}),["businesses","both"].includes(targetType)?pfV87Wikidata(niche,location):Promise.resolve({results:[],status:"skipped"})]);
       overture=overtureResult;wikidata=wikidataResult;
-      providerStatus.keelead_github=keeleadResult.status;providerStatus.overture_maps=overture.status;providerStatus.python_discovery_runner=overture.runner_status||"not_run";providerStatus.wikidata=wikidata.status;
+      providerStatus.github_organizations=keeleadResult.status;providerStatus.keelead_github=keeleadResult.status;providerStatus.overture_maps=overture.status;providerStatus.python_discovery_runner=overture.runner_status||"not_run";providerStatus.wikidata=wikidata.status;
       if(keeleadResult.results?.length)rawCandidates.push(...keeleadResult.results.map((item:any)=>({...item,query:keeleadQuery})));
       if(overture.results?.length)rawCandidates.push(...overture.results);
       const socialDiscovery= overture.python_runner?.social_discovery;
