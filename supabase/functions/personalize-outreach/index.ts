@@ -124,17 +124,6 @@ async function aiSuggestedReplies(details:any){
   return {replies,ai_used:true,provider:"gemini"};
  }catch(e){console.error("Gemini reply suggestions failed",e);return {error:"Gemini did not respond in time. Please try again.",status:504}}
 }
-function fallbackOpener(company:string,category:string,location:string,detail:string){const b=company||"your business",k=category||"business",place=location?" in "+location:"";if(detail)return "Your website lists "+detail+".";return "I found "+b+" while searching for "+k+" businesses"+place+"."}
-function makeCopy(p:any,site:any,ai:any,campaignContext:string,campaignSubject:string){
- const company=String(site.company||p.company_name||"").trim(),contact=String(p.contact_name||"").trim(),first=contact&&!["there","unknown","n/a","owner"].includes(contact.toLowerCase())?contact.split(/\s+/)[0]:"there",greeting=first==="there"?"Hi there,":"Hi "+first+",",detail=String(site.detail||"").trim(),notes=String(site.notes||"").trim(),offer=String(campaignContext||"").trim(),direction=String(campaignSubject||"").trim(),fact=detail||notes,factIntro=detail?"Your website says: ":"The prospect notes say: ";
- const subject=direction?direction.slice(0,90):(fact?"A question about "+company:"A note for "+company);
- let body="";
- if(fact&&offer)body=greeting+"\n\n"+factIntro+fact.replace(/[.?!]+$/,"")+". I’m reaching out because "+offer.replace(/[.?!]+$/,"")+". Would this be relevant to your work at "+company+"?";
- else if(fact)body=greeting+"\n\n"+factIntro+fact.replace(/[.?!]+$/,"")+". I wanted to ask who would be the right person to contact about a business enquiry at "+company+". Would that be you?";
- else if(offer)body=greeting+"\n\nI’m reaching out because "+offer.replace(/[.?!]+$/,"")+". Would this be relevant to your work at "+company+", or is there someone else I should contact?";
- else throw new Error("There is not enough verified information to write a useful email. Add a clear offer or a relevant prospect note and try again.");
- return {subject,body,insight:detail||notes,company,format:"Factual fallback",ai_used:false,ai_provider:"fallback"};
-}
 Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return out(405,{error:"Method not allowed"});
  const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,root=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!root)return out(500,{error:"Service unavailable."});
  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");const auth=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}}});const {data:u,error:ue}=await auth.auth.getUser(token);if(ue||!u.user)return out(401,{error:"Sign in again."});
