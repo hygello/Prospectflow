@@ -125,7 +125,7 @@ The webhook verification hash must match the value stored as `FLW_SECRET_HASH` i
 
 ### Repository scan
 
-The published repository tree currently contains no `backup.zip`, `site.zip`, `database.sql`, `.env`, SQL dump, or other backup archive. The `.gitignore` excludes environment files, common backup archives/dumps, and private key/certificate files. Never put a backup in the Render publish directory; files there are public.
+The published repository tree currently contains no `backup.zip`, `site.zip`, `database.sql`, `.env`, SQL dump, or other backup archive. The `.gitignore` excludes environment files, common backup archives/dumps, and private key/certificate files. Never put a backup in the Cloudflare Pages public build directory or any public website asset folder.
 
 The connected Supabase organization is currently on the **Free** plan. Supabase documents automatic daily database backups for Pro, Team, and Enterprise projects; Free projects should export their data regularly with the Supabase CLI `db dump` command. No scheduled export, private off-site storage, or encrypted backup copy is currently configured. Set up and test that process before relying on disaster recovery.
 
@@ -143,11 +143,11 @@ The connected Supabase organization is currently on the **Free** plan. Supabase 
 3. Prefer restoring to a separate recovery project first. Validate users, subscriptions, payment records, RLS, Edge Functions and mailbox connection records before switching production.
 4. A direct production restore can overwrite newer data. Coordinate a maintenance window and stop writes first. Follow the Supabase CLI restore instructions for the backup format you exported.
 5. Re-deploy Edge Functions from this repository and re-enter required secrets in Supabase Function Secrets. Secret values are not stored in this repository.
-6. Recheck the Flutterwave webhook, Google/Microsoft OAuth redirect URLs, Render environment variables and Supabase client configuration.
+6. Recheck the Flutterwave webhook, Google/Microsoft OAuth redirect URLs, Supabase Function Secrets and Supabase client configuration.
 
 ### Encrypted off-site copies
 
-Export database backups only to private storage outside this repository and outside Render's publish directory. Encrypt exports locally (for example, with age or GPG) before uploading to private object storage. Keep the encryption recovery key separately in the password manager and test restores periodically. Never store the key beside the backup.
+Export database backups only to private storage outside this repository and outside the public website build directory. Encrypt exports locally (for example, with age or GPG) before uploading to private object storage. Keep the encryption recovery key separately in the password manager and test restores periodically. Never store the key beside the backup.
 
 ## Security notes
 
