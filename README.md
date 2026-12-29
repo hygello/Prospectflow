@@ -76,7 +76,7 @@ Never put values in this README, source control, screenshots, support messages, 
 - `EMAIL_VAULT_KEY`
 - `UNSUBSCRIBE_SECRET`
 
-The main Render Static Site does not require server environment variables. Its Supabase publishable key is public by design. Service-role, payment, OAuth and provider secrets must remain in Supabase Function Secrets.
+The Cloudflare Pages frontend does not require server environment variables. Its Supabase publishable key is public by design. Service-role, payment, OAuth and provider secrets must remain in Supabase Function Secrets.
 
 ## Deploy
 
