@@ -13,6 +13,12 @@ class OvertureAdapterTests(unittest.TestCase):
         self.assertEqual(result["phone"],"+2348000000000")
         self.assertEqual(result["source"],"overture_maps")
 
+    def test_maps_computer_hardware_and_semiconductor_business_categories(self):
+        hardware={"properties":{"names":{"primary":"Example Computer Hardware"},"taxonomy":{"primary":"computer_hardware"},"confidence":0.9,"websites":["https://example.com"]}}
+        self.assertIsNotNone(_feature_to_result(hardware,"computer hardware manufacturers","Port Harcourt, Nigeria"))
+        chip={"properties":{"names":{"primary":"Example Semiconductor"},"taxonomy":{"primary":"semiconductor"},"confidence":0.9}}
+        self.assertIsNotNone(_feature_to_result(chip,"semiconductor manufacturers","Port Harcourt, Nigeria"))
+
     def test_rejects_wrong_category_and_low_confidence(self):
         feature={"properties":{"names":{"primary":"Generic Shop"},"taxonomy":{"primary":"clothing_store"},"confidence":0.9}}
         self.assertIsNone(_feature_to_result(feature,"schools","Owerri"))
