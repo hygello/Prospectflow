@@ -16,10 +16,11 @@ Store credentials and recovery codes in a password manager. Share access only us
 | Flutterwave | Subscription checkout, transaction verification and webhook | Merchant account |
 | Google Cloud | Gmail OAuth client | Project owner account |
 | Microsoft Entra ID / Azure | Outlook / Microsoft Graph OAuth client | App-registration owner account |
-| Groq (optional) | AI personalization, if enabled | Groq account |
-| Google AI Studio (optional) | Gemini personalization, if enabled | Google AI Studio account |
-| Serper (optional) | Search fallback, if enabled | Serper account |
-| Brave Search (optional) | Search fallback, if enabled | Brave Search account |
+| Groq | Lead Finder query planning and inbox classification | Groq account |
+| Google AI Studio | Personalized outreach and reply suggestions only | Google AI Studio account |
+| Tavily and Exa | Public business discovery search | Provider accounts / configured free quotas |
+| OpenStreetMap, Overture Maps and Wikidata | Public business/location discovery | Public data sources |
+| GitHub | Public organization discovery for relevant technology searches | GitHub account / public API access |
 | Mailbox providers | User-connected Gmail, Outlook, or other IMAP/SMTP mailboxes | Each mailbox owner's own provider account/app password |
 
 ### Domain and sign-in
@@ -46,24 +47,15 @@ The main app is static; no frontend build is required.
 4. Open the local URL printed by the server. Do not use `file://`; authentication and API requests need an HTTP origin.
 5. The Supabase project URL and publishable key in browser code are public client configuration. Never put a service-role/secret key in frontend code.
 
-### Run the Google public-search relay
+### Lead Finder discovery architecture
 
-Use Node.js 20 or newer. From the repository root:
-```sh
-cd prospectflow-google-proxy
-node server.js
-```
-The service uses Node's built-in HTTP and fetch APIs. It listens on `PORT`, defaulting to `10000`. Set its required environment variables in the shell or private environment configuration; do not commit a local `.env`.
+Lead Finder searches for genuine businesses only. It excludes business directories, review/listing pages, editorial articles, job boards and personal social profiles without an official business website. Search sources include Tavily, Exa, OpenStreetMap, Overture Maps, Wikidata and relevant public GitHub organization profiles. Groq plans queries; Gemini is not used by Lead Finder.
+
+Verified business identities with an official website are deduplicated by domain into the owner-operated private business catalogue. That catalogue stores company-level identity and provenance only; it deliberately excludes contact names, email addresses, phone numbers, mailbox content and user notes.
 
 ## Environment variables (names only)
 
 Never put values in this README, source control, screenshots, support messages, or logs.
-
-### Render — `prospectflow-google-search`
-
-- `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY`
-- `PORT` (provided by Render)
 
 ### Supabase Edge Function secrets
 
@@ -78,8 +70,11 @@ Never put values in this README, source control, screenshots, support messages, 
 - `MICROSOFT_CLIENT_SECRET`
 - `GROQ_API_KEY` or `GROQ_API_TOKEN`
 - `GEMINI_API_KEY` or `GOOGLE_GEMINI_API_KEY`
-- `SERPER_API_KEY` (optional)
-- `BRAVE_SEARCH_API_KEY` (optional)
+- `TAVILY_API_KEY`
+- `EXA_API_KEY`
+- `GITHUB_ACTIONS_TOKEN` (optional; public GitHub API fallback is available)
+- `EMAIL_VAULT_KEY`
+- `UNSUBSCRIBE_SECRET`
 
 The main Render Static Site does not require server environment variables. Its Supabase publishable key is public by design. Service-role, payment, OAuth and provider secrets must remain in Supabase Function Secrets.
 
@@ -87,17 +82,15 @@ The main Render Static Site does not require server environment variables. Its S
 
 ### Main website
 
-Render Static Site: `prospectflow-solutions`, repository `hygello/Prospectflow`, branch `main`.
+Cloudflare Pages production site: https://plikoflow.pages.dev, repository hygello/Prospectflow, production branch main.
 
-- Build command: `echo 'Static site ready'`
-- Publish directory: `public`
-- Auto-deploy: enabled on commits to `main`
+- Root directory: repository root (leave blank)
+- Build command: blank (or exit 0 if the dashboard requires one)
+- Build output directory: public
+- Keep the functions/ directory at the repository root; Cloudflare Pages uses it for /api/crawl.
+- Use a Git-connected Pages deployment. Direct Upload does not deploy Pages Functions.
 
-Push reviewed changes to `main`, then confirm the Render deploy has completed before testing.
-
-### Search relay
-
-Render Web Service: `prospectflow-google-search`, command `node prospectflow-google-proxy/server.js`, same repository and `main` branch. Set the two required environment variables above in Render's Environment page.
+Push reviewed changes to main, then verify the Cloudflare Pages deployment is successful before testing production. Render is not the production host for PlikoFlow.
 
 ### Supabase Edge Functions
 
@@ -141,7 +134,7 @@ The connected Supabase organization is currently on the **Free** plan. Supabase 
 1. In GitHub, identify the last known-good commit in `hygello/Prospectflow`.
 2. Revert the faulty commit or restore the required files from that commit; do not force-push over history.
 3. Push the reviewed change to `main`.
-4. Wait for Render's static site and search relay deployments to complete. Test login, billing return, mailbox sync and lead search.
+4. Confirm the Cloudflare Pages deployment for plikoflow.pages.dev has completed. Test login, billing return, mailbox sync and Lead Finder, including the /api/crawl Pages Function.
 
 ### Restore Supabase
 
