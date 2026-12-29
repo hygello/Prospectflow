@@ -101,7 +101,7 @@ Cloudflare Pages production site: https://plikoflow.pages.dev, repository hygell
 - Keep the functions/ directory at the repository root; Cloudflare Pages uses it for /api/crawl.
 - Use a Git-connected Pages deployment. Direct Upload does not deploy Pages Functions.
 
-Push reviewed changes to main, then verify the Cloudflare Pages deployment is successful before testing production. Render is not the production host for PlikoFlow.
+Push reviewed changes to main, then verify the Cloudflare Pages deployment is successful before testing production. 
 
 ### Supabase Edge Functions
 
