@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: prospectflow-solutions
-    runtime: static
-    repo: https://github.com/hygello/Prospectflow
-    branch: main
-    buildCommand: echo 'Static site ready'
-    staticPublishPath: public
-    autoDeployTrigger: commit
