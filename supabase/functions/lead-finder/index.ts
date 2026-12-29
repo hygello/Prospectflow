@@ -790,13 +790,36 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       saved = data||[];
     }
+    // Add only verified organization-level facts to the owner's private catalogue.
+    // No personal contact names, emails, phone numbers, customer notes, or user search data are copied.
+    const catalogByDomain=new Map<string,any>();
+    for(const item of enriched){
+      const domain=websiteKey(item.website);
+      if(!domain||!item.business_name||Number(item.confidence||0)<0.7)continue;
+      catalogByDomain.set(domain,{
+        normalized_domain:domain,
+        business_name:String(item.business_name).slice(0,180),
+        website:String(item.website).slice(0,500),
+        industry:String(item.industry||niche).slice(0,120),
+        location:String(item.location||location||"").slice(0,180),
+        source_url:String(item.source_url||item.website).slice(0,800),
+        source_provider:String(item.raw_result?.search_provider||item.source||"public_web").slice(0,100),
+        verification_evidence:{confidence:Number(item.confidence||0),official_website_checked:true,discovery_source:String(item.source||"public_web")}
+      });
+    }
+    let businessCatalogUpserted=0,businessCatalogStatus="not_needed";
+    if(catalogByDomain.size){
+      const {data:catalogCount,error:catalogError}=await db.rpc("pf_upsert_business_catalog",{p_rows:[...catalogByDomain.values()]});
+      if(catalogError){businessCatalogStatus="write_failed";console.warn("Private business catalogue write failed",catalogError.message);}
+      else{businessCatalogUpserted=Number(catalogCount||0);businessCatalogStatus="updated";}
+    }
     const {data:monthlyProviderUsage}=await db.from("lead_search_provider_monthly_usage").select("provider,successful_calls,free_units_used,paid_cost_usd,month_start").eq("month_start",monthStart);
     const {data:userProviderUsage}=await db.from("lead_search_user_provider_usage").select("provider,successful_calls,estimated_cost_usd").eq("user_id",user.id).eq("month_start",monthStart);
-    const diagnostics={phase:"Completed",plan,providers:providerStatus,monthly_provider_usage:monthlyProviderUsage||[],user_provider_usage:userProviderUsage||[],rejection_reasons:rejectionReasons,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length,cache_hit:cacheHit,cache_ttl_days:3,monthly_budget_usd:budget,paid_overage_enabled:budget>0,source_counts:Object.fromEntries([...byKey.values()].reduce((m,x)=>{m.set(x.source,(m.get(x.source)||0)+1);return m},new Map())),duplicates_skipped:enriched.length-fresh.length,qualified_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,queries_made:Number(providerStatus.queries_used||plan.queries?.length||0),pages_read:pagesRead,scrapy_status:scrapyStatus,scrapy_pages_read:scrapyPagesRead,python_runner_status:providerStatus.python_discovery_runner||"not_run",python_overture_count:Number(pythonRunner?.counts?.overture||0),python_scrapy_count:Number(pythonRunner?.counts?.scrapy||0),python_social_usernames_checked:Number(pythonRunner?.counts?.usernames||0),daily_fresh_limit:100};
+    const diagnostics={phase:"Completed",plan,providers:providerStatus,monthly_provider_usage:monthlyProviderUsage||[],user_provider_usage:userProviderUsage||[],rejection_reasons:rejectionReasons,osm_count:(osm.results||[]).length,overture_count:(overture.results||[]).length,wikidata_count:(wikidata.results||[]).length,cache_hit:cacheHit,cache_ttl_days:3,monthly_budget_usd:budget,paid_overage_enabled:budget>0,source_counts:Object.fromEntries([...byKey.values()].reduce((m,x)=>{m.set(x.source,(m.get(x.source)||0)+1);return m},new Map())),duplicates_skipped:enriched.length-fresh.length,qualified_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,queries_made:Number(providerStatus.queries_used||plan.queries?.length||0),pages_read:pagesRead,scrapy_status:scrapyStatus,scrapy_pages_read:scrapyPagesRead,python_runner_status:providerStatus.python_discovery_runner||"not_run",python_overture_count:Number(pythonRunner?.counts?.overture||0),python_scrapy_count:Number(pythonRunner?.counts?.scrapy||0),python_social_usernames_checked:Number(pythonRunner?.counts?.usernames||0),daily_fresh_limit:100,business_catalog_upserted:businessCatalogUpserted,business_catalog_status:businessCatalogStatus};
     if(providerStatus.python_discovery_runner==="dispatched_no_callback")diagnostics.runner_callback_hash=runnerCallbackHash;
     await db.from("lead_searches").update({status:"completed",results_count:saved.length,diagnostics}).eq("id",search.id);
     if(trialSearchClaimed){const {error:trialCompleteError}=await db.rpc("pf_complete_lead_finder_trial",{p_user_id:user.id});if(trialCompleteError)throw trialCompleteError;}
-    return json({search_id:search.id,results:saved.map((lead:any)=>({...lead,phone:(lead.raw_result?.contact_info?.phone||[])[0]||null,raw_result:undefined})),total_found:enriched.length,saved_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,queries_made:diagnostics.queries_made,pages_read:pagesRead,cache_hit:cacheHit,monthly_search_usage:monthlySearchUsage,diagnostics,source_diagnostics:Object.entries(diagnostics.source_counts).map(([source,count])=>({source,lead_count:count,status:"working"})),widened:[],note:"Only public evidence is used. Contact details are never fabricated."});
+    return json({search_id:search.id,results:saved.map((lead:any)=>({...lead,phone:(lead.raw_result?.contact_info?.phone||[])[0]||null,raw_result:undefined})),total_found:enriched.length,saved_count:saved.length,needs_contact_count:saved.filter((x:any)=>!x.email).length,duplicates_skipped:enriched.length-fresh.length,directory_pages_skipped:directoryPagesSkipped,directory_businesses_expanded:directoriesExpanded,queries_made:diagnostics.queries_made,pages_read:pagesRead,cache_hit:cacheHit,monthly_search_usage:monthlySearchUsage,diagnostics,source_diagnostics:Object.entries(diagnostics.source_counts).map(([source,count])=>({source,lead_count:count,status:"working"})),business_catalog_upserted:businessCatalogUpserted,business_catalog_status:businessCatalogStatus,widened:[],note:"Only public evidence is used. Contact details are never fabricated."});
   } catch (error) {
     if(reservedCreditTransactionId){try{const cleanup=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});const {error:refundError}=await cleanup.rpc("pf_refund_lead_search_credit",{p_transaction_id:reservedCreditTransactionId,p_reason:"Lead Finder search failed before completion"});if(refundError)console.error("Lead Finder credit refund failed",refundError);}catch(refundError){console.error("Lead Finder credit refund failed",refundError)}}
     if(trialSearchClaimed&&trialUserId){try{const cleanup=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});await cleanup.rpc("pf_release_lead_finder_trial",{p_user_id:trialUserId});}catch(_){}}
