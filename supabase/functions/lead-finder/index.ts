@@ -533,8 +533,8 @@ Deno.serve(async (req: Request) => {
       return json({resolved,failed:failed.length,failed_details:failed});
     }
     if(input.action==="provider_status"){
-      const hasTavily=!!Deno.env.get("TAVILY_API_KEY"),hasExa=!!Deno.env.get("EXA_API_KEY"),hasAI=!!(Deno.env.get("GROQ_API_KEY")||Deno.env.get("GROQ_API_TOKEN")||Deno.env.get("GEMINI_API_KEY")||Deno.env.get("GOOGLE_GEMINI_API_KEY"));
-      return json({providers:{tavily:{status:hasTavily?"working":"missing",detail:hasTavily?"Server key configured":"TAVILY_API_KEY is missing"},exa:{status:hasExa?"working":"missing",detail:hasExa?"Server key configured":"EXA_API_KEY is missing"}},ai:{status:hasAI?"working":"missing",detail:hasAI?"Server AI key configured":"GROQ_API_KEY or GEMINI_API_KEY is missing"}});
+      const hasTavily=!!Deno.env.get("TAVILY_API_KEY"),hasExa=!!Deno.env.get("EXA_API_KEY"),hasAI=!!(Deno.env.get("GROQ_API_KEY")||Deno.env.get("GROQ_API_TOKEN"));
+      return json({providers:{tavily:{status:hasTavily?"working":"missing",detail:hasTavily?"Server key configured":"TAVILY_API_KEY is missing"},exa:{status:hasExa?"working":"missing",detail:hasExa?"Server key configured":"EXA_API_KEY is missing"}},ai:{status:hasAI?"working":"missing",detail:hasAI?"Groq query-planner key configured":"GROQ_API_KEY is missing"}});
     }
     if(input.action==="import"){
       const leadId=String(input.lead_id||"").trim();
