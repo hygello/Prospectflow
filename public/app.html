@@ -363,7 +363,7 @@ var pfCurrentEmailDraft=null;
 var pfPendingCampaignSend=null;
 var pfCampaignReview=null;
 var pfAccount=null;
-var pfReadOnly=false;
+var pfReadOnly=true;
 var pfActivePlanId='';
 var PF_STATS={prospects:0,discovered:0,newProspects:0,sentEvents:[],inboundMessages:[],discoveredRows:[],replyOutcomes:{interested:0,not_interested:0,meeting_booked:0},pipeline:{new:0,qualified:0,contacted:0,replied:0,customer:0}};
 var L=[];
@@ -677,7 +677,7 @@ function Boot(){
 }
 function draw(keep){var m=document.getElementById('main'),y=m.scrollTop,sc=S.scr;
   m.innerHTML=({boot:Boot,landing:Landing,auth:Auth,pay:Pay,check:Check,stats:Stats,set:SettingsView}[sc]||V[S.tab])();
-  if(sc==='app'&&pfReadOnly)m.insertAdjacentHTML('afterbegin','<section class="card stack" style="border:1px solid var(--red);gap:8px"><div class="t red">Subscription expired · Read-only access</div><p class="cap">Your prospects, campaigns, inbox and history are preserved. Workspace changes and sending are paused until you renew.</p><button class="btn f" data-a="go" data-v="renew">Renew subscription</button></section>');
+  if(sc==='app'&&pfReadOnly)m.insertAdjacentHTML('afterbegin','<section class="card stack" style="border:1px solid var(--red);gap:8px"><div class="t red">Subscription required · Read-only access</div><p class="cap">Your prospects, campaigns, inbox and history are preserved. Activate a subscription to unlock workspace changes and sending.</p><button class="btn f" data-a="go" data-v="renew">Renew subscription</button></section>');
   m.className='scroll'+(sc==='app'?'':' nt');if(keep)m.scrollTop=y;else if(m.animate)m.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});
   var tb=document.getElementById('tabs');tb.hidden=sc!=='app';
   var navToggle=document.getElementById('pfDesktopNavToggle');if(navToggle){navToggle.hidden=sc!=='app';navToggle.setAttribute('aria-expanded',pfDesktopNavCollapsed?'false':'true');navToggle.setAttribute('aria-label',pfDesktopNavCollapsed?'Open navigation':'Close navigation');}
@@ -744,12 +744,16 @@ function pfRestoreDashboardCache(uid){
 }
 function pfCurrentMonthlySearchLimit(){var plan=PL.find(function(p){return p[0]===pfActivePlanId;});return plan?Number(plan[4]):30;}
 async function pfLoadSubscriptionState(){
- pfReadOnly=false;pfActivePlanId='';
- if(pfAccount&&pfAccount.email&&String(pfAccount.email).toLowerCase()==='bahdboidancer@gmail.com'&&pfAccount.app_metadata&&pfAccount.app_metadata.lifetime_access===true&&pfAccount.app_metadata.access_grant==='complimentary_lifetime')return;
- var r=await pfDb.from('subscriptions').select('status,ends_at,price_id,created_at').eq('user_id',pfSession.user.id).order('created_at',{ascending:false}).limit(10);
- if(r.error){pfLogDiagnostic(r.error,'load_subscription_state');return;}
- var rows=r.data||[],active=rows.find(function(x){return x.status==='active'&&(!x.ends_at||new Date(x.ends_at).getTime()>Date.now());}),expired=rows.some(function(x){return x.status==='expired'||((x.status==='active'||x.status==='cancelled')&&x.ends_at&&new Date(x.ends_at).getTime()<=Date.now());});
- pfActivePlanId=active?String(active.price_id||''):'';pfReadOnly=!active&&expired;
+ pfReadOnly=true;pfActivePlanId='';
+ if(pfAccount&&pfAccount.email&&String(pfAccount.email).toLowerCase()==='bahdboidancer@gmail.com'&&pfAccount.app_metadata&&pfAccount.app_metadata.lifetime_access===true&&pfAccount.app_metadata.access_grant==='complimentary_lifetime'){pfReadOnly=false;return;}
+ if(!pfSession||!pfSession.user||!pfSession.user.id)return;
+ try{
+  var r=await pfDb.from('subscriptions').select('status,ends_at,price_id,created_at').eq('user_id',pfSession.user.id).order('created_at',{ascending:false}).limit(10);
+  if(r.error){pfLogDiagnostic(r.error,'load_subscription_state');return;}
+  var rows=r.data||[],active=rows.find(function(x){return x.status==='active'&&(!x.ends_at||new Date(x.ends_at).getTime()>Date.now());});
+  pfActivePlanId=active?String(active.price_id||''):'';
+  pfReadOnly=!active;
+ }catch(error){pfLogDiagnostic(error,'load_subscription_state');pfReadOnly=true;}
 }
 async function pfLoadWorkspaceData(){
  var since=new Date(Date.now()-90*86400000).toISOString();
